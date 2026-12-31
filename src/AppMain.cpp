@@ -164,7 +164,7 @@ const FVec3& GetAmbientColour() { return g_ambientcol; }
 const Matrix44& GetLightViewProj() { return g_lightViewProj; }
 const Matrix44& GetShadowViewProj() { return g_shadowViewProj; }
 
-/** Does nothing in the retail Android build. */
+/** Does nothing in the released Android build. */
 void InitCopyBuffer() {}
 
 bool DeviceSupportShadows() {
@@ -179,7 +179,7 @@ void PauseAudio() {
 
 void StopAudio() { AudioManager::g_audioManager.Stop(); }
 
-/** Always null in the retail Android build. */
+/** Always null in the released Android build. */
 const char* GetThemeString(int theme) { return 0; }
 
 void AddToolTip(const char* text, int icon, AudioFX::ID sound) { g_pGame->AddToolTip(text, icon, sound); }
@@ -196,7 +196,7 @@ Texture* GetCopyBufferTex() { return g_pCopyBuffer; }
 float GetFrameDeltaTime() { return g_frameDeltaTime; }
 void SetRender2d(bool render2d) { g_bRender2d = render2d; }
 
-/** Does nothing in the retail Android build. */
+/** Does nothing in the released Android build. */
 void RenderSaveIcon() {}
 
 bool IsTouching() { return g_bIsTouching; }

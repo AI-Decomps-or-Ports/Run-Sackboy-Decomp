@@ -4,8 +4,8 @@ These rules apply to everyone, including AI assistants.
 
 ## Clean-room policy
 
-- Work **only** from the retail game you own, the exact build in [docs/BUILD-TARGET.md](docs/BUILD-TARGET.md).
-- **Never** use, open or reference leaked source code. Function and global variable names come from the retail library's
+- Work **only** from the released game, the exact build in [docs/BUILD-TARGET.md](docs/BUILD-TARGET.md).
+- **Never** use, open or reference leaked source code. Function and global variable names come from the original library's
   own symbol table; every other name must come from what the code does.
 - **Never** commit game files: the APK, the OBB files, the library, or anything extracted from them (pictures, models,
   levels, music, text, tuning files, shaders). Keep them in the ignored `game/` folder or outside the checkout.

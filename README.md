@@ -3,7 +3,9 @@
 > **🚧 Work in progress.** Live numbers are in the chart below and in [docs/PROGRESS.md](docs/PROGRESS.md).
 
 A decompilation of **Run Sackboy! Run!** for Android (Firesprite / Sony, 2014), version 1.0.4: C++ source that compiles
-back to the same machine code as the retail game.
+back to the same machine code as the original game.
+
+The game was free to download, with in-app purchases, and is no longer available on Google Play.
 
 ![Progress](docs/progress.svg)
 
@@ -12,10 +14,10 @@ runtime) and small internal functions whose names were stripped are not counted.
 
 ## Clean-room policy
 
-- Built **only** from a legally owned copy of the retail game.
-- **No leaked source code** is used or referenced. The function and global variable names are the ones left in the retail
+- Built **only** from the game as it was released: version 1.0.4 for Android.
+- **No leaked source code** is used or referenced. The function and global variable names are the ones left in the original
   library's own symbol table. All other names come from what the code does.
-- **No game files** are included: no APK, OBB, pictures, models, levels, music or text. You need your own copy.
+- **No game files** are included: no APK, OBB, pictures, models, levels, music or text. This repository doesn't link to any.
 
 ## Building and verifying
 
@@ -35,7 +37,7 @@ python3 tools/show.py '^AppMain::GetGame'                     # read the origina
 
 ## How correctness is checked
 
-Every function is compiled with the compiler the game was built with and compared with the retail library, instruction by
+Every function is compiled with the compiler the game was built with and compared with the original library, instruction by
 instruction (`tools/verify.py`). A function counts as matched only when:
 
 - it is the same size and every instruction is identical;

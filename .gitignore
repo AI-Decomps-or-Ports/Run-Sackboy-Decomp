@@ -1,4 +1,4 @@
-# Your own copy of the game. Never commit game files.
+# The game itself. Never commit game files.
 /game/
 /toolchain/
 /build/
