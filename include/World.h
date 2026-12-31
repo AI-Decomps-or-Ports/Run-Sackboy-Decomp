@@ -374,7 +374,7 @@ struct World {
     void RenderAfterCopy(float deltaTime);
     void RenderBubbleSequence();
     void RenderCredits(float deltaTime);
-    void RenderDebug(PrimitiveBuffer* buffer, bool unknown);
+    void RenderDebug(PrimitiveBuffer* buffer, bool all);
     void RenderNegitivitronTutorial(float deltaTime);
     void RenderNextLeaderboardScore(float x, float y);
     void RenderPickupEffect(float deltaTime);

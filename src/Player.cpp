@@ -664,11 +664,11 @@ Player::Player(World* newWorld) {
         int shieldLevel = state->upgradeLevel[4];
         char path[256];
         sprintf(path, "Models/Misc/Jetpack_%d/model", jetpackLevel + 1);
-        data.jetpackModel = Resource::LoadModel(path, false, true, AppMain::GetEnableOffscreenRender(), AsyncFile::PRIORITY_0);
+        data.pickupModels[PICKUP_JETPACK] = Resource::LoadModel(path, false, true, AppMain::GetEnableOffscreenRender(), AsyncFile::PRIORITY_0);
         sprintf(path, "Models/Misc/Glider_%d/model", gliderLevel + 1);
-        data.gliderModel = Resource::LoadModel(path, false, true, AppMain::GetEnableOffscreenRender(), AsyncFile::PRIORITY_0);
+        data.pickupModels[PICKUP_GLIDER] = Resource::LoadModel(path, false, true, AppMain::GetEnableOffscreenRender(), AsyncFile::PRIORITY_0);
         sprintf(path, "Models/Misc/Magnet_%d/model", magnetLevel + 1);
-        data.magnetModel = Resource::LoadModel(path, false, true, AppMain::GetEnableOffscreenRender(), AsyncFile::PRIORITY_0);
+        data.pickupModels[PICKUP_MAGNET] = Resource::LoadModel(path, false, true, AppMain::GetEnableOffscreenRender(), AsyncFile::PRIORITY_0);
         sprintf(path, "Models/Misc/MagnetRing_%d/model", magnetLevel + 1);
         data.magnetRingModel = Resource::LoadModel(path, false, true, AppMain::GetEnableOffscreenRender(), AsyncFile::PRIORITY_0);
         data.magnetRingLayer2Model = Resource::LoadModel("Models/Misc/MagnetRing_Layer2/model", false, true,
@@ -785,9 +785,9 @@ Player::~Player() {
             SafeDelete(data.fairyWandTextures[i]);
         SafeDelete(data.starTexture);
         SafeDelete(data.twinkleTexture);
-        SafeDelete(data.gliderModel);
-        SafeDelete(data.jetpackModel);
-        SafeDelete(data.magnetModel);
+        SafeDelete(data.pickupModels[PICKUP_GLIDER]);
+        SafeDelete(data.pickupModels[PICKUP_JETPACK]);
+        SafeDelete(data.pickupModels[PICKUP_MAGNET]);
         SafeDelete(data.ribbons[0]);
         SafeDelete(data.ribbons[1]);
         SafeDelete(data.contrailTexture);
@@ -1665,4 +1665,30 @@ void Player::Update(float deltaTime) {
         StartLoop(data.soundDe8, 94);
     else
         StopLoop(data.soundDe8);
+}
+
+/** Draws Sackboy and what he wears into the shadow map. */
+void Player::RenderShadow() {
+    float angle = 0.0f;
+    if (data.gliding)
+        angle = data.glideAngle * 0.01745328f;
+    u32 flags = 1 | 1 << faceLayer;
+    float x = data.position.x;
+    if (data.unknownE0a || data.deathTicks >= 1)
+        x += data.unknownE14;
+    Matrix44 matrix = Matrix44::Translation(FVec3(x, data.position.y, 0.0f));
+    Matrix44 rotation = Matrix44::RotationZ(angle);
+    AppMain::SetModelMatrix(rotation * matrix, 0.05f);
+    for (int part = 0; part < COSTUME_PART_COUNT; part++) {
+        if (m_costumeData[part].model)
+            anim.Render(m_costumeData[part].model, m_costumeData[part].anim, 1, flags);
+    }
+    for (int i = 0; i < 4; i++) {
+        if (data.pickupTime[i] > 0.0f) {
+            if (data.pickupTime[i] < 2.0f && (data.pickupBlink[i] & 4))
+                continue;
+            AppMain::SetModelMatrix(data.pickupMatrices[i], 0.05f);
+            data.pickupModels[i]->RenderSolid(PROGRAM_OF_MESH);
+        }
+    }
 }

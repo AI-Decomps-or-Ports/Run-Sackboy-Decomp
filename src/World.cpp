@@ -1919,3 +1919,44 @@ void World::RenderAfterCopy(float deltaTime) {
     glDepthMask(GL_TRUE);
     glEnable(GL_DEPTH_TEST);
 }
+
+/** Numbers for the makers of the game, and the prefabs that are loaded. Without all, only the name of the current one. */
+void World::RenderDebug(PrimitiveBuffer* buffer, bool all) {
+    float height = AppMain::GetLogicalHeight();
+    if (all == true) {
+        float distance = AppMain::GetPlayerState()->RunStatFloat(STAT_DISTANCE);
+        float speed = player->data.velocity.x;
+        buffer->Print(AppMain::GetFont((AppMain::FontStyle)0), FVec2(150.0f, 100.0f), 0.5f, 0xffffffff,
+                      "%.2f\n%d\n%.2f\n%.3f\n\n%.2f\n\n%.1f\n%d", AppMain::GetGame()->runTime,
+                      AppMain::GetGame()->frameCount, distance, speed,
+                      AppMain::GetUpgradeProbBubble(), pickupLastPosX, prefabsLoaded);
+        buffer->Print(AppMain::GetFont((AppMain::FontStyle)0), FVec2(100.0f, 100.0f), 0.5f, 0xffffffff, 2,
+                      "Game time:\nUpdate ticks:\nDistance:\nSpeed:\n\nYellow->Blue:\n\nLastPickupX:\nLoadPrefabs:");
+        float y = height - 300.0f;
+        buffer->Print(AppMain::GetFont((AppMain::FontStyle)0), FVec2(0.0f, y), 0.75f, 0xffffffff, "JumpQueue:");
+        int current = currentSlot;
+        for (int i = 0; i < 4; i++) {
+            y += 30.0f;
+            // Clearer once it is behind Sackboy; green, blue and orange for the themes.
+            u32 colour = slots[i].x + slots[i].width < 0.0f ? 0x40000000 : 0xff000000;
+            if (slots[i].theme == 0)
+                colour |= 0x00ff00;
+            if (slots[i].theme == 1)
+                colour |= 0xff8000;
+            if (slots[i].theme == 2)
+                colour |= 0x0080ff;
+            buffer->Print(AppMain::GetFont((AppMain::FontStyle)0), FVec2(50.0f, y), 0.5f, colour, "%.2f", slots[i].x);
+            buffer->Print(AppMain::GetFont((AppMain::FontStyle)0), FVec2(150.0f, y), 0.5f, colour, "%s", slots[i].name);
+            if (i == current)
+                buffer->Print(AppMain::GetFont((AppMain::FontStyle)0), FVec2(0.0f, y), 0.5f, 0xff0000ff, ">>>>>>");
+        }
+    } else {
+        int slot = currentSlot;
+        if ((u32)slot > 3)
+            slot = 0;
+        if (slots[slot].groupIndex == -1)
+            buffer->Print(AppMain::GetFont((AppMain::FontStyle)0), FVec2(0.0f, 0.0f), 0.75f, 0xff8080ff, "Tutorial %d", slots[slot].prefabIndex);
+        else
+            buffer->Print(AppMain::GetFont((AppMain::FontStyle)0), FVec2(0.0f, 0.0f), 0.75f, 0xff8080ff, "%s", slots[slot].name);
+    }
+}

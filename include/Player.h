@@ -92,10 +92,7 @@ public:
         AnimData spawnData;          /* 0xe4 */
         Ribbon* ribbons[2];          /* 0x740 */
         Texture* contrailTexture;    /* 0x748 */
-        GenericModel* gliderModel;   /* 0x74c */
-        GenericModel* magnetModel;   /* 0x750 */
-        int unknown754;              /* 0x754 */
-        GenericModel* jetpackModel;  /* 0x758 */
+        GenericModel* pickupModels[4];  /* 0x74c, by CostumePickup. The zapper has none */
         GenericModel* magnetRingModel;       /* 0x75c */
         GenericModel* magnetRingLayer2Model; /* 0x760 */
         GenericModel* shieldModel;           /* 0x764 */
@@ -171,7 +168,8 @@ public:
         int pickupCount;             /* 0xe8c */
         int lastPickup;              /* 0xe90, CostumePickup */
         float pickupTime[4];         /* 0xe94: seconds left of the glider, the magnet, the zapper (probably) and the jetpack */
-        UNKNOWN(0xea4, 0xfb4);
+        int pickupBlink[4];          /* 0xea4: frames; in its last two seconds a pickup is drawn for 4 frames out of 8 */
+        Matrix44 pickupMatrices[4];  /* 0xeb4: where they hang on Sackboy */
         float shieldTime;            /* 0xfb4: seconds left */
         UNKNOWN(0xfb8, 0xfbc);
         float unknownFbc;            /* 0xfbc: distance on the ground, in radians, probably; for the magnet or the wheels */
