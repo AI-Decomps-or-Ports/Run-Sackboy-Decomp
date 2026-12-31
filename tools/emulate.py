@@ -500,14 +500,16 @@ class Side:
 
     def read(s, u, acc, addr, size, val, ud):
         s.steps += 1
+        if addr & 3 and size == 4:
+            s.low = True
         if any(w not in s.seen for w in range(addr & ~3, addr + size, 4)):
             s.mat(addr, size, u.reg_read(UC_ARM_REG_PC))
 
     def write(s, u, acc, addr, size, val, ud):
         if any(w not in s.seen for w in range(addr & ~3, addr + size, 4)):
             s.mat(addr, size, None)
-        if addr < 0x10000:
-            s.low = True  # through a null pointer: the real game would have crashed
+        if addr < 0x10000 or addr & 3 and size == 4:
+            s.low = True  # a null or crooked pointer: the real game would have crashed
         if addr & 3 and size == 4 and s.own(val & 0xFFFFFFFF):
             s.skip.update(range(addr & ~3, addr + size, 4))  # an address across two words
         if WATCH and any(addr <= x < addr + size for x in WATCH):
@@ -1328,7 +1330,7 @@ def test(name, im, sec, start, size, runs, seed0, verbose, havoc):
             d[:62],
             runs,
             ok,
-            ", %d wrote to a null pointer" % null if null else "",
+            ", %d used a bad pointer" % null if null else "",
             full,
             tl,
             100 * len(allc & cover) // len(allc),
