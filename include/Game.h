@@ -273,6 +273,8 @@ public:
     void Reset();
     void PostSerialiseSyncConfigVars();
     void EndRun();
+    /** The player bought a head start, and it was not used yet. */
+    bool HasHeadStartToUse() const { return (specialActive[2] | specialActive[3]) && !unknown35; }
     void SetPaused(bool pause, bool unknown);
     bool IsCounting();
     bool HasHeadStart();

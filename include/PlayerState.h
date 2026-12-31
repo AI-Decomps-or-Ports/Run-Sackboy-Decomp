@@ -39,7 +39,8 @@ enum PurchaseFlag {
     PURCHASE_FREE_BOOSTS = 1 << 2,
     PURCHASE_AUTO_SHIELD = 1 << 3,
     PURCHASE_SANTA_COSTUME = 1 << 10,
-    PURCHASE_OWL_COSTUME = 1 << 11      /**< probably */
+    PURCHASE_OWL_COSTUME = 1 << 11,     /**< probably */
+    PURCHASE_NEGATIVITRON_SEEN = 1 << 14  /**< not a purchase: the player knows how to shake him off */
 };
 
 /** Bits of PlayerState::progress. */
@@ -64,7 +65,8 @@ enum PlayerFlag {
     FLAG_POPPED_1000_ENEMIES = 1 << 8,  /**< probably */
     FLAG_POPPED_WITH_SHIELD = 1 << 9,   /**< probably: an enemy with the shield on */
     FLAG_UPGRADE_COMPLETE = 1 << 10,    /**< an upgrade is at its highest level */
-    FLAG_USED_10_HEARTS = 1 << 11
+    FLAG_USED_10_HEARTS = 1 << 11,
+    FLAG_ESCAPED_25_TIMES = 1 << 12     /**< from the Negativitron */
 };
 
 /** Statistics that missions count. Most are kept twice: for the whole save game and for the current run. */

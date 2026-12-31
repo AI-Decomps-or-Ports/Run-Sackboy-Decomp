@@ -36,8 +36,14 @@ enum { FACE_BOY = 1, FACE_GIRL = 2 };
 
 /** States of the Negativitron, the monster that chases the player. */
 enum NegativitronState {
-    NEGATIVITRON_INTRO = 0,       /* probably */
-    NEGATIVITRON_OFF = 7
+    NEGATIVITRON_INTRO = 0,       /* waiting out of sight until Sackboy gets into goo */
+    NEGATIVITRON_GAME_START = 1,  /* he stands behind Sackboy when a run begins */
+    NEGATIVITRON_COMING = 2,
+    NEGATIVITRON_CHASING = 4,
+    NEGATIVITRON_SUCKING = 5,     /* so near that he pulls Sackboy in */
+    NEGATIVITRON_OFF = 7,         /* gives up and falls back */
+    NEGATIVITRON_CATCHING = 8,
+    NEGATIVITRON_CAUGHT = 9
 };
 
 /** What the fairy of the auto shield does. */
@@ -204,13 +210,14 @@ public:
         float negativitronGooTime;   /* 0x116c: seconds in goo before he speeds up */
         UNKNOWN(0x1170, 0x1174);
         AnimData negativitronData;   /* 0x1174 */
-        UNKNOWN(0x17d0, 0x17e0);
+        UNKNOWN(0x17d0, 0x17dc);
+        float suckTime;              /* 0x17dc: seconds until he has him */
         int negativitronState;       /* 0x17e0, NegativitronState */
         AudioSource* negativitronVoice;   /* 0x17e4: only ours while its playId is negativitronVoiceId */
         u32 negativitronVoiceId;          /* 0x17e8 */
         AudioSource* negativitronLoop;    /* 0x17ec */
         float unknown17f0;
-        bool unknown17f4;
+        bool roaring;                /* 0x17f4 */
         float unknown17f8;
         int sparksBone;              /* 0x17fc: "trSkel_body_sparksR" */
 
