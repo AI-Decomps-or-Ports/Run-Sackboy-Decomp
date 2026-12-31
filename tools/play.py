@@ -10,7 +10,8 @@ Not real here: shaders don't run and nothing is drawn; the clock goes on by 1/60
 thread runs only while the first one waits. The archives are not part of this repository.
 
 usage: tools/play.py folder [--frames 600] [--touch script | --touch player [--seed 1]] [--android43] [--language en] [--country US] [--size 1280x720]
-                     [--friends] [--saves folder] [--only original|ours] [--logs folder]
+                     [--friends] [--saves folder] [--poke changes] [--reached file] [--only original|ours] [--logs folder]
+       tools/play.py --reached file      which functions no run with this file has reached
   folder    holds main.25.com.playstation.runsackboyrun.obb and patch.42....obb
   --touch   what the player does, by frame: "300:tap 640,360; 400:swipe 600,400 600,100; 500:down 10,10; 510:up; 520:back;
             530:pause; 560:resume; 600:quit" ("player" touches buttons and swipes by itself; --seed gives other games, --also adds steps of your own)
@@ -18,6 +19,7 @@ Build first with scripts/link.sh."""
 import argparse
 import calendar
 import itertools
+import json
 import math
 import os
 import random
@@ -33,7 +35,7 @@ from elftools.elf.elffile import ELFFile
 from unicorn import UC_ARCH_ARM, UC_HOOK_CODE, UC_MODE_ARM, Uc, UcError, arm_const as arm
 
 import build
-from elf import demangle
+from elf import Retail, demangle
 
 LIBRARIES = {"original": "game/libRSBR.so", "ours": "build/libRSBR.so"}
 BASE = 0x70000000
@@ -83,6 +85,9 @@ class Phone:
         self.frame, self.ticks = 0, 0
         self.heap, self.free_blocks, self.sizes = HEAP + 64, {}, {}
         self.files, self.open_files = {}, {}
+        if options.saves and os.path.isdir(options.saves):
+            for name in os.listdir(options.saves):
+                self.files["/data/save/" + name] = open(os.path.join(options.saves, name), "rb").read()
         self.java, self.methods, self.strings, self.unknown = {}, {}, {}, set()
         self.gl_names, self.shaders, self.programs = 0, {}, {}
         self.random = random.Random(1)
@@ -103,6 +108,8 @@ class Phone:
                 uc.mem_write(BASE + s["p_vaddr"], s.data())
         self.symbols = {s.name: (BASE + s["st_value"], s["st_size"], s["st_info"]["type"]) for s in symbols
                         if s["st_shndx"] != "SHN_UNDEF" and s.name}
+        data = [n for n, s in self.symbols.items() if s[2] == "STT_OBJECT"]
+        self.variables = {readable: self.symbols[n][0] for n, readable in zip(data, demangle(data))}
         self.places = sorted((a, z, n) for n, (a, z, _) in self.symbols.items() if z)
         for name in (".rel.dyn", ".rel.plt"):
             for r in self.elf.get_section_by_name(name).iter_relocations():
@@ -118,6 +125,14 @@ class Phone:
         uc.reg_write(arm.UC_ARM_REG_C1_C0_2, uc.reg_read(arm.UC_ARM_REG_C1_C0_2) | 0xF << 20)
         uc.reg_write(arm.UC_ARM_REG_FPEXC, 1 << 30)
         uc.hook_add(UC_HOOK_CODE, self.enter, begin=IMPORTS, end=IMPORTS + 0xFFFF)
+        self.reached, hooks = set(), {}
+        if self.options.reached:
+            def arrive(uc, address, size, _):                # only once for each function
+                if address in hooks:
+                    self.reached.add(address)
+                    uc.hook_del(hooks.pop(address))
+            for address in {a for a, z, kind in self.symbols.values() if kind == "STT_FUNC" and z}:
+                hooks[address] = uc.hook_add(UC_HOOK_CODE, arrive, begin=address, end=address)
 
     def stub(self, name):
         if name not in self.number:
@@ -784,6 +799,9 @@ class Phone:
     def do_eglSwapBuffers(self):
         self.frame += 1
         self.write("=== frame %d %s" % (self.frame, self.where()))
+        for place, size, value in self.options.pokes.get(self.frame, []):
+            name, _, distance = place.partition("+")
+            self.uc.mem_write(self.variables[name] + int(distance or "0", 0), value.to_bytes(size, "little"))
         self.events = self.plan(self.frame)
         if self.options.progress and self.frame % 60 == 0:
             print("  frame %d, %d calls, %d MB" % (self.frame, self.calls, (self.heap - HEAP) >> 20), file=sys.stderr, flush=True)
@@ -830,7 +848,8 @@ class Phone:
             x, y = r.choice(buttons)
             steps = "%d:tap %d,%d" % (frame, x, y)
         elif chance < 0.94:
-            steps = "%d:swipe %d,%d %d,%d" % (frame, x, y, x + r.choice((-300, 0, 300)), y + r.choice((-300, 0, 300)))
+            move = r.choice(((300, 0), (-300, 0), (0, 300), (0, -300), (0, -300)))
+            steps = "%d:swipe %d,%d %d,%d" % (frame, x, y, x + move[0], y + move[1])
         elif chance < 0.97:
             steps = "%d:back" % frame
         else:
@@ -1249,6 +1268,28 @@ _math2("atan2f", math.atan2)
 _math2("powf", math.pow)
 
 
+def read_pokes(text):
+    """--poke "300:AppMain::g_bGodMode=1; 300:AppMain::g_playerState+0x8=50000/4": frame, variable, value and its size."""
+    pokes = {}
+    for step in text.split(";"):
+        if step.strip():
+            frame, what = step.strip().split(":", 1)
+            place, value = what.split("=")
+            value, _, size = value.partition("/")
+            pokes.setdefault(int(frame), []).append((place.strip(), int(size or 1), int(value, 0)))
+    return pokes
+
+
+def unreached(path):
+    """Which functions of the game no run has reached so far."""
+    retail = Retail(LIBRARIES["original"])
+    game, seen = retail.game_functions(), set(json.load(open(path)))
+    left = [a for a in sorted(game) if a not in seen]
+    print("%d of %d functions of the game were reached, not these:" % (len(game) - len(left), len(game)))
+    for a in left:
+        print("  %06x %5d  %s" % (a, game[a][0], game[a][2]))
+
+
 def read_steps(text):
     """The events by frame: ("touch", (action, x, y)), ("command", number), ("java", name) or ("quit", 0)."""
     events = {}
@@ -1323,7 +1364,7 @@ def compare_memory(first, second):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("folder")
+    parser.add_argument("folder", nargs="?")
     parser.add_argument("--frames", type=int, default=600)
     parser.add_argument("--touch", default="")
     parser.add_argument("--first", type=int, default=200, help="when --touch player begins")
@@ -1336,10 +1377,16 @@ def main():
     parser.add_argument("--extensions", default="GL_EXT_shadow_samplers GL_OES_depth_texture")
     parser.add_argument("--date", type=int, default=1430000000, help="seconds since 1970; the season depends on it")
     parser.add_argument("--friends", action="store_true", help="signed in to Facebook, with six friends")
+    parser.add_argument("--poke", default="", help="change variables while it runs, as in read_pokes")
+    parser.add_argument("--saves", help="a folder with the save files; they are read at the start and written at the end")
+    parser.add_argument("--reached", help="a file that collects which functions were reached; without a folder: list the others")
     parser.add_argument("--only", choices=list(LIBRARIES))
     parser.add_argument("--logs", help="where to put the two lists of calls (outside the repository)")
     parser.add_argument("--progress", action="store_true")
     options = parser.parse_args()
+    if not options.folder:
+        return unreached(options.reached)
+    options.pokes = read_pokes(options.poke)
     options.width, options.height = (int(v) for v in options.size.split("x"))
     options.events = read_steps(options.touch if options.touch != "player" else options.also)
     options.events.setdefault(options.frames, []).append(("quit", 0))
@@ -1348,6 +1395,14 @@ def main():
     for name in [options.only] if options.only else LIBRARIES:
         phones[name] = Phone(LIBRARIES[name], options, os.path.join(lists, name + ".txt"))
         print("%s: %s" % (name, phones[name].run()), flush=True)
+        if options.reached and name == "original":
+            before = json.load(open(options.reached)) if os.path.exists(options.reached) else []
+            json.dump(sorted(set(before) | {a - BASE for a in phones[name].reached}), open(options.reached, "w"))
+    if options.saves:
+        os.makedirs(options.saves, exist_ok=True)
+        for path, data in phones[name].files.items():
+            if path.startswith("/data/save/"):
+                open(os.path.join(options.saves, os.path.basename(path)), "wb").write(data)
     if options.only:
         return 0
     first, second = phones["original"], phones["ours"]
