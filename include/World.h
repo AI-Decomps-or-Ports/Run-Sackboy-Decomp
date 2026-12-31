@@ -88,8 +88,9 @@ struct PrefabSequence {
 
     bool Load(const char* path);
     void Next() {
+        int next = current + 1;
         if (names.size() != 0) {
-            current++;
+            current = next;
             current %= (int)names.size();
         }
     }

@@ -381,7 +381,7 @@ struct PrefabHeader {
 
 /** A piece of level: ground, and the props on it. The run is made of them. */
 struct Prefab {
-    bool pending;            /* 0x0: still loading in the background */
+    volatile bool pending;   /* 0x0: still loading in the background */
     int request;             /* 0x4: AsyncFile request */
     Prefab* previousPending; /* 0x8 */
     Prefab* nextPending;     /* 0xc */

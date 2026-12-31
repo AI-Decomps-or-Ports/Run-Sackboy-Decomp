@@ -160,18 +160,19 @@ float Prefab::GetCollisionPos(const FVec2& from, const FVec2& to, Prop*& outProp
     float gliderTime = AppMain::GetPlayer()->data.pickupTime[0];
     FVec2 localFrom = from;
     localFrom.x -= x;
+    FVec2 start(localFrom.x, localFrom.y);
     FVec2 localTo = to;
     localTo.x -= x;
-    int side = 0;
     int nearest = -1;
+    int side = 0;
     float distance = 1000000000.0f;
     for (u32 i = 0; i < propCount; i++) {
-        if (props[i].visible && (gliderTime > 0.0f || !(props[i].flags & PROP_FLAG_ONLY_GLIDING)) &&
-            (props[i].flags & flags)) {
+        Prop& prop = props[i];
+        if (prop.visible && (!(prop.flags & PROP_FLAG_ONLY_GLIDING) || gliderTime > 0.0f) && (prop.flags & flags)) {
             FVec2 hit;
-            int hitSide = props[i].RayTest(localFrom, localTo, hit);
+            int hitSide = prop.RayTest(localFrom, localTo, hit);
             if (hitSide) {
-                FVec2 way = hit - localFrom;
+                FVec2 way = hit - start;
                 float squared = way.x * way.x + way.y * way.y;
                 if (squared < distance) {
                     distance = squared;
@@ -292,16 +293,15 @@ void PrefabMesh::Render(int from, int to, bool electricOn) {
     int end = to > rangeCount ? indexCount : rangeEnd[to - 1] * 3;
     int count = end - start * 3;
     if (count > 0) {
-        Shaders::ProgramName name;
+        Shaders::ProgramInfo* info;
         if (tile == 1 && electricOn == true)
-            name = Shaders::PREFAB_VERTEX_ELECTRIC;
+            info = Shaders::GetProgram(Shaders::PREFAB_VERTEX_ELECTRIC);
         else if (tile == 43)
-            name = Shaders::PREFAB_VERTEX_GOO;
-        else if (GetEnableShadowMap() == 1)
-            name = Shaders::PREFAB_SHADOW_SIMPLE;
+            info = Shaders::GetProgram(Shaders::PREFAB_VERTEX_GOO);
+        else if (GetEnableShadowMap())
+            info = Shaders::GetProgram(Shaders::PREFAB_SHADOW_SIMPLE);
         else
-            name = Shaders::PREFAB_VERTEX_SIMPLE;
-        Shaders::ProgramInfo* info = Shaders::GetProgram(name);
+            info = Shaders::GetProgram(Shaders::PREFAB_VERTEX_SIMPLE);
         info->program->Enable();
         glDisable(GL_BLEND);
         Shaders::SetProgramConstants(info);
@@ -320,12 +320,11 @@ void PrefabMesh::Render(int from, int to, bool electricOn) {
         int blendEnd = to > rangeCount ? blendIndexCount : blendRangeEnd[to - 1] * 3;
         int blendCount = blendEnd - blendStart * 3;
         if (blendCount > 0) {
-            Shaders::ProgramName name;
-            if (GetEnableShadowMap() == 1)
-                name = Shaders::PREFAB_SHADOW_SIMPLE;
+            Shaders::ProgramInfo* info;
+            if (GetEnableShadowMap())
+                info = Shaders::GetProgram(Shaders::PREFAB_SHADOW_SIMPLE);
             else
-                name = Shaders::PREFAB_VERTEX_SIMPLE;
-            Shaders::ProgramInfo* info = Shaders::GetProgram(name);
+                info = Shaders::GetProgram(Shaders::PREFAB_VERTEX_SIMPLE);
             info->program->Enable();
             glEnable(GL_BLEND);
             glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
@@ -569,7 +568,8 @@ void Prefab::Render(const FVec2& clipMin, const FVec2& clipMax) {
         from = 0;
     if (to > stepCount)
         to = stepCount;
-    AppMain::SetModelMatrix(Matrix44::Translation(FVec3(x, 0.0f, 0.0f)), 1.0f);
+    Matrix44 matrix = Matrix44::Translation(FVec3(x, 0.0f, 0.0f));
+    AppMain::SetModelMatrix(matrix, 1.0f);
     for (u32 i = 0; i < meshCount; i++) {
         if (meshes[i].tile == 1 || meshes[i].tile == 43) {
             AppMain::SetDefaultLights();

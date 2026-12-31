@@ -360,14 +360,17 @@ void World::AddRain(int count) {
         if (count < 1)
             count = 1;
     }
-    bool paused = AppMain::GetPaused();
-    float height = cameraHeightTarget + 6.0f;
-    for (int i = 0; i < count && !paused; i++) {
-        float randomX = VeryRandom::GetRange(-10.0f, 20.0f);
-        float randomY = VeryRandom::GetRange(1.0f, 4.0f);
-        float randomZ = VeryRandom::GetRange(-2.0f, 2.0f);
-        FVec3 position(randomX, height + randomY, randomZ);
-        AppMain::GetParticleSystem()->Add(6, position, FVec3(0.0f, 0.0f, 0.0f), 1);
+    if (AppMain::GetPaused())
+        return;
+    if (count > 0) {
+        float height = cameraHeightTarget + 6.0f;
+        for (int i = 0; i < count; i++) {
+            float randomX = VeryRandom::GetRange(-10.0f, 20.0f);
+            float randomY = VeryRandom::GetRange(1.0f, 4.0f);
+            float randomZ = VeryRandom::GetRange(-2.0f, 2.0f);
+            FVec3 position(randomX, height + randomY, randomZ);
+            AppMain::GetParticleSystem()->Add(6, position, FVec3(0.0f, 0.0f, 0.0f), 1);
+        }
     }
 }
 
@@ -390,8 +393,9 @@ void World::AddIntroSnow(int count) {
         if (count < 1)
             count = 1;
     }
-    bool paused = AppMain::GetPaused();
-    for (int i = 0; i < count && !paused; i++) {
+    if (AppMain::GetPaused())
+        return;
+    for (int i = 0; i < count; i++) {
         FVec3 position(VeryRandom::GetRange(-10.0f, 5.0f), 6.0f, VeryRandom::GetRange(-2.0f, 2.0f));
         AppMain::GetParticleSystem()->Add(28, position, FVec3(0.0f, 0.0f, 0.0f), 1);
     }
