@@ -534,7 +534,7 @@ void Page::UpdateButtons(bool touchEnabled, int layer) {
                 if (w->flags & WIDGET_IN_SLIDER) {
                     Widget* slider = w->slider;
                     if (slider->flags & (WIDGET_VISIBLE | WIDGET_ENABLED)) {
-                        if (!(scrolling && (w->flags & WIDGET_TOUCH_BOX))) {
+                        if (!scrolling && !(w->flags & WIDGET_TOUCH_BOX)) {
                             if (touchEnabled == true &&
                                 AppMain::TouchTestRect(w->boundsMin + slider->scroll, w->boundsMax - w->boundsMin, 0, false) == true) {
                                 OnPress(w);
@@ -587,12 +587,12 @@ void Page::UpdateButtons(bool touchEnabled, int layer) {
                 }
             }
         } else if (w->flags & WIDGET_SLIDER) {
-            bool touching = false;
+            int touching = 0;            /* 0 or 1 */
             if ((w->flags & (WIDGET_VISIBLE | WIDGET_ENABLED)) == (WIDGET_VISIBLE | WIDGET_ENABLED)) {
                 if (touchEnabled == true)
                     touching = AppMain::TouchTestRect(w->position, w->size, 0, false);
                 if (scrolling)
-                    touching = touchEnabled && g_bScreenPressed;
+                    touching = touchEnabled ? g_bScreenPressed : false;
                 if (!g_bScreenWasPressed)
                     touchStarted = true;
                 if (touching && touchStarted) {
@@ -722,7 +722,7 @@ void Page::RenderButtons(PrimitiveBuffer* buffer) {
         FVec2 topLeft = w->position + w->GetOffset();
         FVec2 pivot = w->textPivot;
         Widget* slider = 0;
-        bool clipped = false;
+        int clipped = 0;             /* 1 inside a slider */
         if (w->flags & WIDGET_CLIP) {
             float halfWidth = scale * 0.5f * w->size.x;
             float halfHeight = scale * 0.5f * w->size.y;
@@ -761,7 +761,7 @@ void Page::RenderButtons(PrimitiveBuffer* buffer) {
             buffer->SetClip(slider->position, slider->position + slider->size);
         }
         if (slider) {
-            clipped = true;
+            clipped = 1;
             FVec2 scroll = slider->GetScroll();
             pivot = pivot + scroll;
             topLeft = topLeft + scroll;
@@ -774,18 +774,24 @@ void Page::RenderButtons(PrimitiveBuffer* buffer) {
                 distance = distanceY;
             float far = (distance - slider->itemNearDistance) / (slider->itemFarDistance - slider->itemNearDistance);
             if (far > 0) {
-                if (far < 1.0f)
-                    scale *= (1.0f - far) + far * slider->itemFarScale;
-                else
+                if (far >= 1.0f)
                     scale *= slider->itemFarScale;
+                else
+                    scale *= (1.0f - far) + far * slider->itemFarScale;
             }
         }
 
         bool wholeScreen = (w->transition & TRANSITION_WHOLE_SCREEN) != 0;
-        float fromTop = wholeScreen ? height : w->boundsMax.y;
-        float fromLeft = wholeScreen ? width : w->boundsMax.x;
-        float fromBottom = wholeScreen ? height : height - w->boundsMin.y;
-        float fromRight = wholeScreen ? width : width - w->boundsMin.x;
+        float fromTop = w->boundsMax.y;
+        float fromLeft = w->boundsMax.x;
+        float fromBottom = height - w->boundsMin.y;
+        float fromRight = width - w->boundsMin.x;
+        if (wholeScreen) {
+            fromTop = height;
+            fromLeft = width;
+            fromBottom = height;
+            fromRight = width;
+        }
         u32 alpha = 255;
         u32 textColour = w->textColour;
         FVec2 boxScale(scale, scale);
@@ -835,11 +841,12 @@ void Page::RenderButtons(PrimitiveBuffer* buffer) {
             if (w->flags & WIDGET_ADDITIVE)
                 buffer->SetBlendMode(PrimitiveBuffer::BLEND_GLINT);
             Texture* texture = w->textures[state];
+            u32 fixedSize = w->flags & WIDGET_FIXED_SIZE;
             if (texture) {
-                if (w->flags & WIDGET_FIXED_SIZE) {
+                if (fixedSize) {
                     float drawWidth = contentScale.x * w->size.x;
                     float drawHeight = contentScale.y * w->size.y;
-                    if (!(w->flags & WIDGET_CLIP) && !clipped)
+                    if (!(w->flags & WIDGET_CLIP) && (clipped ^ 1))
                         Hud::AddStretchSprite(texture, buffer, topLeft.x, topLeft.y, drawWidth, drawHeight, colour, 0);
                     else
                         Hud::AddStretchSpriteClip(texture, buffer, topLeft.x, topLeft.y, drawWidth, drawHeight, colour);
@@ -860,10 +867,10 @@ void Page::RenderButtons(PrimitiveBuffer* buffer) {
                 }
             } else {
                 Hud::Image image = w->images[state];
-                if (w->flags & WIDGET_FIXED_SIZE) {
+                if (fixedSize) {
                     float drawWidth = contentScale.x * w->size.x;
                     float drawHeight = contentScale.y * w->size.y;
-                    if (!(w->flags & WIDGET_CLIP) && !clipped)
+                    if (!(w->flags & WIDGET_CLIP) && (clipped ^ 1))
                         Hud::AddStretchSprite(image, buffer, topLeft.x, topLeft.y, drawWidth, drawHeight, colour, 0);
                     else
                         Hud::AddStretchSpriteClip(image, buffer, topLeft.x, topLeft.y, drawWidth, drawHeight, colour);
@@ -896,7 +903,7 @@ void Page::RenderButtons(PrimitiveBuffer* buffer) {
                 boxHeight = border;
             float x = topLeft.x + w->size.x * 0.5f - boxWidth * 0.5f;
             float y = topLeft.y + w->size.y * 0.5f - boxHeight * 0.5f;
-            if (clipped == true)
+            if (clipped == 1)
                 Hud::AddBorderSpriteClip(w->borderImage, buffer, x, y, boxWidth, boxHeight, border, colour);
             else
                 Hud::AddBorderSprite(w->borderImage, buffer, x, y, boxWidth, boxHeight, border, colour);
@@ -952,14 +959,13 @@ void Page::RenderButtons(PrimitiveBuffer* buffer) {
             FVec2 toCorner = Rotate(corner - pivot, angle);
             FVec2 right = Rotate(FVec2(textSize.x, 0), angle);
             FVec2 down = Rotate(FVec2(0, textSize.y), angle);
-            FVec2 p0 = pivot + toCorner;
-            FVec2 p1 = p0 + right;
-            FVec2 p2 = p0 + (right + down);
-            FVec2 p3 = p0 + down;
+            FVec2 across = right + down;
             if (clipped || (w->flags & WIDGET_CLIP))
-                buffer->AddQuadClip(p0, p1, p2, p3, FVec2(0, 1.0f), FVec2(1.0f, 1.0f), FVec2(1.0f, 0), FVec2(0, 0), textColour);
+                buffer->AddQuadClip(pivot + toCorner, pivot + toCorner + right, pivot + toCorner + across, pivot + toCorner + down,
+                                    FVec2(0, 1.0f), FVec2(1.0f, 1.0f), FVec2(1.0f, 0), FVec2(0, 0), textColour);
             else
-                buffer->AddQuad(p0, p1, p2, p3, FVec2(0, 1.0f), FVec2(1.0f, 1.0f), FVec2(1.0f, 0), FVec2(0, 0), textColour, textColour,
+                buffer->AddQuad(pivot + toCorner, pivot + toCorner + right, pivot + toCorner + across, pivot + toCorner + down,
+                                FVec2(0, 1.0f), FVec2(1.0f, 1.0f), FVec2(1.0f, 0), FVec2(0, 0), textColour, textColour,
                                 textColour, textColour);
         } else {
             FVec2 end = corner + textSize;
