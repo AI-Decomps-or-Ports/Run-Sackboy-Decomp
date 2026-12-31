@@ -263,6 +263,15 @@ struct PlayerState {
         CheckStickerCounts();
     }
 
+    void CollectSpecialSticker(int sticker) {
+        int word = sticker >> 5;
+        specialStickers[word] |= 1 << (sticker - (word << 5));
+        newSticker = true;
+        dirty = true;
+        AddStat(STAT_STICKERS, 1);
+        CheckStickerCounts();
+    }
+
     void AddCostumePart(int costume, int part) {
         costumeOwned[costume] |= 1 << part;
         dirty = true;
