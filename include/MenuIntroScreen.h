@@ -274,7 +274,7 @@ inline IntroScreen::IntroScreen() {
     w->SetBorder((Hud::Image)0x77, 42.0f);
     w->SetFlag(WIDGET_TOUCH_BOX);
     menuButton = w;
-    menuButton->colour = Colour(COLOUR_BLUE);
+    menuButton->colour = COLOUR_BLUE;
     menuButton->SetAnchor(ANCHOR_RIGHT);
     menuButton->textPlacement = TEXT_CENTRE;
     menuButton->SetTextAlign(ALIGN_CENTRE);
@@ -320,13 +320,13 @@ inline IntroScreen::IntroScreen() {
             w = AddBox(FVec2(0, 0), FVec2(373.0f, 114.0f), "", TRANSITION_FADE);
             w->SetBorder((Hud::Image)0x77, 42.0f);
             w->SetFlag(WIDGET_TOUCH_BOX);
-            w->colour = Colour(COLOUR_SPECIAL);
+            w->colour = COLOUR_SPECIAL;
             buttons[i].widget = w;
         } else if (i == BUTTON_PLAY) {
             w = AddBox(FVec2(0, 0), FVec2(373.0f, 114.0f), "", TRANSITION_FADE);
             w->SetBorder((Hud::Image)0x77, 42.0f);
             w->SetFlag(WIDGET_TOUCH_BOX);
-            w->colour = Colour(COLOUR_BLUE);
+            w->colour = COLOUR_BLUE;
             buttons[i].widget = w;
         } else if (i == BUTTON_BACK) {
             w = AddButton(IMAGE_NONE, FVec2(0, 0), -1, TRANSITION_FADE, IMAGE_NONE);
@@ -336,7 +336,7 @@ inline IntroScreen::IntroScreen() {
             w = AddBox(FVec2(0, 0), FVec2(118.0f, 118.0f), "", TRANSITION_FADE);
             w->SetBorder((Hud::Image)0x77, 42.0f);
             w->SetFlag(WIDGET_TOUCH_BOX);
-            w->colour = Colour(COLOUR_SPECIAL);
+            w->colour = COLOUR_SPECIAL;
             buttons[i].widget = w;
         }
         buttons[i].offset = FVec2(x, y);
@@ -388,7 +388,7 @@ inline IntroScreen::IntroScreen() {
     w = AddBox(FVec2(100.0f, 50.0f), FVec2(93.0f, 93.0f), "", TRANSITION_FROM_TOP);
     w->SetBorder((Hud::Image)0x77, 42.0f);
     w->SetFlag(WIDGET_TOUCH_BOX);
-    w->colour = Colour(COLOUR_SPECIAL);
+    w->colour = COLOUR_SPECIAL;
     w->SetVisible(false);
     dailyButton = w;
     w = AddImage((Hud::Image)0x188, FVec2(57.0f, -60.0f), -1, TRANSITION_FADE);
@@ -397,7 +397,7 @@ inline IntroScreen::IntroScreen() {
     w = AddBox(FVec2(10.0f, 40.0f), FVec2(93.0f, 93.0f), "", TRANSITION_FROM_TOP);
     w->SetBorder((Hud::Image)0x77, 42.0f);
     w->SetFlag(WIDGET_TOUCH_BOX);
-    w->colour = Colour(COLOUR_SPECIAL);
+    w->colour = COLOUR_SPECIAL;
     lbp3Button = w;
     w = AddText(FVec2(30.0f, -60.0f), 1.0f, 0xe, TRANSITION_FROM_TOP);
     w->SetRotation(-10.0f);
@@ -410,7 +410,7 @@ inline IntroScreen::IntroScreen() {
     w = AddBox(FVec2(10.0f, 40.0f), FVec2(93.0f, 93.0f), "", TRANSITION_FROM_TOP);
     w->SetBorder((Hud::Image)0x77, 42.0f);
     w->SetFlag(WIDGET_TOUCH_BOX);
-    w->colour = Colour(COLOUR_SPECIAL);
+    w->colour = COLOUR_SPECIAL;
     w->SetVisible(false);
     advertButton = w;
     advertTimer = 2.0f;

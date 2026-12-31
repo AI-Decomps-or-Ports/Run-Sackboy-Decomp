@@ -5,7 +5,7 @@
 
 namespace Menu {
 
-void Purchase::OnFinishExit() { AppMain::g_pTether->SetRgba(g_menuColours.tether); }
+void Purchase::OnFinishExit() { AppMain::g_pTether->SetRgba(TETHER_COLOUR); }
 void Purchase::RenderFramePostMenu2D(PrimitiveBuffer* buffer) { stash.RenderFramePostMenu2D(buffer); }
 
 /** Sets the texts and pictures above and below what is bought. */

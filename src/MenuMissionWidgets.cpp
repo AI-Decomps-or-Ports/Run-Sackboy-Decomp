@@ -80,10 +80,10 @@ void MissionWidgets::ChallengeText::UpdateScalePosAlpha(u16 alpha) {
         skipImage.widget->colour = fadeColour;
         skipButton.widget->textColour = fadeColour;
         if (page->pressedWidget == skipButton.widget) {
-            skipButton.widget->colour = Colour(COLOUR_PINK);
+            skipButton.widget->colour = COLOUR_PINK;
             skipImage.scale = 0.4f;
         } else {
-            skipButton.widget->colour = Colour(COLOUR_SPECIAL);
+            skipButton.widget->colour = COLOUR_SPECIAL;
             skipImage.scale = 0.5f;
         }
         if (skipButton.widget->stringId == SKIP_TEXT) {
@@ -171,12 +171,12 @@ void MissionWidgets::Init(Page* newPage, float x, float y, bool allowSkip, u32 t
         w->SetVisible(false);
         w->SetFont(1);
         w->SetFlag(WIDGET_TOUCH_BOX);
-        w->colour = Colour(COLOUR_SPECIAL);
+        w->colour = COLOUR_SPECIAL;
         c.skipButton.widget = w;
         PrintNumber(AppMain::CalcSkipCost(), c.skipCostString);
         c.skipButton.widget->SetText(c.skipCostString);
         c.skipButton.widget->SetWidth(c.skipButton.widget->textSize.x + 30.0f);
-        c.skipAlpha = i * -0.333333f + 1.0f;
+        c.skipAlpha = 1.0f - i * (1.0f / 3.0f);
 
         w = page->AddImage((Hud::Image)0xbe, origin, 0x146, transition);
         w->align = ALIGN_CENTRE;
@@ -496,7 +496,7 @@ static inline bool IsTargetMet(const MissionInfo* mission, int value) {
 }
 
 /** Fills the list in. Later the box shows either all three missions or the finished ones one by one. */
-void MissionWidgets::OnBeginEnter(u32 finished) {
+EMIT inline void MissionWidgets::OnBeginEnter(u32 finished) {
     showFinished = finished;
     skipPie = false;
     for (int i = 0; i < MISSIONS; i++)
@@ -720,9 +720,9 @@ int MissionWidgets::UpdateMissionComplete(float deltaTime, bool tapped, bool aut
     if (state == STATE_NEW_MISSIONS) {
         if (!automatic) {
             if (page->pressedWidget == continueButton)
-                continueButton->colour = Colour(COLOUR_PINK);
+                continueButton->colour = COLOUR_PINK;
             else
-                continueButton->colour = Colour(COLOUR_BLUE);
+                continueButton->colour = COLOUR_BLUE;
             continueButton->SetVisible(true);
         }
         if (continuePressed || (automatic && tapped)) {
@@ -743,7 +743,7 @@ int MissionWidgets::UpdateMissionComplete(float deltaTime, bool tapped, bool aut
 }
 
 /** Puts everything in its place in the box and animates the stamps and skip buttons. */
-void MissionWidgets::OnUpdate(float deltaTime) {
+EMIT inline void MissionWidgets::OnUpdate(float deltaTime) {
     if (showFinished) {
         for (int i = 0; i < MISSIONS; i++)
             HideDoneStamp(i);
@@ -788,10 +788,10 @@ void MissionWidgets::OnUpdate(float deltaTime) {
                 c.stars[j].offset = star;
                 c.starBacks[j].offset = star;
                 if (j == 0) {
-                    star.x += starWidth;
-                } else {
                     star = star + FVec2(starWidth * 0, starWidth - 2.0f);
                     star.x -= starWidth * 0.5f;
+                } else {
+                    star.x += starWidth;
                 }
             }
         }

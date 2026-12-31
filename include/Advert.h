@@ -1,5 +1,6 @@
 #pragma once
 #include <stdio.h>
+#include <string.h>
 
 #include "types.h"
 
@@ -32,6 +33,12 @@ struct Catalog {
     char locale[0x10];           /* 0x10 */
     UID adverts[MAX_ADVERTS];    /* 0x20 */
     char texts[MAX_TEXTS][0x100];  /* 0x120 */
+
+    Catalog() {
+        memset(this, 0, sizeof(Catalog));
+        magic = MAGIC;
+        size = sizeof(Catalog);
+    }
 };
 
 /** Start of an advert file; two JPEGs follow, the picture and its transparency. */

@@ -11,6 +11,9 @@ What has been learned about how the original was written and compiled. Add to th
 | `tools/vtable.py '<regex>'` | The virtual functions of a class, in order |
 | `tools/verify.py` | Build and compare everything |
 | `tools/verify.py --no-build --diff '<regex>'` | What still differs |
+| `tools/audit.py '<regex>'` | Wrong numbers, calls and members in functions that don't match |
+| `tools/verify_data.py` | Compare all variables, tables and vtables, with the values set at the start |
+| `tools/verify_data.py --show '<name>'` | The content of one variable in the original |
 | `tools/file_map.py [--check]` | Which source file of the original each function was in, and what is elsewhere here |
 | `tools/sort_functions.py src/X.cpp` | Puts the functions of a file in the original's order |
 
@@ -245,3 +248,5 @@ What follows from this:
   `GameConfig::LoadCache`, `PlayerState::LoadState` and `SaveState`.
 - Sorting the functions of the other files changes nothing. Joining files that the map keeps apart makes functions stop
   matching: Program with Shaders, Prefab with PrefabProps, Player with Negativitron.
+- **A register that is not set again in one branch of a loop** is a variable declared outside the loop (the colour in
+  `Game::RenderSpecialsSelection2D`). Such a thing is a difference in behaviour, not only in registers.

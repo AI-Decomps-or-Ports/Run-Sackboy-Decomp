@@ -40,7 +40,7 @@ void ConfirmPurchase::OnBeginEnter() {
 void ConfirmPurchase::OnFinishExit() {
     unknown184 = false;
     previewOffset = FVec2(0, 0);
-    AppMain::g_pTether->SetRgba(g_menuColours.tether);
+    AppMain::g_pTether->SetRgba(TETHER_COLOUR);
 }
 
 int ConfirmPurchase::OnUpdate(float deltaTime) {

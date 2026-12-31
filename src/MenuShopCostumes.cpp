@@ -335,7 +335,7 @@ void ShopCostumes::UpdateItemVisuals(float deltaTime) {
                 u32 alpha = (u32)(scale * 255.0f) << 24;
                 if (scale > 0.05f)
                     alpha = 0xff000000;
-                item.wornImage->colour = (g_menuColours.costumes[i] & 0xffffff) | alpha;
+                item.wornImage->colour = (COSTUME_COLOURS[i] & 0xffffff) | alpha;
                 item.wornText->colour = alpha | 0xffffff;
             } else {
                 item.soldImage->SetImage((Hud::Image)16);
@@ -659,7 +659,7 @@ void ShopCostumes::OnBeginEnter() {
     AppMain::GetPoppit()->MoveTo(FVec2(width - 432.0f, 32.0f), FVec2(400.0f, height - 64.0f));
     backButton->SetPosition(FVec2(width - 16.0f - 37.0f, 50.0f));
 
-    bool undress = true;
+    bool undress = false;        /* puts the costume from before back on */
     bool buyBubbles = false;
     switch (storeStep) {
         case STORE_NONE:
@@ -672,14 +672,18 @@ void ShopCostumes::OnBeginEnter() {
                     confirmPage.InitCostumeAnim(true);
                     return;
                 }
-            } else if (purchaseKind != BUY_NOTHING && confirmPage.confirmed && !confirmPage.refused) {
-                if (confirmPage.kind == 1) {
-                    buyBubbles = true;
+                undress = true;
+            } else if (purchaseKind != BUY_NOTHING) {
+                if (confirmPage.confirmed && !confirmPage.refused) {
+                    if (confirmPage.kind == 1) {
+                        buyBubbles = true;
+                    } else {
+                        if (confirmPage.kind == 0)
+                            PerformCostumePurchase();
+                        purchaseKind = BUY_NOTHING;
+                    }
                 } else {
-                    if (confirmPage.kind == 0)
-                        PerformCostumePurchase();
-                    purchaseKind = BUY_NOTHING;
-                    undress = false;
+                    undress = true;
                 }
             }
             break;
@@ -695,9 +699,9 @@ void ShopCostumes::OnBeginEnter() {
                 purchasePage.special = -1;
                 purchasePage.SetBubbleHeartsStrImg(189, 196, (Hud::Image)0, (Hud::Image)0);
                 PushPage(&purchasePage, 0, true);
-                undress = false;
             } else {
                 storeStep = STORE_NONE;
+                undress = true;
             }
             break;
         case STORE_BUYING:
@@ -707,7 +711,8 @@ void ShopCostumes::OnBeginEnter() {
                 AudioFX::Play((AudioFX::ID)15, 1.0f, 1.0f, false, false);
                 AppMain::ExplicitAwardPurchase(product);
                 AppMain::g_playerState.SaveState();
-                undress = false;
+            } else {
+                undress = true;
             }
             break;
     }
@@ -989,7 +994,7 @@ void ShopCostumes::InitLayout(bool toTop) {
         item.costBox->SetVisible(!item.owned);
         item.saleBox->SetVisible(!item.owned);
         item.back->SetFlag(WIDGET_ADDITIVE, !item.owned);
-        item.back->colour = (Colour(COLOUR_ITEM) & 0xffffff) | ((item.owned ? 0 : 0xff) << 24);
+        item.back->colour = (COLOUR_ITEM & 0xffffff) | ((item.owned ? 0 : 0xff) << 24);
         item.soldImage->SetVisible(item.owned);
         item.wornImage->SetVisible(item.worn);
         item.wornText->SetVisible(item.worn);
@@ -1074,6 +1079,7 @@ void ShopCostumes::InitLayout(bool toTop) {
     leftArrow->SetPosition(FVec2(position.x - 7.0f, size.y * 0.5f - 12.0f + position.y));
     rightArrow->SetPosition(FVec2(size.x + 14.0f + (position.x - 7.0f), size.y * 0.5f - 12.0f + position.y));
     wornAngle = 0;
+    OnUpdate(0);
 }
 
 }

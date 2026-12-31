@@ -84,12 +84,12 @@ void IntroScreen::SetupProgressBox() {
     row->touchBox = w;
     w = AddBox(FVec2(pos.x - 2.0f, pos.y - 3.0f), backSize, 0, TRANSITION_FADE);
     w->SetBorder((Hud::Image)0x5);
-    w->colour = Colour(COLOUR_ROW);
+    w->colour = COLOUR_ROW;
     w->borderSize = 10.0f;
     row->back = w;
     w = AddBox(FVec2(pos.x + 308.0f, pos.y - 3.0f), starBackSize, 0, TRANSITION_FADE);
     w->SetBorder((Hud::Image)0x5);
-    w->colour = Colour(COLOUR_ROW_STAR);
+    w->colour = COLOUR_ROW_STAR;
     w->borderSize = 10.0f;
     row->starBack = w;
     pos.y += 49.0f;
@@ -137,12 +137,12 @@ void IntroScreen::SetupProgressBox() {
     row->touchBox = w;
     w = AddBox(FVec2(pos.x - 2.0f, pos.y - 3.0f), backSize, 0, TRANSITION_FADE);
     w->SetBorder((Hud::Image)0x5);
-    w->colour = Colour(COLOUR_ROW);
+    w->colour = COLOUR_ROW;
     w->borderSize = 10.0f;
     row->back = w;
     w = AddBox(FVec2(pos.x + 308.0f, pos.y - 3.0f), starBackSize, 0, TRANSITION_FADE);
     w->SetBorder((Hud::Image)0x5);
-    w->colour = Colour(COLOUR_ROW_STAR);
+    w->colour = COLOUR_ROW_STAR;
     w->borderSize = 10.0f;
     row->starBack = w;
 
@@ -185,12 +185,12 @@ void IntroScreen::SetupProgressBox() {
     row->touchBox = w;
     w = AddBox(FVec2(pos.x - 2.0f, pos.y - 3.0f), backSize, 0, TRANSITION_FADE);
     w->SetBorder((Hud::Image)0x5);
-    w->colour = Colour(COLOUR_ROW);
+    w->colour = COLOUR_ROW;
     w->borderSize = 10.0f;
     row->back = w;
     w = AddBox(FVec2(pos.x + 308.0f, pos.y - 3.0f), starBackSize, 0, TRANSITION_FADE);
     w->SetBorder((Hud::Image)0x5);
-    w->colour = Colour(COLOUR_ROW_STAR);
+    w->colour = COLOUR_ROW_STAR;
     w->borderSize = 10.0f;
     row->starBack = w;
 
@@ -233,12 +233,12 @@ void IntroScreen::SetupProgressBox() {
     row->touchBox = w;
     w = AddBox(FVec2(pos.x - 2.0f, pos.y - 3.0f), backSize, 0, TRANSITION_FADE);
     w->SetBorder((Hud::Image)0x5);
-    w->colour = Colour(COLOUR_ROW);
+    w->colour = COLOUR_ROW;
     w->borderSize = 10.0f;
     row->back = w;
     w = AddBox(FVec2(pos.x + 308.0f, pos.y - 3.0f), starBackSize, 0, TRANSITION_FADE);
     w->SetBorder((Hud::Image)0x5);
-    w->colour = Colour(COLOUR_ROW_STAR);
+    w->colour = COLOUR_ROW_STAR;
     w->borderSize = 10.0f;
     row->starBack = w;
 
@@ -281,12 +281,12 @@ void IntroScreen::SetupProgressBox() {
     row->touchBox = w;
     w = AddBox(FVec2(pos.x - 2.0f, pos.y - 3.0f), backSize, 0, TRANSITION_FADE);
     w->SetBorder((Hud::Image)0x5);
-    w->colour = Colour(COLOUR_ROW);
+    w->colour = COLOUR_ROW;
     w->borderSize = 10.0f;
     row->back = w;
     w = AddBox(FVec2(pos.x + 308.0f, pos.y - 3.0f), starBackSize, 0, TRANSITION_FADE);
     w->SetBorder((Hud::Image)0x5);
-    w->colour = Colour(COLOUR_ROW_STAR);
+    w->colour = COLOUR_ROW_STAR;
     w->borderSize = 10.0f;
     row->starBack = w;
 
@@ -471,9 +471,9 @@ int IntroScreen::OnUpdate(float deltaTime) {
         AppMain::g_bBackCanQuit = true;
         if (pressed == menuButton) {
             wasTouched = true;
-            pressed->colour = Colour(COLOUR_PINK);
+            pressed->colour = COLOUR_PINK;
         } else {
-            menuButton->colour = Colour(COLOUR_BLUE);
+            menuButton->colour = COLOUR_BLUE;
             if (!pressed && touched && !wasTouched)
                 start = true;
         }
@@ -569,11 +569,11 @@ int IntroScreen::OnUpdate(float deltaTime) {
         if (i == BUTTON_BACK)
             break;
         if (pressed == buttons[i].widget)
-            pressed->colour &= Colour(COLOUR_PINK);
+            pressed->colour &= COLOUR_PINK;
         else if (i == BUTTON_SHOP)
-            buttons[i].widget->colour = colour & Colour(COLOUR_SPECIAL);
+            buttons[i].widget->colour = colour & COLOUR_SPECIAL;
         else
-            buttons[i].widget->colour = colour & Colour(COLOUR_BLUE);
+            buttons[i].widget->colour = colour & COLOUR_BLUE;
     }
 
     /* The buttons on the left hang below the hearts, and fade with the bubbles. */
@@ -581,9 +581,9 @@ int IntroScreen::OnUpdate(float deltaTime) {
     lbp3Button->SetPosition(FVec2(10.0f, stash.heartImage->position.y + stash.heartImage->size.y + 10.0f));
     lbp3Image->colour = stash.bubbleBox->colour;
     if (pressedWidget == lbp3Button)
-        lbp3Button->colour = Colour(COLOUR_PINK) & stash.bubbleBox->colour;
+        lbp3Button->colour = COLOUR_PINK & stash.bubbleBox->colour;
     else
-        lbp3Button->colour = Colour(COLOUR_BLUE) & stash.bubbleBox->colour;
+        lbp3Button->colour = COLOUR_BLUE & stash.bubbleBox->colour;
     advertTimer += deltaTime;
     if (advertTimer > 1.0f) {
         advertTimer = 0;
@@ -597,9 +597,9 @@ int IntroScreen::OnUpdate(float deltaTime) {
         advertImage->colour = stash.bubbleBox->colour;
         advertText->SetPosition(FVec2(30.0f, stash.heartImage->position.y + stash.heartImage->size.y + 177.0f));
         if (pressedWidget == advertButton)
-            advertButton->colour = Colour(COLOUR_PINK) & stash.bubbleBox->colour;
+            advertButton->colour = COLOUR_PINK & stash.bubbleBox->colour;
         else
-            advertButton->colour = Colour(COLOUR_BLUE) & stash.bubbleBox->colour;
+            advertButton->colour = COLOUR_BLUE & stash.bubbleBox->colour;
         /* The text pulses every two seconds. */
         float scale;
         if (advertTextTime >= 2.0f) {
@@ -634,9 +634,9 @@ int IntroScreen::OnUpdate(float deltaTime) {
     if (DailyPlayTime::GetCanShowDailyPlay() == true && !GetPage(1))
         PushPage(&dailyPrize, 1, true);
     if (pressedWidget == dailyButton)
-        dailyButton->colour = Colour(COLOUR_PINK) & stash.bubbleBox->colour;
+        dailyButton->colour = COLOUR_PINK & stash.bubbleBox->colour;
     else
-        dailyButton->colour = Colour(COLOUR_BLUE) & stash.bubbleBox->colour;
+        dailyButton->colour = COLOUR_BLUE & stash.bubbleBox->colour;
 
     for (int i = 0; i < 3; i++) {
         images[i].Update(alpha);
@@ -1216,28 +1216,28 @@ void IntroScreen::UpdateProgressStats() {
 EMIT inline void IntroScreen::PlayerProgress::UpdatePressedWidget(const Widget* pressed) {
     if (!visible)
         return;
-    facebook.back->colour = Colour(COLOUR_ROW);
-    facebook.starBack->colour = Colour(COLOUR_ROW_STAR);
+    facebook.back->colour = COLOUR_ROW;
+    facebook.starBack->colour = COLOUR_ROW_STAR;
     for (int i = 0; i < ROWS; i++) {
-        rows[i].back->colour = Colour(COLOUR_ROW);
-        rows[i].starBack->colour = Colour(COLOUR_ROW_STAR);
+        rows[i].back->colour = COLOUR_ROW;
+        rows[i].starBack->colour = COLOUR_ROW_STAR;
     }
     if (facebook.touchBox == pressed) {
-        facebook.back->colour = Colour(COLOUR_ROW_PRESSED);
-        facebook.starBack->colour = Colour(COLOUR_ROW_PRESSED);
+        facebook.back->colour = COLOUR_ROW_PRESSED;
+        facebook.starBack->colour = COLOUR_ROW_PRESSED;
     }
     if (rows[ROW_COSTUMES].touchBox == pressed) {
-        rows[ROW_COSTUMES].back->colour = Colour(COLOUR_ROW_PRESSED);
-        rows[ROW_COSTUMES].starBack->colour = Colour(COLOUR_ROW_PRESSED);
+        rows[ROW_COSTUMES].back->colour = COLOUR_ROW_PRESSED;
+        rows[ROW_COSTUMES].starBack->colour = COLOUR_ROW_PRESSED;
     } else if (rows[ROW_STICKERS].touchBox == pressed) {
-        rows[ROW_STICKERS].back->colour = Colour(COLOUR_ROW_PRESSED);
-        rows[ROW_STICKERS].starBack->colour = Colour(COLOUR_ROW_PRESSED);
+        rows[ROW_STICKERS].back->colour = COLOUR_ROW_PRESSED;
+        rows[ROW_STICKERS].starBack->colour = COLOUR_ROW_PRESSED;
     } else if (rows[ROW_UPGRADES].touchBox == pressed) {
-        rows[ROW_UPGRADES].back->colour = Colour(COLOUR_ROW_PRESSED);
-        rows[ROW_UPGRADES].starBack->colour = Colour(COLOUR_ROW_PRESSED);
+        rows[ROW_UPGRADES].back->colour = COLOUR_ROW_PRESSED;
+        rows[ROW_UPGRADES].starBack->colour = COLOUR_ROW_PRESSED;
     } else if (rows[ROW_LEVEL].touchBox == pressed) {
-        rows[ROW_LEVEL].back->colour = Colour(COLOUR_ROW_PRESSED);
-        rows[ROW_LEVEL].starBack->colour = Colour(COLOUR_ROW_PRESSED);
+        rows[ROW_LEVEL].back->colour = COLOUR_ROW_PRESSED;
+        rows[ROW_LEVEL].starBack->colour = COLOUR_ROW_PRESSED;
     }
 }
 

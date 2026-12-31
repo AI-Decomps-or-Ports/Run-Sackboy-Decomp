@@ -11,9 +11,8 @@ extern Tether* g_pTether;
 
 namespace Menu {
 
-EMIT static Shoppit* CreateShoppit() { return new Shoppit; }
-
-inline Shoppit::Shoppit() : badgeAngle(0) {
+/** Inline in the original, where all pages are one file. Here the main menu, which contains this page, is in another one. */
+Shoppit::Shoppit() : badgeAngle(0) {
     float centreY = AppMain::GetLogicalHeight() * 0.5f;
     float width = AppMain::GetLogicalWidth();
     float centreX = width - 232.0f;
@@ -173,12 +172,12 @@ void Shoppit::OnBeginEnter() {
         PushPage(&bubbles, 0, false);
         AppMain::g_ShopArea = 0;
     }
-    areas[AREA_COSTUMES].box->colour = Colour(COLOUR_AREA);
-    areas[AREA_BUBBLES].box->colour = Colour(COLOUR_AREA);
-    areas[AREA_HEARTS].box->colour = Colour(COLOUR_AREA);
-    areas[AREA_POWERS].box->colour = Colour(COLOUR_AREA);
-    areas[AREA_CHESTS].box->colour = Colour(COLOUR_AREA);
-    areas[AREA_UPGRADES].box->colour = Colour(COLOUR_AREA);
+    areas[AREA_COSTUMES].box->colour = COLOUR_AREA;
+    areas[AREA_BUBBLES].box->colour = COLOUR_AREA;
+    areas[AREA_HEARTS].box->colour = COLOUR_AREA;
+    areas[AREA_POWERS].box->colour = COLOUR_AREA;
+    areas[AREA_CHESTS].box->colour = COLOUR_AREA;
+    areas[AREA_UPGRADES].box->colour = COLOUR_AREA;
     bool hasChest = false;
     for (u32 i = 0; i < 2; i++) {
         if (AppMain::g_playerState.chests[i]) {
@@ -193,12 +192,12 @@ int Shoppit::OnUpdate(float deltaTime) {
     frames++;
     if (frames <= 1)
         AppMain::g_pTether->Stabilise(500);
-    areas[AREA_COSTUMES].box->colour = pressedWidget == areas[AREA_COSTUMES].box ? Colour(COLOUR_AREA_PRESSED) : Colour(COLOUR_AREA);
-    areas[AREA_BUBBLES].box->colour = pressedWidget == areas[AREA_BUBBLES].box ? Colour(COLOUR_AREA_PRESSED) : Colour(COLOUR_AREA);
-    areas[AREA_HEARTS].box->colour = pressedWidget == areas[AREA_HEARTS].box ? Colour(COLOUR_AREA_PRESSED) : Colour(COLOUR_AREA);
-    areas[AREA_POWERS].box->colour = pressedWidget == areas[AREA_POWERS].box ? Colour(COLOUR_AREA_PRESSED) : Colour(COLOUR_AREA);
-    areas[AREA_CHESTS].box->colour = pressedWidget == areas[AREA_CHESTS].box ? Colour(COLOUR_AREA_PRESSED) : Colour(COLOUR_AREA);
-    areas[AREA_UPGRADES].box->colour = pressedWidget == areas[AREA_UPGRADES].box ? Colour(COLOUR_AREA_PRESSED) : Colour(COLOUR_AREA);
+    areas[AREA_COSTUMES].box->colour = pressedWidget == areas[AREA_COSTUMES].box ? COLOUR_AREA_PRESSED : COLOUR_AREA;
+    areas[AREA_BUBBLES].box->colour = pressedWidget == areas[AREA_BUBBLES].box ? COLOUR_AREA_PRESSED : COLOUR_AREA;
+    areas[AREA_HEARTS].box->colour = pressedWidget == areas[AREA_HEARTS].box ? COLOUR_AREA_PRESSED : COLOUR_AREA;
+    areas[AREA_POWERS].box->colour = pressedWidget == areas[AREA_POWERS].box ? COLOUR_AREA_PRESSED : COLOUR_AREA;
+    areas[AREA_CHESTS].box->colour = pressedWidget == areas[AREA_CHESTS].box ? COLOUR_AREA_PRESSED : COLOUR_AREA;
+    areas[AREA_UPGRADES].box->colour = pressedWidget == areas[AREA_UPGRADES].box ? COLOUR_AREA_PRESSED : COLOUR_AREA;
     if (AppMain::g_pNagPage) {
         if (AppMain::g_pNagPage->openCostumes) {
             AppMain::g_pNagPage->openCostumes = false;

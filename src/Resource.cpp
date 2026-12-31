@@ -16,6 +16,7 @@
 #include "Locale.h"
 #include "Pak.h"
 #include "Shaders.h"
+#include "Tether.h"
 #include "Texture.h"
 #include "VoucherServiceURL.h"
 
@@ -23,8 +24,35 @@
 bool IsDDS(const char* data) { return data[0] == 'D' && data[1] == 'D' && data[2] == 'S' && data[3] == ' '; }
 
 namespace Resource {
-extern Pak::Archive* g_pArchive[2];
-extern Pak::File* g_pArchiveFile[2];
+/* The console that would show messages on the screen; nothing in the released game writes to it. */
+int g_scrConsoleNumActive, g_scrConsoleStartLine;
+char g_scrConsoleLines[4096];    /* how long a line is, is not known */
+Font* g_pDebugFont;              /* never used */
+
+bool g_render3d = true;
+bool g_convertJpg = true;               /* never used */
+int g_width = 960, g_height = 544;
+double g_lastTime;
+int g_deviceVariant;
+bool g_bSupportShadows;
+const char* g_szLastProduct;
+char g_saveDataPath[256], g_saveDataID[256], g_deviceID[256];
+int g_currentLocale, g_fontRegion, g_gameRegion;
+u32 g_archiveCount;
+Pak::Archive* g_pArchive[2];
+Pak::File* g_pArchiveFile[2];
+char g_searchPath[512];
+char* g_pCompanionAppCertData;
+u32 g_uCompanionAppCertDataSize;
+u32 g_touchID[5], g_touchFramesSinceBegan[5];
+bool g_bTouchMoved[5], g_bTouchTap[5], g_bTouchDrag[5], g_bTouchHold[5];
+FVec2 g_touchStartPosition[5], g_touchPosition[5], g_touchEndPosition[5], g_touchDragDelta[5];
+FVec3 g_accelerometerPosition;
+LineInfo g_tempLineInfo[10];
+int g_formatLineCount, g_formatLineHeight, g_formatBoundWidth, g_formatBoundHeight;
+int g_downloadSize;              /* never used, and neither is the next one */
+void* g_pDownloadData;
+LeaderboardIcon m_pLeaderboardFBIcons[50];
 
 void SetSaveDir(const char* path) {
     memset(g_saveDataPath, 0, sizeof(g_saveDataPath));
@@ -287,9 +315,7 @@ float GetTimeElapsed() {
 
 /** Always zero in the Android build. */
 HashPlayerID GetHashPlayerID() {
-    /** The first half is never used. Its meaning is unknown. */
     static struct Id {
-        u32 unknown0[4];
         HashPlayerID hash;
         Id() { memset(&hash, 0, sizeof(hash)); }
     } id;

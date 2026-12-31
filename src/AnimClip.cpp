@@ -6,9 +6,35 @@
 #include "Crc.h"
 #include "Resource.h"
 
-extern const char* g_clipNames[ANIM_CLIP_COUNT];
-extern bool g_clipLoops[ANIM_CLIP_COUNT];
-extern u32 g_clipNameHashes[101];
+/* The clips by name, and which of them start again at their end. The number of a clip is its place here. */
+const char* g_clipNames[ANIM_CLIP_COUNT] = {
+    "idle", "idle_twist", "idle_fail", "idle_celebrate", "start_loop", "start", "walk_fast", "walk_fast_v2",
+    "walk_fast_full", "sticky_run", "walk_dash", "air_dash", "glide_dash", "glide_forward_loop", "jump_walk",
+    "jump_loop", "jetpack_idle", "jetpack_thrust", "jetpack_swoop_in", "jetpack_swoop_out", "power_up_glide",
+    "power_up_magnet", "power_up_jetpack", "jump_somersault", "barrel_brake", "ride_crouch", "bounce_forward_loop",
+    "bounce_backward_loop", "spin_horiz", "spin_vert", "death_electrocute", "death_explosion", "death_spikes",
+    "death_generic", "death_neg", "respawn", "headstart", "spawngate_openclose", "move_a_b", "move_b_a",
+    "bobles_look_up", "bobles_look_back", "bobles_look_loop", "heart_look_up", "heart_look_back", "heart_look_loop",
+    "new_idle", "new_idle_fidget", "new_idle_shift_feet", "poppit_look_up", "poppit_look_loop", "poppit_look_back",
+    "poppit_new_win", "poppit_new_fail", "new_shakeoff", "costume_hourse_rider", "costume_princess",
+    "costume_american", "costume_yeti", "costume_unikorn", "costume_kangeru", "costume_mayan", "costume_crock",
+    "costume_aviator", "costume_santa", "costume_owl", "new_body", "upgrade_gilde", "upgrade_jetpack",
+    "upgrade_magnet", "gamestart", "roar", "chase", "intro", "kill", "open", "reset", "suck", "chest_wood_enter",
+    "chest_wood_open", "chest_wood_idle", "chest_gold_enter", "chest_gold_open", "chest_gold_idle", "start_stickers",
+    "confetti_explosion", "confetti_smoke", "confetti_burst", "confetti_foil", "fireworks02", "godrays01_idle",
+    "godrays01_open", "prize_bubbles", "prize_heart", "prize_freebie", "prize_stickers", "prize_special",
+    "prize_token", "prize_wolf", "boardfacebook_enter", "boardfacebook_idle", 0
+};
+bool g_clipLoops[ANIM_CLIP_COUNT] = {
+    true, false, true, true, true, false, true, true, true, true, true, true, true, true, false, true, true, true,
+    false, false, false, false, false, false, false, true, true, true, true, true, true, false, false, false, false,
+    false, false, false, false, false, false, false, true, false, false, true, true, false, false, false, true, false,
+    false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false,
+    false, false, false, true, true, true, true, true, true, true, false, false, true, false, false, true, false,
+    false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, true,
+    false
+};
+u32 g_clipNameHashes[101];
 
 /** Start of a "binframes" file. After it come the clips, the hashes of their names, the hashes of the names of the bones, and
  *  the frames: all bones of the first one, then all bones of the next. */

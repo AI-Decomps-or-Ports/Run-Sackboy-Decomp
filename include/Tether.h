@@ -1,6 +1,10 @@
 #pragma once
 #include "types.h"
 
+/** The colour of the string, light blue. A copy in every file that includes this. */
+#define STRING_COLOUR_VALUES 100 / 255.0f, 187 / 255.0f, 254 / 255.0f, 1.0f
+static const FVec4 STRING_COLOUR(STRING_COLOUR_VALUES);
+
 class Texture;
 class VertexBuffer;
 

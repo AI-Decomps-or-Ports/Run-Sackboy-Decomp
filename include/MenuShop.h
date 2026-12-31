@@ -193,7 +193,7 @@ ShopItems<COUNT, UNKNOWN_CHOICE, PAGES>::ShopItems(Hud::Image image) {
         w->SetFlag(WIDGET_TOUCH_BOX);
         w->SetFlag(WIDGET_BUTTON);
         item.back = w;
-        w->colour = i >= 7 && i < 13 ? Colour(COLOUR_OFFER) : Colour(COLOUR_ITEM);
+        w->colour = i >= 7 && i < 13 ? COLOUR_OFFER : COLOUR_ITEM;
 
         w = AddImage((Hud::Image)15, FVec2((itemWidth - 60.0f) * 0.5f + (right - itemWidth), y + 100.0f), -1, 0);
         w->align = ALIGN_CENTRE;
@@ -699,7 +699,7 @@ struct ShopBubbles : ShopItems<23, true, 5> {
     void SetSold(int item, bool sold) {
         items[item].soldImage->SetVisible(sold);
         items[item].costBox->SetVisible(!sold);
-        items[item].back->colour = (Colour(COLOUR_ITEM) & 0xffffff) | ((sold ? 0 : 0xff) << 24);
+        items[item].back->colour = (COLOUR_ITEM & 0xffffff) | ((sold ? 0 : 0xff) << 24);
         items[item].back->SetEnabled(!sold);
         items[item].saleBox->SetVisible(!sold);
         items[item].costText->SetVisible(!sold);
@@ -798,7 +798,7 @@ inline ShopBubbles::ShopBubbles() : ShopItems<23, true, 5>((Hud::Image)115) {
     w = AddBox(FVec2(10.0f, -60.0f), FVec2(93.0f, 93.0f), "", TRANSITION_FADE);
     w->SetBorder((Hud::Image)119, 42.0f);
     w->SetFlag(WIDGET_TOUCH_BOX);
-    w->colour = Colour(COLOUR_SPECIAL);
+    w->colour = COLOUR_SPECIAL;
     w->SetVisible(false);
     advertButton = w;
     advertTime = 0;

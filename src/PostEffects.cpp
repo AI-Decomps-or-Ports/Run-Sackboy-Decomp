@@ -14,6 +14,9 @@ void SetSystemFramebuffer();
 }
 
 namespace PostEffects {
+float g_bloomScale = 1.0f, g_exposureRate = 0.05f;
+float g_luminanceRecip = 225.0f, g_luminanceMin = 0.75f, g_luminanceBase = 1.0f;
+float g_kernelSize = 0.4f, g_luminanceScale = 1.0f;
 u32 g_bindingBloomComp, g_bindingBloomGate, g_bindingBloomBlur, g_bindingCopy;
 VertexBuffer* g_pVBQuad[16];
 int g_vbQuadAt, g_currentLumFrame;

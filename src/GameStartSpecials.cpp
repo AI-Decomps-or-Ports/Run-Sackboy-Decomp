@@ -5,7 +5,6 @@
 
 #include "AppMain.h"
 #include "Hud.h"
-#include "AppMainInline.h"
 #include "Menu.h"
 #include "PrimitiveBuffer.h"
 
@@ -136,9 +135,11 @@ void Game::RenderSpecialsSelection2D(PrimitiveBuffer* buffer) {
     float top = centre.y + 50.0f;
     top += top * (1.0f - alpha);
     bool touched = false;
+    /* ORIGINAL BEHAVIOR: only a box that isn't touched starts again with white; a touched second box begins with the colour of
+     * the first. */
+    u32 colour = white;
     for (u32 i = 0; i < 2; i++) {
         StartSpecials::Slot& slot = startSpecials.slots[i];
-        u32 colour = white;
         u32 priceColour = 0xffd000e2;
         slot.position = FVec2(left + i * (gap + size.x), top);
         if (!startSpecials.opensShop && !unknown39 && alpha == 1.0f &&
@@ -186,6 +187,7 @@ void Game::RenderSpecialsSelection2D(PrimitiveBuffer* buffer) {
             }
         } else {
             slot.touchTicks = 0;
+            colour = white;
         }
 
         /* The picture swings up and down until one of the boosts is pressed. */

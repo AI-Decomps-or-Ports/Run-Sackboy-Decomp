@@ -14,8 +14,8 @@ struct FreeTypeFormatData {
     char* text;                  /* 0x8: all lines, each with its closing zero */
 };
 
-extern int g_formatStart[1024], g_formatEnd[1024];
-extern u16 g_formatWidth[1024];
+u16 g_formatWidth[1024];
+int g_formatStart[1024], g_formatEnd[1024];
 
 /** Copies a text without everything between '<' and '>'. */
 char* FreeTypeFormatStripHTML(const char* text, u32 maxLength) {

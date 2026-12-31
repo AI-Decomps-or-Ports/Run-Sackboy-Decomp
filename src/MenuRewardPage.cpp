@@ -273,7 +273,7 @@ int RewardPage::OnUpdate(float deltaTime) {
     panel->SetScale(anim.scale);
     rewardImage->SetScale(anim.scale);
     okButton->SetScale(anim.scale);
-    okButton->colour = pressedWidget == okButton ? Colour(COLOUR_PINK) : Colour(COLOUR_SPECIAL);
+    okButton->colour = pressedWidget == okButton ? COLOUR_PINK : COLOUR_SPECIAL;
     glowImage->SetScale(anim.scale * 15.0f);
     Widget* w = leftEdge;
     w->SetPosition(FVec2(centreX - (halfWidth - 10.0f) * anim.scale, centreY + 1.0f));

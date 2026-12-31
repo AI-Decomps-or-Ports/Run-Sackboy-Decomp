@@ -11,8 +11,12 @@
 #include "PrimitiveBuffer.h"
 #include "ToolTipManager.h"
 
-extern bool g_bFlyCam;
-extern FVec3 g_flyCamPos, g_flyCamDir;
+/* A camera that flies freely; nothing in the released game turns it on. */
+bool g_bFlyCam;
+FVec3 g_flyCamPos;
+FVec3 g_flyCamDir(0.0f, 0.0f, 1.0f);
+FVec3 g_flyCamSide(1.0f, 0.0f, 1.0f);
+bool Game::m_bEnableDrawDebug;
 
 void PrintNumber(int number, char* outText);
 int GetCachedLocalesFormatDecMark();
@@ -691,9 +695,10 @@ void Game::UpdateFrame(float time) {
         deltaTime = time;
         timeError += time;
         timeError -= 1.0f / 60.0f;
-        if (!introScreenActive)
+        if (!introScreenActive) {
             runTime += 1.0f / 60.0f;
-        frameCount++;
+            frameCount++;
+        }
         float moved = world->Update(1.0f / 60.0f);
         introStickers->Update(1.0f / 60.0f, gameStart);
         float scroll = 0.0f - moved;
@@ -738,7 +743,7 @@ void Game::UpdateFrame(float time) {
         }
         AppMain::SetParticleScrollX(scroll);
     }
-    if (player->data.unknownE0a || (world->tutorialActive & !AppMain::GetCreditsActive()))
+    if (player->data.unknownE0a || (world->tutorialActive & !AppMain::GetCreditsActive()) || introScreenActive)
         return;
     UpdateStatsInOneGame();
     UpdateMission(true);
@@ -939,7 +944,7 @@ void Game::RenderFrame2D(PrimitiveBuffer* buffer) {
         } else if (shieldShown < shieldBubblesNeeded) {
             Hud::AddScaledSprite((Hud::Image)154, buffer, 60.0f, height - 60.0f, 1.0f, 1.0f, true, 0xffffffff);
             if (shieldShown < shieldBubbles)
-                shieldShown += 100.0f / 60.0f;
+                shieldShown += 100.0f * (1.0f / 60.0f);
             if (shieldShown > shieldBubbles)
                 shieldShown = shieldBubbles;
             Hud::AddScaledPieChart((Hud::Image)155, buffer, 60.0f, height - 60.0f, -1.0f, 1.0f, 1.0f - shieldShown / shieldBubblesNeeded,

@@ -3,8 +3,6 @@
 #include <GLES2/gl2.h>
 #include <math.h>
 
-static const FVec4 STRING_COLOUR(100 / 255.0f, 187 / 255.0f, 254 / 255.0f, 1.0f);
-
 Tether::Tether(bool loose) {
     for (int i = 0; i < POINT_COUNT; i++) {
         points[i] = FVec3(i * 0.25f, 0.0f, 0.0f);
