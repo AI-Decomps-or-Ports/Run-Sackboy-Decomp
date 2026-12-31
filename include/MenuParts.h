@@ -4,8 +4,46 @@
 #include <stdio.h>
 #include <string.h>
 
+/** Keeps a function that the original defined in a header, although nothing here uses it. */
+#ifndef EMIT
+#define EMIT __attribute__((used))
+#endif
+
 /** Plays a menu sound once at normal volume. */
 inline void PlaySound(int sound) { AudioFX::Play((AudioFX::ID)sound, 1.0f, 1.0f, false, false); }
+
+enum Costume { COSTUME_0 };
+
+/** What wearing a costume does. */
+struct CostumeInfo {
+    char boosts[4];
+    char values[4];
+};
+CostumeInfo* GetCostumeInfo(Costume costume);
+/** Writes a number with separators for thousands. */
+void PrintNumber(int number, char* out);
+
+namespace AppMain {
+/** What wearing or owning a costume adds to the score multiplier. */
+inline int GetCostumeMultiplier(int costume) {
+    CostumeInfo* info = GetCostumeInfo((Costume)costume);
+    for (int i = 0; i < 4; i++) {
+        if (info->boosts[i] == 1)
+            return info->values[i];
+    }
+    return 0;
+}
+
+/** What the costumes that the player owns add to the score multiplier. */
+inline int GetCostumeMultiplier() {
+    int fromCostumes = 0;
+    for (int costume = 0; costume < COSTUME_COUNT; costume++) {
+        if (g_playerState.costumeOwned[costume] & 1)
+            fromCostumes += GetCostumeMultiplier(costume);
+    }
+    return fromCostumes;
+}
+}
 
 namespace Menu {
 
@@ -60,6 +98,20 @@ struct StashWidgets {
     Widget* multiplierText;      /* 0x18 */
     AwardAnimHighlight highlight; /* 0x1c */
     int extraMultiplier;         /* 0x4c */
+
+    /** ORIGINAL BEHAVIOR: "Multipler" is the original spelling. The three texts are shared by all pages. */
+    static char* GetBubbleString() {
+        static char sString[32];
+        return sString;
+    }
+    static char* GetHeartString() {
+        static char sString[32];
+        return sString;
+    }
+    static char* GetMultiplerString() {
+        static char sString[32];
+        return sString;
+    }
 
     void Init(Page* page, float x, float y, u32 transition);
     void RenderFramePostMenu2D(PrimitiveBuffer* buffer);
