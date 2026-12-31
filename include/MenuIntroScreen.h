@@ -103,17 +103,21 @@ struct IntroScreen : Page {
         ~PlayerProgress();
         void SetVisible(bool newVisible);
         void UpdatePressedWidget(const Widget* pressed);
-        void UpdateFacebookRow() {
-            if (canPublish == true) {
+        /** The original repeated this in three functions, or forced it into them: it is too big for the compiler to do that on
+            its own. */
+        __attribute__((always_inline)) void UpdateFacebookRow(bool done) {
+            if (done) {
                 facebook.text->SetText(0x233);
-                facebook.bonusImage->SetImage((Hud::Image)1);
-                facebook.bonusImage->SetScale(1.0f);
+                Widget* image = facebook.bonusImage;
+                image->SetImage((Hud::Image)1);
+                image->SetScale(1.0f);
                 facebook.touchBox->SetFlag(WIDGET_TOUCH_BOX, false);
                 facebook.touchBox->SetEnabled(false);
             } else {
                 facebook.text->SetText(0x287);
-                facebook.bonusImage->SetImage((Hud::Image)0x38);
-                facebook.bonusImage->SetScale(imageScale);
+                Widget* image = facebook.bonusImage;
+                image->SetImage((Hud::Image)0x38);
+                image->SetScale(imageScale);
                 facebook.touchBox->SetFlag(WIDGET_TOUCH_BOX);
                 facebook.touchBox->SetEnabled(true);
             }
@@ -192,13 +196,14 @@ struct IntroScreen : Page {
     }
     /** For a pack of bubbles, because there were too few for skipping a mission. */
     void StartPurchase() {
+        Page* page = &purchase;
         purchase.bubbles = missions.productBubbles;
         purchase.oldHearts = 0;
         purchase.hearts = 0;
         purchase.specialImage = 0xffff;
         purchase.special = -1;
         purchase.productId = missions.productId;
-        PushPage(&purchase, 0, true);
+        PushPage(page, 0, true);
     }
 };
 
@@ -237,10 +242,21 @@ inline IntroScreen::PlayerProgress::PlayerProgress() {
 
 inline IntroScreen::PlayerProgress::~PlayerProgress() {
     for (int i = 0; i < ROWS; i++) {
-        delete[] countStrings[i];
-        delete[] totalStrings[i];
+        if (countStrings[i]) {
+            delete[] countStrings[i];
+            countStrings[i] = 0;
+        }
     }
-    delete starTexture;
+    for (int i = 0; i < ROWS; i++) {
+        if (totalStrings[i]) {
+            delete[] totalStrings[i];
+            totalStrings[i] = 0;
+        }
+    }
+    if (starTexture) {
+        delete starTexture;
+        starTexture = 0;
+    }
 }
 
 inline IntroScreen::IntroScreen() {

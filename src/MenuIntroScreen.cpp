@@ -289,10 +289,10 @@ void IntroScreen::SetupProgressBox() {
 
 void IntroScreen::OnBeginEnter() {
     AppMain::g_bBackCanQuit = true;
-    progress.dragging = false;
-    float width = AppMain::GetLogicalWidth();
     float height = AppMain::GetLogicalHeight();
+    float width = AppMain::GetLogicalWidth();
     float centreX = width * 0.5f;
+    progress.dragging = false;
     missionsOnly = true;
     missions.SetVisible(false);
     missions.SetAllSkipButtonsEnabled(false);
@@ -316,7 +316,8 @@ void IntroScreen::OnBeginEnter() {
     stash.SetVisible(menuKnown && !AppMain::g_pGame->creditsActive);
     AppMain::SetPostRaceScreenActive(false);
     if (HasProgress()) {
-        startText->SetPosition(FVec2(centreX + centreX / -2.5f, height + 60.0f));
+        float x = centreX + centreX / -2.5f;
+        startText->SetPosition(FVec2(x, height + 60.0f));
         UpdateProgressStats();
     } else {
         startText->SetPosition(FVec2(centreX, height + 60.0f));
@@ -348,7 +349,7 @@ void IntroScreen::OnBeginEnter() {
         logoX = centreX;
     logoScale = 0.9f;
     CheckFacebook(Resource::FacebookHasConnection());
-    progress.UpdateFacebookRow();
+    progress.UpdateFacebookRow(progress.canPublish == true);
     progress.facebookTimer = 0;
     if (missions.skipRequested) {
         SetState(STATE_MISSIONS);
@@ -447,7 +448,28 @@ int IntroScreen::OnUpdate(float deltaTime) {
     }
 
     AppMain::g_bBackCanQuit = false;
-    if (state == STATE_BUTTONS) {
+    if (state == STATE_START) {
+        bool start = false;
+        AppMain::g_bBackCanQuit = true;
+        if (pressed == menuButton) {
+            wasTouched = true;
+            pressed->colour = Colour(COLOUR_PINK);
+        } else {
+            menuButton->colour = Colour(COLOUR_BLUE);
+            if (!pressed && touched && !wasTouched)
+                start = true;
+        }
+        if (wasTouched && !touched)
+            wasTouched = false;
+        if (start == true) {
+            Flush(false, 0);
+            Flush(false, 1);
+            PlaySound(2);
+            AppMain::SetIntroScreenActive(false);
+            AppMain::SetGameStart(true);
+            return 0;
+        }
+    } else if (state == STATE_BUTTONS) {
         playArrowTime += deltaTime;
         if (playArrowTime > 0.16f) {
             playArrowTime = 0;
@@ -503,27 +525,6 @@ int IntroScreen::OnUpdate(float deltaTime) {
             }
         }
         missions.CenterBackgroundX(false);
-    } else if (state == STATE_START) {
-        bool start = false;
-        AppMain::g_bBackCanQuit = true;
-        if (pressed == menuButton) {
-            wasTouched = true;
-            pressed->colour = Colour(COLOUR_PINK);
-        } else {
-            menuButton->colour = Colour(COLOUR_BLUE);
-            if (!pressed && touched && !wasTouched)
-                start = true;
-        }
-        if (wasTouched && !touched)
-            wasTouched = false;
-        if (start == true) {
-            Flush(false, 0);
-            Flush(false, 1);
-            PlaySound(2);
-            AppMain::SetIntroScreenActive(false);
-            AppMain::SetGameStart(true);
-            return 0;
-        }
     }
     startText->SetY(startY + (startTextY - startY) * 0.1f);
 
@@ -690,7 +691,7 @@ void IntroScreen::RenderFramePostMenu2D(PrimitiveBuffer* buffer) {
             CheckFacebook(AppMain::FacebookHasConnection());
         if (progress.canPublish)
             progress.askedToPublish = false;
-        progress.UpdateFacebookRow();
+        progress.UpdateFacebookRow(progress.canPublish);
     }
 
     progress.waveTime += 0.1f;
@@ -872,9 +873,7 @@ void IntroScreen::OnRelease(Widget* widget) {
             }
         }
     }
-    if (state == STATE_MISSIONS) {
-        missions.OnRelease(widget);
-    } else if (state == STATE_BUTTONS) {
+    if (state == STATE_BUTTONS) {
         if (buttons[BUTTON_OPTIONS].widget == widget) {
             AppMain::GetPoppit()->SetVisible(false);
             PushPage(&options, 0, false);
@@ -907,6 +906,8 @@ void IntroScreen::OnRelease(Widget* widget) {
             AppMain::SetGameStart(true);
             return;
         }
+    } else if (state == STATE_MISSIONS) {
+        missions.OnRelease(widget);
     }
     if (buttons[BUTTON_BACK].widget == widget) {
         stash.SetTransition(TRANSITION_FROM_TOP);
@@ -937,26 +938,47 @@ void IntroScreen::InitAllDynamicText() {
 void IntroScreen::SetState(IntroState newState) {
     if (state == newState)
         return;
-    state = newState;
-    settleFrames = 0;
-    backPressed = false;
     float width = AppMain::GetLogicalWidth();
     float height = AppMain::GetLogicalHeight();
     float centreX = width * 0.5f;
+    state = newState;
+    settleFrames = 0;
+    backPressed = false;
     for (int i = 0; i < 3; i++)
         badges[i].widget->SetVisible(false);
-    if (state == STATE_BUTTONS) {
+    float hiddenTextY = height + 60.0f;
+    if (state == STATE_START) {
+        SetButtonsPageWidgetsVisible(false);
+        bool known = menuKnown;
+        menuButton->SetVisible(known);
+        progress.SetVisible(hasLevel & known);
+        if (hasLevel & known)
+            UpdateProgressStats();
+        if (AppMain::GetPoppit()->shown > 0.0f) {
+            AppMain::GetPoppit()->SetVisible(false);
+            PlaySound(2);
+        }
+        float textY = height - 50.0f;
+        if (hasLevel & known)
+            centreX += centreX / -3.0f;
+        logoX = centreX;
+        logoScale = 0.9f;
+        missions.SetMissionCompleteState(MissionWidgets::STATE_HIDDEN);
+        startText->SetText(0x3);
+        startTextY = textY;
+    } else if (state == STATE_BUTTONS) {
         SetButtonsPageWidgetsVisible(true);
         menuButton->SetVisible(false);
         anchor->SetPosition(hiddenPosition);
-        AppMain::GetPoppit()->hiddenPosition = hiddenPosition;
-        AppMain::GetPoppit()->hiddenSize = FVec2(0, 0);
-        AppMain::GetPoppit()->MoveTo(panelPosition, panelSize);
-        AppMain::GetPoppit()->image = 4;
-        AppMain::GetPoppit()->SetVisible(true);
+        Poppit* poppit = AppMain::GetPoppit();
+        poppit->hiddenPosition = hiddenPosition;
+        poppit->hiddenSize = FVec2(0, 0);
+        poppit->MoveTo(panelPosition, panelSize);
+        poppit->image = 4;
+        poppit->SetVisible(true);
         AppMain::g_pTether->Stabilise(200);
         logoX = centreX - 154.0f;
-        startTextY = height + 60.0f;
+        startTextY = hiddenTextY;
         logoScale = 0.7f;
         AttachedWidget& back = buttons[BUTTON_BACK];
         back.parent = anchor;
@@ -981,27 +1003,12 @@ void IntroScreen::SetState(IntroState newState) {
         menuButton->SetVisible(false);
         AppMain::GetPoppit()->SetVisible(false);
         logoX = -Hud::GetImageWidth((Hud::Image)0x25);
-        startTextY = height + 60.0f;
+        startTextY = hiddenTextY;
         missions.SetShowJustMissions();
         missions.OnUpdate(1.0f / 60.0f);
         PlaySound(2);
         progress.SetVisible(false);
         stash.SetTransition(0);
-    } else if (state == STATE_START) {
-        SetButtonsPageWidgetsVisible(false);
-        menuButton->SetVisible(menuKnown);
-        progress.SetVisible(HasProgress());
-        if (HasProgress())
-            UpdateProgressStats();
-        if (AppMain::GetPoppit()->shown > 0.0f) {
-            AppMain::GetPoppit()->SetVisible(false);
-            PlaySound(2);
-        }
-        logoX = HasProgress() ? centreX + centreX / -3.0f : centreX;
-        logoScale = 0.9f;
-        missions.SetMissionCompleteState(MissionWidgets::STATE_HIDDEN);
-        startText->SetText(0x3);
-        startTextY = height - 50.0f;
     }
     touched = false;
     OnUpdate(0);
@@ -1068,7 +1075,7 @@ void IntroScreen::UpdateProgressStats() {
             AppMain::g_playerState.SaveState();
         }
     }
-    progress.UpdateFacebookRow();
+    progress.UpdateFacebookRow(progress.canPublish);
 
     typedef PlayerProgress::Row Row;
     u32 costumes = 0;
@@ -1081,7 +1088,7 @@ void IntroScreen::UpdateProgressStats() {
         progress.parts[PlayerProgress::ROW_COSTUMES] = costumes / 10.0f;
     Row* row = &progress.rows[PlayerProgress::ROW_COSTUMES];
     if (costumes >= COSTUMES) {
-        AppMain::g_playerState.multiplierBonus += 5;
+        AppMain::g_playerState.multiplierBonus = 5;
         row->countText->SetVisible(false);
         row->totalText->SetVisible(false);
         row->bonusImage->SetVisible(true);
@@ -1108,16 +1115,17 @@ void IntroScreen::UpdateProgressStats() {
             ShowBonusNag(34, 0x6a, 0x6b, 1 << 22);
         row->countText->SetVisible(false);
         row->totalText->SetVisible(false);
+        row->bonusImage->SetVisible(true);
     } else {
         row->countText->SetVisible(true);
         row->totalText->SetVisible(true);
+        row->bonusImage->SetVisible(false);
     }
-    row->bonusImage->SetVisible(false);
     progress.parts[PlayerProgress::ROW_STICKERS] = AppMain::g_playerState.TotalStat(STAT_ALL_STICKERS) / 80.0f;
 
     const u32 UPGRADES = 15;
     row = &progress.rows[PlayerProgress::ROW_UPGRADES];
-    u32 upgrades = AppMain::g_playerState.upgradeLevel[1] + AppMain::g_playerState.upgradeLevel[3] + AppMain::g_playerState.upgradeLevel[0];
+    u32 upgrades = AppMain::g_playerState.upgradeLevel[0] + (AppMain::g_playerState.upgradeLevel[3] + AppMain::g_playerState.upgradeLevel[1]);
     progress.parts[PlayerProgress::ROW_UPGRADES] = upgrades / 15.0f;
     sprintf(progress.countStrings[PlayerProgress::ROW_UPGRADES], "%u", upgrades);
     row->countText->SetText(progress.countStrings[PlayerProgress::ROW_UPGRADES]);
@@ -1127,17 +1135,18 @@ void IntroScreen::UpdateProgressStats() {
             ShowBonusNag(33, 0x68, 0x69, 1 << 21);
         row->countText->SetVisible(false);
         row->totalText->SetVisible(false);
+        row->bonusImage->SetVisible(true);
     } else {
         row->countText->SetVisible(true);
         row->totalText->SetVisible(true);
+        row->bonusImage->SetVisible(false);
     }
-    row->bonusImage->SetVisible(false);
 
     const u32 LEVELS = 40;
     row = &progress.rows[PlayerProgress::ROW_LEVEL];
-    u32 level = AppMain::g_playerState.playerLevel + 1;
-    sprintf(progress.countStrings[PlayerProgress::ROW_LEVEL], "%u", level);
+    sprintf(progress.countStrings[PlayerProgress::ROW_LEVEL], "%u", AppMain::g_playerState.playerLevel + 1);
     row->countText->SetText(progress.countStrings[PlayerProgress::ROW_LEVEL]);
+    u32 level = AppMain::g_playerState.playerLevel + 1;
     progress.parts[PlayerProgress::ROW_LEVEL] = level / 40.0f;
     if (level >= LEVELS) {
         AppMain::g_playerState.multiplierBonus += 5;
@@ -1145,11 +1154,12 @@ void IntroScreen::UpdateProgressStats() {
             ShowBonusNag(35, 0x6c, 0x6d, 1 << 23);
         row->countText->SetVisible(false);
         row->totalText->SetVisible(false);
+        row->bonusImage->SetVisible(true);
     } else {
         row->countText->SetVisible(true);
         row->totalText->SetVisible(true);
+        row->bonusImage->SetVisible(false);
     }
-    row->bonusImage->SetVisible(false);
     progress.idleTime = 0;
     progress.scrollsBack = false;
     AppMain::g_playerState.SaveState();
@@ -1168,12 +1178,18 @@ EMIT inline void IntroScreen::PlayerProgress::UpdatePressedWidget(const Widget* 
         facebook.back->colour = Colour(COLOUR_ROW_PRESSED);
         facebook.starBack->colour = Colour(COLOUR_ROW_PRESSED);
     }
-    for (int i = 0; i < ROWS; i++) {
-        if (rows[i].touchBox == pressed) {
-            rows[i].back->colour = Colour(COLOUR_ROW_PRESSED);
-            rows[i].starBack->colour = Colour(COLOUR_ROW_PRESSED);
-            return;
-        }
+    if (rows[ROW_COSTUMES].touchBox == pressed) {
+        rows[ROW_COSTUMES].back->colour = Colour(COLOUR_ROW_PRESSED);
+        rows[ROW_COSTUMES].starBack->colour = Colour(COLOUR_ROW_PRESSED);
+    } else if (rows[ROW_STICKERS].touchBox == pressed) {
+        rows[ROW_STICKERS].back->colour = Colour(COLOUR_ROW_PRESSED);
+        rows[ROW_STICKERS].starBack->colour = Colour(COLOUR_ROW_PRESSED);
+    } else if (rows[ROW_UPGRADES].touchBox == pressed) {
+        rows[ROW_UPGRADES].back->colour = Colour(COLOUR_ROW_PRESSED);
+        rows[ROW_UPGRADES].starBack->colour = Colour(COLOUR_ROW_PRESSED);
+    } else if (rows[ROW_LEVEL].touchBox == pressed) {
+        rows[ROW_LEVEL].back->colour = Colour(COLOUR_ROW_PRESSED);
+        rows[ROW_LEVEL].starBack->colour = Colour(COLOUR_ROW_PRESSED);
     }
 }
 
