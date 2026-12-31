@@ -862,7 +862,13 @@ __attribute__((used)) inline int ShopBubbles::OnUpdate(float deltaTime) {
         return 0;
     }
 
-    if (page == PAGE_CHESTS) {
+    if (page != PAGE_CHESTS) {
+        if (page == PAGE_BUBBLES)
+            AppMain::g_playerState.stats[94] = 0;
+        advertImage->SetVisible(false);
+        advertButton->SetVisible(false);
+        advertText->SetVisible(false);
+    } else {
         advertCheckTime += deltaTime;
         if (advertCheckTime > 1.0f) {
             advertCheckTime = 0;
@@ -901,12 +907,6 @@ __attribute__((used)) inline int ShopBubbles::OnUpdate(float deltaTime) {
             AppMain::g_playerState.SaveState();
             RefreshChests();
         }
-    } else {
-        if (page == PAGE_BUBBLES)
-            AppMain::g_playerState.stats[94] = 0;
-        advertImage->SetVisible(false);
-        advertButton->SetVisible(false);
-        advertText->SetVisible(false);
     }
     AppMain::SetCustomScreenActive(false);
 
@@ -1005,7 +1005,9 @@ __attribute__((used)) inline int ShopBubbles::OnUpdate(float deltaTime) {
         else if (i == 1)
             show = (!scrolling || canScrollY) && moreBelow;
         /* The arrows to the left and right never come up. */
-        if (show && (i & ~1) != 2) {
+        if (i == 2 || i == 3)
+            show = false;
+        if (show) {
             arrowAlphas[i] += 0.075f;
             if (arrowAlphas[i] > 1.0f)
                 arrowAlphas[i] = 1.0f;

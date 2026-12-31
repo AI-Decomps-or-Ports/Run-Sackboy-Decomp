@@ -593,10 +593,20 @@ int ShopCostumes::OnUpdate(float deltaTime) {
         bool show = false;
         switch (i) {
             case 0:
-                show = (!scrolling || canScrollY) && moreAbove;
+                if (scrolling) {
+                    if (canScrollY)
+                        show = moreAbove;
+                } else {
+                    show = moreAbove;
+                }
                 break;
             case 1:
-                show = (!scrolling || canScrollY) && moreBelow;
+                if (scrolling) {
+                    if (canScrollY)
+                        show = moreBelow;
+                } else {
+                    show = moreBelow;
+                }
                 break;
             case 2:
                 show = (!scrolling || canScrollX) && high.x > scroll.x + 100.0f;
@@ -619,13 +629,13 @@ int ShopCostumes::OnUpdate(float deltaTime) {
 
     if (bragButton->flags & WIDGET_VISIBLE) {
         float scale;
-        if (bragTime < 2.0f) {
-            scale = bragButton->scale;
-        } else {
+        if (bragTime >= 2.0f) {
             bragTime += 10.0f;
             scale = (Abs(sinf((bragTime - 2.0f) * 0.01745328f)) * 0.2f + 1.0f) * 0.8f;
             if (bragTime > 362.0f)
                 bragTime = 0;
+        } else {
+            scale = bragButton->scale;
         }
         bragButton->SetScale(scale);
         bragTime += deltaTime;
