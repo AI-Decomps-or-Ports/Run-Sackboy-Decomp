@@ -18,6 +18,7 @@ be a false alarm.
 --unmatched: only functions that tools/verify.py found not to match (it must have run before).
 --strings runs the functions of std::string for real, --through REGEX others.
 --cover FILE adds up the code seen by several tests. --replay FILE.pkl runs the failures of the last test again, --nth one of them,
+--behind 1: how many words are compared behind an address of the stack that is stored (4 if left out).
 --watch 1234,5678 prints every write to these addresses."""
 
 import sys, os, re, struct, random, glob, hashlib, math
@@ -670,7 +671,7 @@ class Side:
             v = struct.unpack("<I", s.u.mem_read(w, 4))[0]
             old = s.cur.get(w, s.w.mat.get(w))
             if v != old:
-                out.append((w, "part of an address" if w in s.skip else s.canon(v, 16)))
+                out.append((w, "part of an address" if w in s.skip else s.canon(v, 4 * BEHIND)))
                 s.cur[w] = v
         s.dirty = {}
         return tuple(out)
@@ -1097,6 +1098,7 @@ CLIB = {
     "operator delete[]": (["int"], "void"),
 }
 THROUGH = set()
+BEHIND = 4
 STRINGS = False
 UNNAMED_AT = {n: a for a, n in UNNAMED.items()}
 TA = False
@@ -1528,6 +1530,7 @@ if __name__ == "__main__":
     ap.add_argument("--replay")
     ap.add_argument("--cover")
     ap.add_argument("--unmatched", action="store_true")
+    ap.add_argument("--behind", type=int, default=4)
     ap.add_argument("--strings", action="store_true")
     ap.add_argument("--watch", default="")
     ap.add_argument("--nth", type=int)
@@ -1541,6 +1544,7 @@ if __name__ == "__main__":
     ONE = o.one
     COVER = o.cover
     STRINGS = o.strings
+    BEHIND = o.behind
     WATCH = [int(x, 16) for x in o.watch.split(",") if x]
     REPLAY = __import__("pickle").load(open(o.replay, "rb")) if o.replay else None
     REPLAY = REPLAY[o.nth : o.nth + 1] if o.nth is not None else REPLAY
