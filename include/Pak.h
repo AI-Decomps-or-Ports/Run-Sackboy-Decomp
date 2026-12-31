@@ -165,7 +165,7 @@ public:
         end = size;
     }
     virtual ~File() { Close(); }
-    virtual EMIT int IsValid() { return handle != 0; }
+    virtual EMIT bool IsValid() { return handle != 0; }
 
     virtual EMIT bool Close() {
         if (ownsMemory) {
@@ -284,6 +284,19 @@ public:
             if (entries[i].hash == hash)
                 return i;
         return -1;
+    }
+
+    int FindHash(u32 hash) const {
+        for (u32 i = 0; i < count; i++)
+            if (entries[i].hash == hash)
+                return i;
+        return -1;
+    }
+
+    /** Size of a file once unpacked, or 0. */
+    u32 GetFileSize(const char* name) const {
+        int index = FindHash(StringCrc32((const u8*)name));
+        return index != -1 ? entries[index].size : 0;
     }
 
     void Unscramble(u8* data, u32 size, u32 offset) const {

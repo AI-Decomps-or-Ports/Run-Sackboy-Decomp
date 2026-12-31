@@ -4,6 +4,7 @@
 #include "Game.h"
 #include "BufferObject.h"
 #include "Pak.h"
+#include "Resource.h"
 #include "SerialiseObject.h"
 #include "Shaders.h"
 #include "Texture.h"
@@ -17,14 +18,6 @@ struct PlayerState;
 
 /** Each mesh is drawn with the shader for its material, probably. */
 const Shaders::ProgramName PROGRAM_OF_MESH = (Shaders::ProgramName)38;
-
-namespace AsyncFile {
-bool IsReady(int request);
-char* GetData(int request);
-u32 GetSize(int request);
-void Release(int request);
-void Cancel(int request);
-}
 
 namespace Resource {
 int RequestFile(const char* path, const char* extension, AsyncFile::Priority priority);
@@ -146,14 +139,12 @@ inline float GetRange(float low, float high) { return (float)(Get() & 0x7fff) * 
 int GetEnableShadowMap();
 u32 StringCrc32(const char* text);
 const char* FindString(u32 hash);
-void LoadAnimClip(AnimData& data, const char* path, AsyncFile::Priority priority);
+int LoadAnimClip(AnimData& data, const char* path, AsyncFile::Priority priority);
 
 const char* GetLoc(int stringId, int locale);
 
 namespace Resource {
-enum NotificationMessageType { NOTIFICATION_0, NOTIFICATION_STICKERS };
 int GetLocale();
-void SetupLocalNotification(NotificationMessageType type, int seconds, int value, bool on, const char* format, int value2);
 int GetDevice();
 Texture* LoadTexture(const char* path, bool unknown1, bool unknown2);
 GenericModel* LoadModel(const char* path, bool unknown1, bool unknown2, bool offscreen, AsyncFile::Priority priority);

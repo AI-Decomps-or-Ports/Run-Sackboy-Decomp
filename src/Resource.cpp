@@ -9,85 +9,16 @@
 #include "AsyncFile.h"
 #include "Audio.h"
 #include "CopyText.h"
+#include "Font.h"
+#include "GenericMesh.h"
+#include "Locale.h"
 #include "Pak.h"
+#include "Shaders.h"
+#include "Texture.h"
+#include "VoucherServiceURL.h"
 
-// Parts of other modules that are used here. Their own headers describe them in full.
-int FindLocale(const char* name, bool, bool);
-void CacheLocalesFormatDecMark();
-namespace AsyncFile { int Request(const char* path, Priority priority); }
-
-class Texture {
-public:
-    volatile bool pending;   /* 0x0: the file is still being loaded. The code of the constructor shows the volatile. */
-    int file;                /* 0x4, for AsyncFile */
-    Texture* prevPending;    /* 0x8 */
-    Texture* nextPending;    /* 0xc */
-    u32 id;                  /* 0x10 */
-    u32 depthId;             /* 0x14 */
-    UNKNOWN(0x18, 0x2a);
-    bool wrapU;              /* 0x2a */
-    bool wrapV;              /* 0x2b */
-    UNKNOWN(0x2c, 0x4c);
-
-    static Texture* g_pFirstPending;
-
-    /** The file that is loaded in the background will become the texture. */
-    Texture(int pendingFile) {
-        memset(this, 0, sizeof(*this));
-        pending = true;
-        file = pendingFile;
-        wrapU = false;
-        wrapV = false;
-        nextPending = g_pFirstPending;
-        g_pFirstPending = this;
-        if (nextPending)
-            nextPending->prevPending = this;
-    }
-    Texture(const void* data, u32 size, bool cubeMap, const void* atlas, u32 atlasSize, const char* name, bool unused) {
-        memset(this, 0, sizeof(*this));
-        pending = false;
-        wrapU = false;
-        wrapV = false;
-        Init(data, size, cubeMap, atlas, atlasSize, name, unused);
-    }
-    Texture(int width, int height, bool createFramebuffer, int existingId, int existingFramebuffer, int existingDepthId,
-            bool unused);
-    ~Texture();
-    bool Init(const void* data, u32 size, bool cubeMap, const void* atlas, u32 atlasSize, const char* name, bool unused);
-    bool SetData(void* pixels);
-    void SetWrapU(bool wrap);
-    void SetWrapV(bool wrap);
-    bool IsValid() const { return id != 0 || depthId != 0; }
-};
-
-class Font {
-public:
-    bool loaded;             /* 0x0 */
-    UNKNOWN(0x1, 0x2414);
-
-    Font(const void* data, u32 size, Texture* texture);
-    ~Font();
-};
-
-class Program {
-public:
-    u32 id;                  /* 0x0 */
-    UNKNOWN(0x4, 0x2c);
-
-    Program() : id(0) {}
-    ~Program();
-    int Init(const char* vertexSource, const char* fragmentSource, bool es3);
-};
-
-struct VoucherServiceURL {
-    /** What the address of the voucher server is made of. */
-    struct VoucherServiceURLParams {
-        const char* region;
-        const char* text2;
-        const char* text1;
-    };
-    static bool GetURLFromRegion(VoucherServiceURLParams& params, char* outUrl);
-};
+/** Whether a file is a DirectDraw Surface picture. */
+bool IsDDS(const char* data) { return data[0] == 'D' && data[1] == 'D' && data[2] == 'S' && data[3] == ' '; }
 
 namespace Resource {
 extern Pak::Archive* g_pArchive[2];
@@ -286,14 +217,14 @@ bool OpenPak(const char* mainName, const char* patchName) {
     g_archiveCount++;
 
     g_pArchiveFile[1] = new Pak::File(GetResourcePath(patchName, "obb"), true);
-    if (g_pArchiveFile[1]->IsValid()) {
+    if (!g_pArchiveFile[1]->IsValid()) {
+        delete g_pArchiveFile[1];
+        g_pArchiveFile[1] = 0;
+    } else {
         g_pArchive[1] = new Pak::Archive(g_pArchiveFile[1], 0xbaff1ed, 773);
         CopyText(g_pArchive[1]->path, GetResourcePath(patchName, "obb"));
         if (g_pArchive[1]->count)
             g_archiveCount++;
-    } else {
-        delete g_pArchiveFile[1];
-        g_pArchiveFile[1] = 0;
     }
     return true;
 }
@@ -420,15 +351,15 @@ Program* LoadProgram(const char* vertexName, const char* fragmentName, bool es3)
     char* vertexSource = LoadFile(vertexName, "vsh");
     char* fragmentSource = LoadFile(fragmentName, "fsh");
     Program* program = new Program();
-    if (program->Init(vertexSource, fragmentSource, es3)) {
+    if (!program->Init(vertexSource, fragmentSource, es3)) {
+        delete program;
         delete[] vertexSource;
         delete[] fragmentSource;
-        return program;
+        return 0;
     }
-    delete program;
     delete[] vertexSource;
     delete[] fragmentSource;
-    return 0;
+    return program;
 }
 
 Texture* InitTexture(const void* data, u32 size, const char* name, bool cubeMap, const void* atlas, u32 atlasSize,
@@ -465,6 +396,19 @@ Texture* LoadCubeMap(const char* name) {
     return texture;
 }
 
+GenericModel* LoadModel(const char* name, bool setUnknown26, bool noTextures, bool setUnknown25,
+                        AsyncFile::Priority priority) {
+    char path[256];
+    sprintf(path, "%s.%s", name, "adrenomodel");
+    GenericModel* model = new GenericModel(path, setUnknown26, noTextures, setUnknown25, priority);
+    if (model->meshCount <= 0 && model->request == -1) {
+        sprintf(path, "Failed to load model: %s", name);
+        delete model;
+        model = 0;
+    }
+    return model;
+}
+
 AudioEffect* LoadAudioEffect(const char* name) {
     u32 size = 0;
     char path[256];
@@ -487,7 +431,7 @@ Font* LoadFont(const char* name) {
         data = LoadFile(name, "fnt", size);
         Font* font = new Font(data, size, texture);
         delete[] data;
-        if (font->loaded)
+        if (font->valid)
             return font;
         sprintf(path, "Failed to load font metrics: %s", name);
         delete font;
@@ -748,8 +692,6 @@ Texture* FacebookGetAvatar(int index) {
     }
     return 0;
 }
-
-enum NotificationMessageType { NOTIFICATION_MESSAGE_0 };
 
 void SetupLocalNotification(NotificationMessageType type, int argument2, int value1, bool argument4, const char* format,
                             int value2) {
