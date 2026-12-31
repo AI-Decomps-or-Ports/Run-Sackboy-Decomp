@@ -99,6 +99,7 @@ PlayerState* GetPlayerState();
 Player* GetPlayer();
 Game* GetGame();
 Tether* GetTether();
+Texture* GetTetherTex();
 PrimitiveBuffer* GetPrimitiveBuffer();
 FreeTypeFont* GetTrueTypeFont(FontStyle style);
 Font* GetFont(FontStyle style);

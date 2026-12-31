@@ -118,7 +118,7 @@ public:
         bool starting;               /* 0xdf0: the camera is flying to him at the beginning of a run */
         float startTicks;            /* 0xdf4: frames that this still lasts */
         int touchTicks;              /* 0xdf8: frames that the finger has been on the screen */
-        UNKNOWN(0xdfc, 0xe00);
+        int runClip;                 /* 0xdfc: which of the three running animations, by speed */
         bool unknownE00;             /* 0xe00: a touch does nothing until the finger is lifted, probably */
         bool unknownE01;             /* 0xe01, probably: this touch cannot start a jump any more */
         bool unknownE02;             /* 0xe02, probably: the touch was used */
@@ -138,7 +138,7 @@ public:
         bool unknownE10;             /* 0xe10: the level stands still while set */
         UNKNOWN(0xe11, 0xe14);
         float unknownE14;            /* 0xe14 */
-        float runTime;               /* 0xe18, probably: the auto shield is only offered in the first 3 seconds */
+        float runTime;               /* 0xe18: not a time, but where the pod is that he came out of; it stays behind when he runs */
         float bubbleHeightSum;       /* 0xe1c: of the bubbles a little way ahead, for the arrow that shows the way */
         int bubbleHeightCount;       /* 0xe20 */
         bool stuck;                  /* 0xe24: holds on to a sticky prop */
@@ -165,7 +165,8 @@ public:
         int jumpTicks;               /* 0xe54: frames that the jump has been held */
         int airTicks;                /* 0xe58: frames since he left the ground; for 14 of them he can still jump */
         int jumpClip;                /* 0xe5c, AnimClipID, probably: chosen at random */
-        UNKNOWN(0xe60, 0xe78);
+        float magnetRingAngles[4];   /* 0xe60, in radians */
+        float magnetRingSpeeds[2];   /* 0xe70: the first is for angles 0 and 1, the second for the others */
         float shieldFlash;           /* 0xe78, probably */
         float swoop;                 /* 0xe7c: the glider goes up and down, from 0 to 1 */
         float glideAngle;            /* 0xe80, in degrees */
@@ -178,7 +179,7 @@ public:
         Matrix44 pickupMatrices[4];  /* 0xeb4: where they hang on Sackboy */
         float shieldTime;            /* 0xfb4: seconds left */
         UNKNOWN(0xfb8, 0xfbc);
-        float unknownFbc;            /* 0xfbc: distance on the ground, in radians, probably; for the magnet or the wheels */
+        float unknownFbc;            /* 0xfbc: how far the shield has rolled, in radians */
         float unknownFc0;            /* 0xfc0: the speed that it grows with */
         int autoShieldState;         /* 0xfc4, FairyState */
         float unknownFc8;            /* 0xfc8 */

@@ -2,6 +2,7 @@
 #include "GameConfig.h"
 #include "Hud.h"
 
+#include <GLES2/gl2.h>
 #include <math.h>
 #include <stdio.h>
 #include <string.h>
@@ -1690,5 +1691,310 @@ void Player::RenderShadow() {
             AppMain::SetModelMatrix(data.pickupMatrices[i], 0.05f);
             data.pickupModels[i]->RenderSolid(PROGRAM_OF_MESH);
         }
+    }
+}
+
+/** Draws Sackboy and everything around him that is solid: the pod he comes out of, what he wears, the shield and the
+ *  string. It also chooses his animation, and moves the ribbons behind the glider. */
+void Player::Render(float deltaTime) {
+    Game* game = AppMain::GetGame();
+    if (data.world) {
+        if (data.unknownE0a && !(data.world->unknown2574 >= 1.0f))
+            return;
+        if (data.world->unknown188)
+            return;
+    }
+    if (!game->paused) {
+        data.runTime -= data.velocity.x;
+        data.ribbons[0]->Translate(FVec3(-data.velocity.x, 0.0f, 0.0f));
+        data.ribbons[1]->Translate(FVec3(-data.velocity.x, 0.0f, 0.0f));
+    }
+
+    if (data.usedContinue || game->canHeadStart) {
+        // The pod. With a head start he goes back into it, and comes out in another place.
+        AppMain::SetModelMatrix(Matrix44::Translation(FVec3(data.runTime, 0.0f, 0.0f)), 0.05f);
+        spawnAnim.Render(data.spawnModel, data.spawnData, 255, 0xffffffff);
+        if (data.runTime <= 3.0f && game->HasHeadStartToUse()) {
+            if (!data.leaving)
+                AudioFX::Play((AudioFX::ID)28, 1.0f, 1.0f, false, false);
+            data.leaving = true;
+        } else if (data.leaving && anim.to.clip == 36 && anim.finished) {
+            data.leaving = false;
+            float distance = 0.0f;
+            float speed = 0.0f;
+            if (game->specialActive[2]) {
+                data.world->InitHeadStart(1);
+                distance = game->config.headStartDistanceAvalonia;
+                speed = game->config.headStartSpeedAvalonia;
+                game->bonusScore = game->config.headStartScoreAvalonia;
+            }
+            if (game->specialActive[3]) {
+                data.world->InitHeadStart(2);
+                distance = game->config.headStartDistanceCanyons;
+                speed = game->config.headStartSpeedCanyons;
+                game->bonusScore = game->config.headStartScoreCanyons;
+            }
+            data.world->UseContinue(true);
+            game->AddDistance(distance);
+            data.speedMax = speed;
+            data.warmUp = sackboy.warmUpScalar;
+        }
+        if (data.runTime < 0.0f)
+            data.unknownE00 = false;
+        if (data.runTime < -6.0f) {
+            data.usedContinue = false;
+            game->canHeadStart = false;
+            data.runTime = 0.0f;
+        }
+    }
+    if (game->gameStart) {
+        AppMain::SetModelMatrix(Matrix44::Identity(), 0.05f);
+        anim40.Render(data.stickersModel, data.bodyData, 255, 0xffffffff);
+    }
+
+    float x = data.position.x;
+    if ((data.unknownE0a || data.deathTicks >= 1) && !game->postRaceScreenActive)
+        x += data.unknownE14;
+    FVec3 position(x, data.position.y, 0.0f);
+    anim.reversed = false;
+    float angle = 0.0f;
+    if (data.gliding)
+        angle = data.glideAngle * 0.01745328f;
+
+    if (!(data.world->pickupPauseTime > 0.0f)) {
+        if (game->introScreenActive) {
+            anim.SetClip(4, false);
+        } else if (game->gameStart) {
+            anim.SetClip(5, false);
+        } else if (data.world->unknown2574 >= 1.0f) {
+            // At the results: from time to time he does something else for once.
+            static float idleTime = 0.0f;
+            if (idleTime < 0.0f) {
+                if (anim.to.clip == 0) {
+                    VeryRandom::Get();
+                    anim.SetClip(1, false);
+                } else if (anim.finished) {
+                    idleTime = VeryRandom::GetRange(0.0f, 4.25f);
+                    anim.SetClip(0, false);
+                }
+            } else {
+                idleTime -= deltaTime;
+            }
+        } else if (data.deathTicks >= 1) {
+            if (data.electrocuted)
+                anim.SetClip(30, false);
+            else if (data.exploded)
+                anim.SetClip(31, false);
+            else if (data.spiked)
+                anim.SetClip(33, false);
+            else if (data.died)
+                anim.SetClip(33, false);
+            else if (data.caught)
+                anim.SetClip(34, false);
+        } else if (data.jetpackOn) {
+            if (HasPickup(PICKUP_JETPACK)) {
+                if (anim.to.clip != 19)
+                    anim.SetClip(19, false);
+                if (anim.finished) {
+                    anim.SetClip(16, false);
+                    data.jetpackOn = false;
+                }
+            } else {
+                if (anim.to.clip != 18)
+                    anim.SetClip(18, false);
+                if (anim.finished)
+                    data.jetpackOn = false;
+            }
+        } else if (HasPickup(PICKUP_JETPACK)) {
+            if (data.thrusting)
+                anim.SetClip(17, false);
+            else
+                anim.SetClip(16, false);
+        } else if (data.gliding) {
+            anim.SetClip(13, false);
+        } else if (data.dashTicks >= 1) {
+            if (HasPickup(PICKUP_GLIDER)) {
+                anim.SetClip(12, false);
+            } else if (anim.to.clip != 10 && anim.to.clip != 11) {
+                if (data.airTicks >= 3)
+                    anim.SetClip(11, false);
+                else
+                    anim.SetClip(10, false);
+            }
+        } else if (data.jumpFinished) {
+            if (anim.to.clip != 15)
+                anim.SetClip(23, false);
+            if (anim.finished)
+                anim.SetClip(15, false);
+        } else if (data.jumping) {
+            if (anim.to.clip != 15)
+                anim.SetClip(14, false);
+            if (anim.finished)
+                anim.SetClip(15, false);
+        } else if (data.stuck) {
+            anim.SetClip(25, false);
+        } else if (data.spawnTime > 0.0f) {
+            anim.SetClip(35, false);
+        } else if (data.leaving && data.runTime <= 3.0f) {
+            anim.SetClip(36, false);
+        } else if (data.bounced) {
+            anim.SetClip(data.jumpClip, false);
+        } else if (anim.to.clip == 23 && anim.to.ticks >> anim.subFrameShift < 6) {
+        } else if (data.unknownE0e && !data.onGround) {
+            anim.SetClip(15, false);
+        } else if (data.inGoo) {
+            anim.SetClip(9, false);
+        } else {
+            // Running, at three speeds. ORIGINAL BEHAVIOR: this looks at the time in the animation, where the number
+            // of the animation was probably meant, so changing speed mostly starts the new animation from its start.
+            if (anim.to.ticks == 6 || anim.to.ticks == 7)
+                SetTargetClipSync(ANIM_CLIP_RUN + data.runClip, false);
+            else
+                anim.SetClip(ANIM_CLIP_RUN + data.runClip, false);
+            data.runClip = 0;
+            if (data.velocity.x > sackboy.runClipSpeed1)
+                data.runClip = 1;
+            if (data.velocity.x > sackboy.runClipSpeed2)
+                data.runClip = 2;
+        }
+    }
+
+    u32 mask = 1 | 1 << faceLayer;
+    Matrix44 translation = Matrix44::Translation(position);
+    Matrix44 rotation = Matrix44::RotationZ(angle);
+    AppMain::SetModelMatrix(rotation * translation, 0.05f);
+    for (int part = 0; part < COSTUME_PART_COUNT; part++) {
+        if (m_costumeData[part].model)
+            anim.Render(m_costumeData[part].model, m_costumeData[part].anim, 1, mask);
+    }
+    for (int part = 0; part < COSTUME_PART_COUNT; part++) {
+        if (m_costumeData[part].model)
+            anim.Render(m_costumeData[part].model, m_costumeData[part].anim, 0xfe, mask);
+    }
+
+    for (int i = 0; i < 4; i++) {
+        Matrix44 matrix = anim.GetCurrentMatrix(m_costumeData[COSTUME_BODY].anim, Data::m_pickupTransform[i]);
+        data.pickupMatrices[i].Row(0) = matrix.Row(0);
+        data.pickupMatrices[i].Row(1) = matrix.Row(1);
+        data.pickupMatrices[i].Row(2) = matrix.Row(2);
+        data.pickupMatrices[i].Row(3) = matrix.Row(3);
+        FVec3& place = *(FVec3*)data.pickupMatrices[i].m[3];
+        place = place * 0.05f + FVec3(data.position.x, data.position.y, 0.0f);
+        if (data.pickupTime[i] > 0.0f) {
+            if (data.pickupTime[i] < 2.0f) {
+                if (!game->paused)
+                    data.pickupBlink[i]++;
+                if (data.pickupBlink[i] & 4)
+                    continue;
+            }
+            AppMain::SetModelMatrix(data.pickupMatrices[i], 0.05f);
+            data.pickupModels[i]->RenderAll(PROGRAM_OF_MESH);
+        }
+    }
+
+    if (!game->paused) {
+        // The ribbons get lighter and darker, and turn around now and then at random.
+        static int ribbonShade = 0;
+        static int ribbonShadeStep = 8;
+        Vectormath::Aos::Matrix4 glider(data.pickupMatrices[PICKUP_GLIDER]);
+        Vectormath::Aos::Vector4 left0 = TransformPoint(glider, FVec3(-0.9f, 0.4f, -0.3f));
+        Vectormath::Aos::Vector4 left1 = TransformPoint(glider, FVec3(-0.3f, 0.25f, -0.3f));
+        Vectormath::Aos::Vector4 right0 = TransformPoint(glider, FVec3(0.9f, 0.4f, -0.3f));
+        Vectormath::Aos::Vector4 right1 = TransformPoint(glider, FVec3(0.3f, 0.25f, -0.3f));
+        FVec3 up(0.0f, 0.01f, 0.0f);
+        FVec3 down(0.0f, -0.01f, 0.0f);
+        ribbonShade += ribbonShadeStep;
+        if (ribbonShade > 255) {
+            ribbonShade = 255;
+            ribbonShadeStep = -8;
+        } else if (ribbonShade < 31) {
+            ribbonShade = 31;
+            ribbonShadeStep = 8;
+        }
+        if ((VeryRandom::Get() & 15) == 1)
+            ribbonShadeStep = -ribbonShadeStep;
+        u32 colour = 0;
+        if (data.gliding)
+            colour = ribbonShade | ribbonShade << 8 | ribbonShade << 16;
+        data.ribbons[0]->AddSection(left0.GetXYZ(), left1.GetXYZ(), up, down, colour);
+        data.ribbons[1]->AddSection(right0.GetXYZ(), right1.GetXYZ(), up, down, colour);
+    }
+
+    if (data.shieldFlash > 0.0f) {
+        static int shieldBlink = 0;
+        bool blinkedOff = false;
+        if (!AppMain::GetGame()->paused && data.shieldTime < 2.0f) {
+            shieldBlink++;
+            blinkedOff = (shieldBlink & 4) != 0;
+        }
+        if (!blinkedOff) {
+            FVec3 body = anim.GetCurrentTrans(m_costumeData[COSTUME_BODY].anim, Data::m_pickupTransform[PICKUP_JETPACK]);
+            static FVec2 scroll;
+            if (!game->paused) {
+                scroll.x += 0.02f;
+                scroll.y += 0.02f;
+            }
+            if (scroll.x > 10.0f)
+                scroll.x = 0.0f;
+            ParamTable* parameters = Shaders::GetProgram(Shaders::GENERIC_VERTEX_TEX_SIMPLE_ELECTRIC)->paramTable;
+            parameters->Set(ParamTable::kTranslateUV, &scroll);
+            parameters->Set(ParamTable::kTex1, shieldUvTexture);
+            parameters->Set(ParamTable::kTex2, shieldFxTexture);
+            // It grows a little too big first, and then to its size.
+            float part = data.shieldFlash * -1.5f + 1.0f;
+            float scale = (1.0f - Abs(part * (part * part))) * 1.1428f * 1.25f;
+            float shieldX = data.position.x;
+            if (data.deathTicks >= 1)
+                shieldX += data.unknownE14;
+            FVec3 centre(shieldX + game->config.shieldOffset.x,
+                         data.position.y + game->config.shieldOffset.y + sackboy.halfHeight,
+                         game->config.shieldOffset.z + body.z * 0.05f);
+            Matrix44 shieldTranslation = Matrix44::Translation(centre);
+            Matrix44 shieldRotation = Matrix44::RotationZ(-data.unknownFbc);
+            glDepthMask(GL_FALSE);
+            AppMain::SetModelMatrix(shieldRotation * shieldTranslation, scale * 1.2f);
+            data.shieldModel->RenderBlended(PROGRAM_OF_MESH);
+            AppMain::SetModelMatrix(shieldTranslation, scale * 1.2f);
+            data.shieldHighlightModel->RenderBlended(PROGRAM_OF_MESH);
+            glDepthMask(GL_TRUE);
+        }
+    }
+
+    if (data.tether && !AppMain::GetGame()->postRaceScreenActive) {
+        AppMain::SetModelMatrix(Matrix44::Identity(), 1.0f);
+        data.tether->Render(AppMain::GetTetherTex());
+    }
+
+    if (HasPickup(PICKUP_MAGNET) && !AppMain::GetGame()->paused) {
+        // The rings of the magnet turn faster while it pulls at something.
+        float accel = game->config.magnetRotateAccel;
+        float speed0, speed1;
+        if (data.unknownE0f) {
+            speed0 = game->config.magnetRotateActive;
+            speed1 = game->config.magnetRotateActive2;
+        } else {
+            speed0 = game->config.magnetRotateIdle;
+            speed1 = game->config.magnetRotateIdle2;
+        }
+        if (data.magnetRingSpeeds[0] < speed0)
+            data.magnetRingSpeeds[0] += accel;
+        if (data.magnetRingSpeeds[0] > speed0)
+            data.magnetRingSpeeds[0] -= accel;
+        if (data.magnetRingSpeeds[1] < speed1)
+            data.magnetRingSpeeds[1] += accel;
+        if (data.magnetRingSpeeds[1] > speed1)
+            data.magnetRingSpeeds[1] -= accel;
+        data.magnetRingAngles[0] += data.magnetRingSpeeds[0];
+        if (data.magnetRingAngles[0] > 6.28318f)
+            data.magnetRingAngles[0] -= 6.28318f;
+        data.magnetRingAngles[1] += data.magnetRingSpeeds[0];
+        if (data.magnetRingAngles[1] > 6.28318f)
+            data.magnetRingAngles[1] -= 6.28318f;
+        data.magnetRingAngles[2] += data.magnetRingSpeeds[1];
+        if (data.magnetRingAngles[2] > 6.28318f)
+            data.magnetRingAngles[2] -= 6.28318f;
+        data.magnetRingAngles[3] += data.magnetRingSpeeds[1];
+        if (data.magnetRingAngles[3] > 6.28318f)
+            data.magnetRingAngles[3] -= 6.28318f;
     }
 }
