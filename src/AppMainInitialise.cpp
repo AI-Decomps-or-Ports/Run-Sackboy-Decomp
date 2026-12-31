@@ -1,4 +1,4 @@
-/* The start of the app, step by step. In the original this is a part of AppMain.cpp; it is a file of its own because it needs the
+/* The start of the app, step by step, and the announcements. In the original this is a part of AppMain.cpp; it is a file of its own because it needs the
  * classes of all screens. */
 #include "AppMainInline.h"
 #include "AsyncFile.h"
@@ -222,5 +222,194 @@ bool InitialiseStep(int& step) {
     }
     step++;
     return false;
+}
+
+/** Opens an announcement by number, unless there is one or another page lies over the menu. The numbers are those of the texts
+ *  and pictures: text, lower text, buttons, text of the first button with its picture, title and its picture.
+ *  ORIGINAL BEHAVIOR: a number without texts of its own opens the page with those of the last announcement. */
+bool ShowNag(int kind) {
+    if (g_pNagPage->active || Menu::GetPage(1))
+        return false;
+    switch (kind) {
+        case Menu::NAG_PACK_HORSE_RIDER:
+        case Menu::NAG_PACK_CROC:
+            g_pNagPage->Setup(kind, 660, 661, 1, true, 655, (Hud::Image)0, 659, (Hud::Image)0, 0.0f);
+            break;
+        case Menu::NAG_ANALYTICS:
+            g_pNagPage->Setup(Menu::NAG_ANALYTICS, 30, 33, 2, false, -1, (Hud::Image)53, 25, (Hud::Image)213, 0.0f);
+            break;
+        case Menu::NAG_MORE_BUBBLES:
+            g_pNagPage->Setup(Menu::NAG_MORE_BUBBLES, 35, 36, 0, false, -1, (Hud::Image)0, 34, (Hud::Image)0, 0.0f);
+            break;
+        case Menu::NAG_COSTUMES:
+            g_pNagPage->Setup(Menu::NAG_COSTUMES, 37, 38, 0, false, -1, (Hud::Image)0, 178, (Hud::Image)0, 0.0f);
+            break;
+        case 4:
+            g_pNagPage->Setup(4, 39, 40, 0, false, -1, (Hud::Image)0, 185, (Hud::Image)0, 0.0f);
+            break;
+        case Menu::NAG_5:
+            g_pNagPage->Setup(Menu::NAG_5, 42, -1, 1, true, 165, (Hud::Image)0, 41, (Hud::Image)0, 0.0f);
+            break;
+        case Menu::NAG_SHIELD:
+            g_pNagPage->Setup(Menu::NAG_SHIELD, -1, 44, 0, false, -1, (Hud::Image)0, 43, (Hud::Image)0, 0.0f);
+            break;
+        case Menu::NAG_NEW_COSTUME:
+            g_pNagPage->Setup(Menu::NAG_NEW_COSTUME, 46, -1, 1, true, 165, (Hud::Image)114, 178, (Hud::Image)0, 0.0f);
+            break;
+        case 8:
+            g_pNagPage->Setup(8, -1, 48, 0, false, -1, (Hud::Image)0, 47, (Hud::Image)0, 0.0f);
+            break;
+        case 9:
+            g_pNagPage->Setup(9, 76, 77, 0, false, -1, (Hud::Image)0, 75, (Hud::Image)0, 0.0f);
+            break;
+        case 10:
+            g_pNagPage->Setup(10, -1, 50, 0, false, -1, (Hud::Image)0, 49, (Hud::Image)0, 0.0f);
+            break;
+        case Menu::NAG_FACEBOOK:
+            g_pNagPage->Setup(Menu::NAG_FACEBOOK, 52, -1, 1, true, 213, (Hud::Image)0, 51, (Hud::Image)0, 0.0f);
+            break;
+        case Menu::NAG_MISSION_1:
+            g_pNagPage->Setup(Menu::NAG_MISSION_1, 55, -1, 0, false, -1, (Hud::Image)0, 54, (Hud::Image)0, 0.0f);
+            break;
+        case Menu::NAG_MISSION_2:
+            g_pNagPage->Setup(Menu::NAG_MISSION_2, 55, -1, 0, false, -1, (Hud::Image)0, 54, (Hud::Image)0, 0.0f);
+            break;
+        case Menu::NAG_MISSION_3:
+            g_pNagPage->Setup(Menu::NAG_MISSION_3, 55, -1, 0, false, -1, (Hud::Image)0, 54, (Hud::Image)0, 0.0f);
+            break;
+        case Menu::NAG_UPGRADES:
+            g_pNagPage->Setup(Menu::NAG_UPGRADES, 59, -1, 1, true, 165, (Hud::Image)118, 185, (Hud::Image)0, 0.0f);
+            break;
+        case 16:
+            g_pNagPage->Setup(16, 330, -1, 0, false, -1, (Hud::Image)0, 60, (Hud::Image)0, 0.0f);
+            break;
+        case Menu::NAG_STICKERS:
+            g_pNagPage->Setup(Menu::NAG_STICKERS, 62, -1, 1, true, 61, (Hud::Image)102, 60, (Hud::Image)0, 0.0f);
+            AudioFX::Play((AudioFX::ID)12, 1.0f, 1.0f, false, false);
+            break;
+        case 18:
+            g_pNagPage->Setup(18, 64, -1, 0, false, -1, (Hud::Image)0, 63, (Hud::Image)0, 0.0f);
+            break;
+        case Menu::NAG_FACEBOOK_LOGIN:
+            g_pNagPage->Setup(Menu::NAG_FACEBOOK_LOGIN, 65, -1, 1, true, 213, (Hud::Image)0, 51, (Hud::Image)0, 0.0f);
+            break;
+        case Menu::NAG_DOUBLE_BUBBLE:
+            g_pNagPage->Setup(Menu::NAG_DOUBLE_BUBBLE, 69, -1, 1, true, 358, (Hud::Image)163, 68, (Hud::Image)0, 0.0f);
+            break;
+        case Menu::NAG_HEART_SALE:
+            g_pNagPage->Setup(Menu::NAG_HEART_SALE, 72, 74, 1, true, 358, (Hud::Image)163, 71, (Hud::Image)0, 0.0f);
+            break;
+        case 24:
+            g_pNagPage->Setup(24, 82, 83, 0, false, -1, (Hud::Image)0, 81, (Hud::Image)0, 0.0f);
+            AudioFX::Play((AudioFX::ID)12, 1.0f, 1.0f, false, false);
+            break;
+        case 25:
+            g_pNagPage->Setup(25, -1, 85, 0, false, -1, (Hud::Image)0, 84, (Hud::Image)0, 0.0f);
+            break;
+        case Menu::NAG_FACEBOOK_SHARE:
+            g_pNagPage->Setup(Menu::NAG_FACEBOOK_SHARE, 86, -1, 1, true, 213, (Hud::Image)0, 51, (Hud::Image)0, 0.0f);
+            break;
+        case Menu::NAG_BOOSTS:
+            g_pNagPage->Setup(Menu::NAG_BOOSTS, 89, 90, 1, false, -1, (Hud::Image)0, 88, (Hud::Image)0, 0.0f);
+            break;
+        case 28:
+            g_pNagPage->Setup(28, 92, -1, 0, false, -1, (Hud::Image)0, 91, (Hud::Image)0, 0.0f);
+            break;
+        case Menu::NAG_STICKER_GROUP_STARTED:
+            g_pNagPage->Setup(Menu::NAG_STICKER_GROUP_STARTED, 32, 31, 1, true, 61, (Hud::Image)0, 94, (Hud::Image)0, 0.0f);
+            break;
+        case Menu::NAG_STICKER_GROUP_COMPLETED:
+            g_pNagPage->Setup(Menu::NAG_STICKER_GROUP_COMPLETED, 500, 501, 1, true, 61, (Hud::Image)0, 499, (Hud::Image)0, 0.0f);
+            break;
+        case 31:
+            g_pNagPage->Setup(31, 99, 100, 0, false, -1, (Hud::Image)0, 278, (Hud::Image)0, 0.0f);
+            AudioFX::Play((AudioFX::ID)12, 1.0f, 1.0f, false, false);
+            break;
+        case 32:
+            g_pNagPage->Setup(32, 102, 103, 0, false, -1, (Hud::Image)0, 101, (Hud::Image)0, 0.0f);
+            AudioFX::Play((AudioFX::ID)12, 1.0f, 1.0f, false, false);
+            break;
+        case 33:
+            g_pNagPage->Setup(33, 104, 105, 0, false, -1, (Hud::Image)0, 101, (Hud::Image)0, 0.0f);
+            AudioFX::Play((AudioFX::ID)12, 1.0f, 1.0f, false, false);
+            break;
+        case 34:
+            g_pNagPage->Setup(34, 106, 107, 0, false, -1, (Hud::Image)0, 101, (Hud::Image)0, 0.0f);
+            AudioFX::Play((AudioFX::ID)12, 1.0f, 1.0f, false, false);
+            break;
+        case 35:
+            g_pNagPage->Setup(35, 108, 109, 0, false, -1, (Hud::Image)0, 101, (Hud::Image)0, 0.0f);
+            AudioFX::Play((AudioFX::ID)12, 1.0f, 1.0f, false, false);
+            break;
+        case Menu::NAG_LEGAL:
+            g_pNagPage->Setup(Menu::NAG_LEGAL, 78, 80, 2, true, 79, (Hud::Image)0, 158, (Hud::Image)0, 0.0f);
+            break;
+        case Menu::NAG_OPTIONS:
+            g_pNagPage->Setup(Menu::NAG_OPTIONS, 485, -1, 1, true, 212, (Hud::Image)0, 488, (Hud::Image)0, 0.0f);
+            break;
+        case Menu::NAG_38:
+            g_pNagPage->Setup(Menu::NAG_38, 492, -1, 0, false, -1, (Hud::Image)0, 491, (Hud::Image)0, 3.0f);
+            break;
+        case Menu::NAG_VOUCHER:
+            g_pNagPage->Setup(Menu::NAG_VOUCHER, -1, 513, 1, true, 515, (Hud::Image)0, 511, (Hud::Image)0, 0.0f);
+            break;
+        case Menu::NAG_MEGA_CHEST:
+            g_pNagPage->Setup(Menu::NAG_MEGA_CHEST, 556, 557, 1, true, 526, (Hud::Image)0, 555, (Hud::Image)0, 0.0f);
+            break;
+        case Menu::NAG_42:
+            g_pNagPage->Setup(Menu::NAG_42, 566, 567, 0, true, -1, (Hud::Image)163, 565, (Hud::Image)0, 0.0f);
+            break;
+        case Menu::NAG_FACEBOOK_REWARDS:
+            g_pNagPage->Setup(Menu::NAG_FACEBOOK_REWARDS, 625, 626, 1, true, 213, (Hud::Image)0, 624, (Hud::Image)0, 0.0f);
+            break;
+        case Menu::NAG_44:
+            g_pNagPage->Setup(Menu::NAG_44, 665, 666, 1, true, 526, (Hud::Image)0, 664, (Hud::Image)0, 0.0f);
+            break;
+        case Menu::NAG_LBP3:
+            g_pNagPage->Setup(Menu::NAG_LBP3, 597, 598, 2, true, 593, (Hud::Image)0, 596, (Hud::Image)0, 0.0f);
+            break;
+        case 46:
+            g_pNagPage->Setup(46, 600, 601, 2, true, 593, (Hud::Image)0, 599, (Hud::Image)0, 0.0f);
+            break;
+        case 47:
+            g_pNagPage->Setup(47, 603, 604, 2, true, 593, (Hud::Image)0, 602, (Hud::Image)0, 0.0f);
+            break;
+        case 48:
+            g_pNagPage->Setup(48, 606, 607, 2, true, 611, (Hud::Image)0, 605, (Hud::Image)0, 0.0f);
+            break;
+        case Menu::NAG_LBP3_LAST:
+            g_pNagPage->Setup(Menu::NAG_LBP3_LAST, 609, 610, 1, true, 594, (Hud::Image)0, 608, (Hud::Image)0, 0.0f);
+            break;
+        case Menu::NAG_WHATS_NEW:
+            g_pNagPage->Setup(Menu::NAG_WHATS_NEW, 721, 680, 0, false, 611, (Hud::Image)0, 679, (Hud::Image)0, 0.0f);
+            break;
+        case Menu::NAG_FREE_BOOSTS:
+            g_pNagPage->Setup(Menu::NAG_FREE_BOOSTS, 654, -1, 1, true, 655, (Hud::Image)0, 653, (Hud::Image)0, 0.0f);
+            break;
+        case Menu::NAG_AUTO_SHIELD:
+            g_pNagPage->Setup(Menu::NAG_AUTO_SHIELD, 651, 652, 1, true, 165, (Hud::Image)0, 650, (Hud::Image)0, 0.0f);
+            break;
+        case Menu::NAG_PACK_FOOTBALLER:
+            g_pNagPage->Setup(Menu::NAG_PACK_FOOTBALLER, 657, 658, 1, true, 655, (Hud::Image)0, 656, (Hud::Image)0, 0.0f);
+            break;
+        case Menu::NAG_BEAT_ODDSOCK:
+            g_pNagPage->Setup(Menu::NAG_BEAT_ODDSOCK, 629, 630, 0, true, -1, (Hud::Image)0, 628, (Hud::Image)0, 0.0f);
+            break;
+        case Menu::NAG_BEATEN_ODDSOCK:
+            g_pNagPage->Setup(Menu::NAG_BEATEN_ODDSOCK, 632, 633, 1, true, 655, (Hud::Image)0, 631, (Hud::Image)0, 0.0f);
+            break;
+        case Menu::NAG_58:
+            g_pNagPage->Setup(Menu::NAG_58, -1, -1, 1, true, 6, (Hud::Image)0, -1, (Hud::Image)0, 0.0f);
+            break;
+        case 59:
+            g_pNagPage->Setup(59, 552, -1, 1, true, 213, (Hud::Image)0, 16, (Hud::Image)0, 0.0f);
+            break;
+        case Menu::NAG_ADVERT:
+            g_timeSinceAdvert = 0.0f;
+            g_pNagPage->Setup(Menu::NAG_ADVERT, -1, -1, 1, true, -1, (Hud::Image)0, -1, (Hud::Image)0, 0.0f);
+            break;
+    }
+    Menu::PushPage(g_pNagPage, 1, true);
+    return true;
 }
 }
