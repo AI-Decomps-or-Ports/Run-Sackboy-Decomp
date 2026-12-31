@@ -241,10 +241,10 @@ inline ShopCostumes::ShopCostumes() {
     w->pageSize = FVec2(468.0f, 200.0f);
     slider = w;
 
+    float y = 0;
     for (u32 i = 0; i < COSTUME_COUNT; i++) {
         CostumeItem& item = items[i];
         int costume = GetCostumeByUnlockOrder(i);
-        float y = i * 204.0f;
         float centreY = y + 99.0f;
         float costY = y + 198.0f - 35.0f;
         item.nameId = costume + 0x106;
@@ -285,7 +285,7 @@ inline ShopCostumes::ShopCostumes() {
         w->SetAnchor(ANCHOR_RELATIVE_X);
         w->align = ALIGN_RIGHT | ALIGN_CENTRE_Y;
         item.costBox = w;
-        if (costume == COSTUME_OWL || costume == COSTUME_WOLF) {
+        if (costume == COSTUME_AVIATOR || costume == COSTUME_OWL || costume == COSTUME_WOLF) {
             w->colour = TOKEN_COLOUR;
             item.costText->textColour = TOKEN_COLOUR;
         }
@@ -368,6 +368,7 @@ inline ShopCostumes::ShopCostumes() {
             items[0].boostImage->SetImage((Hud::Image)0);
             item.titleText->SetText(-1);
         }
+        y += 204.0f;
     }
 
     for (u32 i = 0; i < COSTUME_COUNT; i++) {

@@ -894,7 +894,8 @@ void ShopCostumes::InitLayout(bool toTop) {
         item.saleBox->SetText(0x115);
         item.saleBox->SetSize(FVec2(item.saleBox->textSize.x + 20.0f, 40.0f));
         SetVisible(i, true);
-        if (AppMain::g_playerState.costumeWorn[0] == costume && AppMain::g_playerState.costumeWorn[2] == costume) {
+        if (AppMain::g_playerState.costumeWorn[0] == costume && AppMain::g_playerState.costumeWorn[1] == costume &&
+            AppMain::g_playerState.costumeWorn[2] == costume) {
             item.worn = true;
             item.owned = true;
             wornItem = i;
