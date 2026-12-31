@@ -1404,21 +1404,17 @@ void World::LoadPrefabSlot(int slot, bool async) {
         into.prefab->width = g_tutorialPrefabWidth[stage];
         into.prefab->diffuse = g_prefabQueueData.themes[queueTheme].diffuse;
         into.prefab->ambient = g_prefabQueueData.themes[queueTheme].ambient;
-        switch (tutorialStage) {
-        case 0:
-            tutorialStage = 1;
-            break;
-        case 2:
+        if (tutorialStage == 3) {
+            tutorialPrefabs = false;
+            queueGroup = -1;
+        } else if (tutorialStage == 2) {
             tutorialPrefabCount++;
             if (tutorialPrefabCount >= AppMain::GetGame()->GetTutorialMenu()->ticksByStage[3]) {
                 tutorialPrefabCount = 0;
                 tutorialStage++;
             }
-            break;
-        case 3:
-            tutorialPrefabs = false;
-            queueGroup = -1;
-            break;
+        } else if (tutorialStage == 0) {
+            tutorialStage = 1;
         }
     } else {
         into.newTheme = newTheme;
