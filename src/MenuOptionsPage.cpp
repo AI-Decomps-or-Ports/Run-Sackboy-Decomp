@@ -412,7 +412,7 @@ EMIT inline void MenuOptions::UpdateButtons() {
         float distance = Abs(centreX - position.x);
         float scale;
         if (distance < nearDistance) {
-            scale = (1.0f - distance / nearDistance) * 0.4f + 0.6f;
+            scale = (1.0f - distance / nearDistance) * (1.0f - 0.6f) + 0.6f;
             item.box.widget->SetEnabled(true);
             item.button->SetEnabled(true);
         } else {
