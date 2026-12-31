@@ -1,10 +1,12 @@
 #include "Player.h"
+#include "GameConfig.h"
 
 #include <math.h>
 #include <stdio.h>
 #include <string.h>
 
 #include "Analytics.h"
+#include "AppMain.h"
 #include "Engine.h"
 #include "PlayerState.h"
 #include "Prefab.h"
@@ -69,7 +71,7 @@ void Player::SetTargetClipSync(int clip, bool restart) {
 
 /** The shield of the auto shield upgrade. */
 void Player::CollectShieldWithAutoShield() {
-    data.shieldTime = AppMain::GetGame()->shieldTimeHeart;
+    data.shieldTime = AppMain::GetGame()->config.shieldTimeHeart;
     AudioFX::Play((AudioFX::ID)10, 1.0f, 1.0f, false, false);
     data.autoShieldState = FAIRY_SHIELD_GIVEN;
     AppMain::GetGame()->StartCameraPickupPause();
@@ -106,14 +108,14 @@ void Player::BounceBrain() {
 }
 
 void Player::CollectShield() {
-    data.shieldTime = AppMain::GetGame()->shieldTime;
+    data.shieldTime = AppMain::GetGame()->config.shieldTime;
     AppMain::GetGame()->AddStat(61, 1);
     AudioFX::Play((AudioFX::ID)10, 1.0f, 1.0f, false, true);
 }
 
-void Player::CollectShieldAfterUsingHeart() { data.shieldTime = AppMain::GetGame()->shieldTimeHeart; }
+void Player::CollectShieldAfterUsingHeart() { data.shieldTime = AppMain::GetGame()->config.shieldTimeHeart; }
 
-void Player::CollectShieldAfterDeadlyTouchWithCostumePickup() { data.shieldTime = AppMain::GetGame()->shieldTimePickup; }
+void Player::CollectShieldAfterDeadlyTouchWithCostumePickup() { data.shieldTime = AppMain::GetGame()->config.shieldTimePickup; }
 
 /** Lets go of a sticky prop. If it stands on a bounce pad, bounces off that. */
 void Player::Unsticky(Prop* prop) {
@@ -184,7 +186,7 @@ void Player::CollectPickup(CostumePickup pickup) {
     AppMain::GetGame()->StartCameraPickupPause();
     if (data.pickupTime[kind] <= 0.0f)
         data.pickupCount++;
-    data.pickupTime[kind] = AppMain::GetGame()->pickupTime[kind][state->pickupLevel[kind]];
+    data.pickupTime[kind] = AppMain::GetGame()->config.pickupTime[kind][state->upgradeLevel[kind]];
     data.lastPickup = kind;
     if (state->unknown38 == kind)
         state->unknown38 = -1;
@@ -200,7 +202,7 @@ void Player::CollectPickup(CostumePickup pickup) {
         data.world->InitJetpack();
         data.jetpackOn = true;
     }
-    if (state->pickupLevel[kind] < 5) {
+    if (state->upgradeLevel[kind] < 5) {
         state->stats[85]++;
         state->dirty = true;
     }
@@ -590,7 +592,7 @@ void Player::CollectSpecialSticker(int sticker) {
     int set = sticker / 4;
     for (int i = 0; i < 4; i++) {
         if (state->GetSpecialStickerSet(set) == 1)
-            state->ClearProgress(PROGRESS_SPECIAL_SET_STARTED);
+            state->ClearProgress(PROGRESS_GROUP_STARTED);
     }
     AppMain::SetLatestSpecialStickerGroupCollected(set);
     if (state->HasSpecialStickerSet(set)) {
@@ -610,7 +612,7 @@ void Player::CollectSpecialSticker(int sticker) {
             sprintf(text, GetLoc(505, Resource::GetLocale()), GetLoc(687, Resource::GetLocale()));
             break;
         }
-        state->ClearProgress(PROGRESS_SPECIAL_SET_COMPLETED);
+        state->ClearProgress(PROGRESS_GROUP_COMPLETED);
         AppMain::AddToolTip(text, -1, (AudioFX::ID)12);
     } else {
         AppMain::AddToolTip(GetLoc(502, Resource::GetLocale()), -1, (AudioFX::ID)45);

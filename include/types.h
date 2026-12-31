@@ -11,32 +11,17 @@ struct FVec1 { float x; };
 struct FVec2 {
     float x, y;
     FVec2() : x(0.0f), y(0.0f) {}
-    FVec2(float newX, float newY) : x(newX), y(newY) {}
+    FVec2(float x, float y) : x(x), y(y) {}
 };
 struct FVec3 {
     float x, y, z;
     FVec3() : x(0.0f), y(0.0f), z(0.0f) {}
-    FVec3(float newX, float newY, float newZ) : x(newX), y(newY), z(newZ) {}
+    FVec3(float x, float y, float z) : x(x), y(y), z(z) {}
 };
 struct FVec4 {
     float x, y, z, w;
     FVec4() : x(0.0f), y(0.0f), z(0.0f), w(0.0f) {}
-    FVec4(float newX, float newY, float newZ, float newW) : x(newX), y(newY), z(newZ), w(newW) {}
-};
-/** Four 0..255 numbers that stand for 0..1. */
-struct UBNVec4 {
-    union {
-        struct { u8 x, y, z, w; };
-        u8 m[4];
-    };
-    UBNVec4() : x(0), y(0), z(0), w(0) {}
-    /** The lowest byte is the first component (red). */
-    void Set(u32 colour) {
-        m[0] = colour;
-        m[1] = colour >> 8;
-        m[2] = colour >> 16;
-        m[3] = colour >> 24;
-    }
+    FVec4(float x, float y, float z, float w) : x(x), y(y), z(z), w(w) {}
 };
 inline FVec2 operator+(const FVec2& a, const FVec2& b) { return FVec2(a.x + b.x, a.y + b.y); }
 inline FVec2 operator-(const FVec2& a, const FVec2& b) { return FVec2(a.x - b.x, a.y - b.y); }
@@ -54,6 +39,21 @@ inline float Max(float a, float b) {
 inline float Min(float a, float b) { return a < b ? a : b; }
 inline float Abs(float value) { return value < 0.0f ? -value : value; }
 
+/** Four 0..255 numbers that stand for 0..1. */
+struct UBNVec4 {
+    union {
+        struct { u8 x, y, z, w; };
+        u8 m[4];
+    };
+    UBNVec4() : x(0), y(0), z(0), w(0) {}
+    /** The lowest byte is the first component (red). */
+    void Set(u32 colour) {
+        m[0] = colour;
+        m[1] = colour >> 8;
+        m[2] = colour >> 16;
+        m[3] = colour >> 24;
+    }
+};
 inline FVec2 Rotate(const FVec2& v, float angle) {
     float s = sinf(angle);
     float c = cosf(angle);

@@ -184,10 +184,6 @@ public:
     void Render(const Matrix44& matrix, const FVec3& position, float, float, float, float);
 };
 
-namespace GameConfig {
-void ProcessSerialiseObject(SerialiseObject* object, u32 kind);
-}
-
 namespace Menu {
 enum InGameTutorialState { TUTORIAL_STATE_0 };
 /** The messages of the tutorial. */
@@ -234,7 +230,6 @@ bool GetGameRunning();
 float GetLogicalWidth();
 bool GetGodModeEnabled();
 bool GetSpecialActive(int special);
-int GetUpdateHandler();
 Analytics* GetAnalytics();
 void SetModelMatrix(const Matrix44& matrix, float scale);
 void SetDefaultLights();

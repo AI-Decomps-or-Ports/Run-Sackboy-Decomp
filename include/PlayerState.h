@@ -1,11 +1,21 @@
 #pragma once
+#include <string.h>
+
+#include "CostumeInfo.h"
+#include "Mission.h"
 #include "types.h"
+
+/** A statistic: some are whole numbers, others are not. GetPlayerStatDataType tells which. */
+union StatValue {
+    float f;
+    int i;
+};
 
 /** One of the three missions on the current mission level. */
 struct MissionSlot {
     u32 id;
     bool done[3];    /**< per part, for missions that have to be done in several worlds or runs */
-    int progress[3];
+    StatValue progress[3];
 };
 
 struct MissionState {
@@ -21,63 +31,108 @@ enum PurchaseFlag {
     PURCHASE_SANTA_COSTUME = 1 << 10
 };
 
-/** Bits of PlayerState::boostPurchases. */
-enum {
-    PURCHASE_DOUBLE_BUBBLE = 1 << 1,
-    PROGRESS_SPECIAL_SET_STARTED = 1 << 29,    /* cleared by the first special sticker of a set, probably so that the game tells about it */
-    PROGRESS_SPECIAL_SET_COMPLETED = 1 << 30   /* the same for the last one */
+/** Bits of PlayerState::progress. */
+enum ProgressFlag {
+    PROGRESS_DOUBLE_BUBBLE = 1 << 1,   /**< bought */
+    PROGRESS_TUTORIAL_DONE = 1 << 2,
+    PROGRESS_GROUP_STARTED = 1 << 29,    /**< set while there is nothing to say about a new group of special stickers, probably */
+    PROGRESS_GROUP_COMPLETED = 1 << 30
 };
 
 /** Bits of PlayerState::flags. */
 enum PlayerFlag {
     FLAG_COLLECTED_10000_BUBBLES = 1 << 3,
     FLAG_COLLECTED_1000000_BUBBLES = 1 << 4,
-    FLAG_POPPED_1000_ENEMIES = 1 << 8,  /* probably */
-    FLAG_POPPED_WITH_SHIELD = 1 << 9    /* probably: an enemy with the shield on */
+    FLAG_RAN_100000 = 1 << 7,
+    FLAG_POPPED_1000_ENEMIES = 1 << 8,  /**< probably */
+    FLAG_POPPED_WITH_SHIELD = 1 << 9    /**< probably: an enemy with the shield on */
 };
 
-/** Everything that is saved about the player. */
+/** Statistics that missions count. Most are kept twice: for the whole save game and for the current run. */
+enum PlayerStat {
+    STAT_BUBBLES_COLLECTED = 25,
+    STAT_BUBBLES_SPENT = 26,
+    STAT_BUBBLES_BY_MAGNET = 27,
+    STAT_STICKERS = 50,
+    STAT_DISTANCE = 57,          /**< a float */
+    STAT_JAMMER_OFFERS = 96,     /**< how often the missile jammer was offered as a boost, probably */
+    STAT_MONEY_SPENT = 97,       /**< a float */
+    STAT_DAILY_PLAY_DAY = 99,
+    STAT_DAILY_PLAY_START = 100,
+    STAT_COUNT = 102,
+    STAT_ALL_STICKERS = -8,
+    STAT_ALL_STICKER_SETS = -9,
+    STAT_SPECIAL_STICKERS = -12,
+    STAT_SPECIAL_STICKER_SETS = -13,
+    STATE_STAT_COUNT = 13        /**< numbered -1, -2, ...: these describe the moment, for example the costume worn */
+};
+
+/** Everything that is remembered about the player. The first SAVED_SIZE bytes are the save game. */
 struct PlayerState {
-    UNKNOWN(0x0, 0x4);
+    enum { VERSION = 45, SAVED_SIZE = 0xed4 };
+
+    u32 version;                 /* 0x0 */
     u32 purchases;               /* 0x4, PurchaseFlag bits */
-    UNKNOWN(0x8, 0x1c);
-    u32 bubbles;                 /* 0x1c, probably the balance: AddBubbles raises it with the two counters below */
-    UNKNOWN(0x20, 0x24);
-    u32 bubblesCollected;        /* 0x24, probably the lifetime total: the 10,000 and 1,000,000 checks use it */
+    u8 season;                   /* 0x8: 0 none, 1 Christmas (it snows), 2 Valentine */
+    UNKNOWN(0x9, 0xc);
+    struct Settings { char bytes[0x10]; } settings;  /* 0xc: survives starting a new game */
+    u32 bubbles;                 /* 0x1c: the balance */
+    u32 bubblesSpent;            /* 0x20 */
+    u32 bubblesCollected;        /* 0x24: the lifetime total */
     u32 bubblesCounter28;        /* 0x28, a third counter raised with them; meaning unknown */
-    UNKNOWN(0x2c, 0x38);
-    int unknown38;               /* 0x38: a CostumePickup or -1, probably the one that the player is about to get */
-    u32 boostPurchases;          /* 0x3c, PURCHASE_DOUBLE_BUBBLE; other bits unknown */
+    int multiplier;              /* 0x2c: raised by completing missions */
+    int unknown30;               /* 0x30, starts at 1 */
+    int multiplierBonus;         /* 0x34 */
+    int unknown38;               /* 0x38, starts at -1 */
+    u32 progress;                /* 0x3c, ProgressFlag bits */
     u32 flags;                   /* 0x40, PlayerFlag bits */
-    UNKNOWN(0x44, 0x58);
-    int unknown58;               /* 0x58, goes up when a run reaches another theme */
-    int stats[99];               /* 0x5c, by stat number; one below 0 does not count. Real length unknown */
-    UNKNOWN(0x1e8, 0x434);
-    int hearts;                  /* 0x434: Save-Me Hearts */
-    UNKNOWN(0x438, 0x440);
-    u8 costumeWorn[3];           /* 0x440, by CostumePart */
-    UNKNOWN(0x443, 0x484);
-    bool costumeBragged[1];      /* 0x484, by costume; length unknown */
-    UNKNOWN(0x485, 0x4c4);
-    u32 stickers[18];            /* 0x4c4: a bit for each */
-    u32 specialStickers[1];      /* 0x50c: the same; real length unknown */
+    UNKNOWN(0x44, 0x5c);
+    int stats[99];               /* 0x5c, PlayerStat; negative ones are not counted */
+    int dailyPlayDay;            /* 0x1e8 */
+    int dailyPlayStart;          /* 0x1ec, in seconds since 1970 */
+    int stat101;                 /* 0x1f0 */
+    int stateStats[STATE_STAT_COUNT];  /* 0x1f4 */
+    StatValue bestStats[STAT_COUNT];   /* 0x228: the most in a single run */
+    UNKNOWN(0x3c0, 0x3f4);
+    int chests[2];               /* 0x3f4: lucky chests waiting to be opened; real length unknown */
+    UNKNOWN(0x3fc, 0x434);
+    u32 hearts;                  /* 0x434: Save-Me Hearts */
+    int skipCount;               /* 0x438: missions skipped for bubbles, probably */
+    UNKNOWN(0x43c, 0x440);
+    u8 costumeWorn[3];          /* 0x440 */
+    UNKNOWN(0x443, 0x444);
+    u8 costumeOwned[COSTUME_COUNT];      /* 0x444: a bit for each part */
+    UNKNOWN(0x451, 0x484);
+    bool costumeBragged[COSTUME_COUNT];  /* 0x484: shared on Facebook */
+    UNKNOWN(0x491, 0x4c4);
+    u32 stickers[18];            /* 0x4c4: a bit for each; 80 are used, in sets of four */
+    u32 specialStickers[1];      /* 0x50c: 16 of them, in sets of four; real length unknown */
     UNKNOWN(0x510, 0x554);
-    bool newSticker;             /* 0x554, probably */
+    bool newSticker;             /* 0x554, probably: the sticker book shows that there is something new */
     bool freebieCollected;       /* 0x555, probably */
-    UNKNOWN(0x556, 0xdc0);
-    u8 pickupLevel[4];           /* 0xdc0, by CostumePickup: how far it is upgraded; chooses the model and how long it lasts */
-    u8 shieldLevel;              /* 0xdc4 */
-    UNKNOWN(0xdc5, 0xed4);
-    int runStats[99];            /* 0xed4, probably the same stats for one run only. Real length unknown */
-    UNKNOWN(0x1060, 0x10a0);
-    bool dirty;                  /* 0x10a0, something changed and has to be saved */
+    bool analyticsOn;            /* 0x556 */
+    UNKNOWN(0x557, 0x578);
+    MissionState missions;       /* 0x578 */
+    int playerLevel;             /* 0x5b4 */
+    UNKNOWN(0x5b8, 0xdc0);
+    u8 upgradeLevel[5];          /* 0xdc0: by CostumePickup, then the shield, probably */
+    UNKNOWN(0xdc5, 0xe10);
+    u32 randomId;                /* 0xe10 */
+    char deviceId[0x80];         /* 0xe14: a save game only loads on the device it was made on */
+    UNKNOWN(0xe94, 0xed4);
+    int runStats[STAT_COUNT];    /* 0xed4: the same statistics for this run */
+    int runStateStats[STATE_STAT_COUNT];  /* 0x106c */
+    bool dirty;                  /* 0x10a0: something changed and has to be saved */
 
-    void AddBubbles(u32 amount);
-    void AddMissionStat(int stat, u32 amount);
-    void AddMissionStat(int stat, int amount);
-    void SaveState();
-    void CheckStickerCounts();
-
+    bool HasSticker(int sticker) const {
+        int word = sticker >> 5;
+        return (stickers[word] & (1 << (sticker - (word << 5)))) != 0;
+    }
+    bool HasSpecialSticker(int sticker) const {
+        int word = sticker >> 5;
+        return (specialStickers[word] & (1 << (sticker - (word << 5)))) != 0;
+    }
+    /** Four stickers make a set. */
     bool HasStickerSet(int set) const {
         int word = set >> 3;
         return ((stickers[word] >> ((set - (word << 3)) * 4)) & 0xf) == 0xf;
@@ -88,20 +143,134 @@ struct PlayerState {
     }
     bool HasSpecialStickerSet(int set) const { return GetSpecialStickerSet(set) == 0xf; }
     void ClearProgress(u32 flag) {
-        if (boostPurchases & flag) {
-            boostPurchases -= flag;
+        if (progress & flag) {
+            progress -= flag;
             dirty = true;
         }
     }
 
-    /** Counts something in all three places: the run, the total and the missions. */
+    int& RunStat(int stat) { return stat >= 0 ? runStats[stat] : runStateStats[~stat]; }
+    int& TotalStat(int stat) { return stat >= 0 ? stats[stat] : stateStats[~stat]; }
+    float& RunStatFloat(int stat) { return (float&)RunStat(stat); }
+    float& TotalStatFloat(int stat) { return (float&)TotalStat(stat); }
+
+    /** Counts something for the run, for the save game and for the missions. Statistics below 0 are switched off. */
     void AddStat(int stat, int amount) {
-        if (runStats[stat] >= 0)
-            runStats[stat] += amount;
-        if (stats[stat] >= 0) {
-            stats[stat] += amount;
+        if (RunStat(stat) >= 0)
+            RunStat(stat) += amount;
+        if (TotalStat(stat) >= 0) {
+            TotalStat(stat) += amount;
             dirty = true;
         }
         AddMissionStat(stat, amount);
     }
+    void AddStat(int stat, u32 amount) {
+        if (RunStat(stat) >= 0)
+            RunStat(stat) += amount;
+        if (TotalStat(stat) >= 0) {
+            TotalStat(stat) += amount;
+            dirty = true;
+        }
+        AddMissionStat(stat, amount);
+    }
+    void AddStat(int stat, float amount) {
+        if (RunStatFloat(stat) >= 0.0f)
+            RunStatFloat(stat) += amount;
+        if (TotalStatFloat(stat) >= 0.0f) {
+            TotalStatFloat(stat) += amount;
+            dirty = true;
+        }
+        AddMissionStat(stat, amount);
+    }
+    void SetStat(int stat, int value) {
+        RunStat(stat) = value;
+        TotalStat(stat) = value;
+        dirty = true;
+        SetMissionStat(stat, value);
+    }
+    void SetStat(int stat, float value) {
+        RunStatFloat(stat) = value;
+        TotalStatFloat(stat) = value;
+        dirty = true;
+        SetMissionStat(stat, value);
+    }
+
+    /** Saves when a milestone for collecting is passed. */
+    void CheckBubbleMilestones() {
+        if (bubblesCollected >= 1000000 && !(flags & FLAG_COLLECTED_1000000_BUBBLES)) {
+            flags |= FLAG_COLLECTED_1000000_BUBBLES;
+            dirty = true;
+            SaveState();
+        }
+        if (bubblesCollected >= 10000 && !(flags & FLAG_COLLECTED_10000_BUBBLES)) {
+            flags |= FLAG_COLLECTED_10000_BUBBLES;
+            dirty = true;
+            SaveState();
+        }
+    }
+
+    bool OwnsDoubleBubble() const { return (progress & PROGRESS_DOUBLE_BUBBLE) != 0; }
+    void SpendBubbles(u32 amount) {
+        if (amount > bubbles)
+            amount = bubbles;
+        bubbles -= amount;
+        bubblesSpent += amount;
+        AddStat(STAT_BUBBLES_SPENT, amount);
+        dirty = true;
+    }
+
+    /** Puts a mission into one of the three places and clears its progress. */
+    void SetMission(int slot, u32 id) {
+        missions.slots[slot].id = id;
+        MissionInfo* mission = _GetMission(id, 0);
+        for (int part = 0; part < mission->partCount; part++) {
+            missions.slots[slot].done[part] = false;
+            missions.slots[slot].progress[part].i = 0;
+            dirty = true;
+        }
+    }
+    bool IsMissionDone(int slot) {
+        MissionInfo* mission = _GetMission(missions.slots[slot].id, 0);
+        for (int part = 0; part < mission->partCount; part++)
+            if (!missions.slots[slot].done[part])
+                return false;
+        return true;
+    }
+
+    void SetDeviceId(const char* id) {
+        memset(deviceId, 0, sizeof(deviceId));
+        memcpy(deviceId, id, strlen(id) + 1);
+        dirty = true;
+    }
+    void CollectSticker(int sticker) {
+        int word = sticker >> 5;
+        stickers[word] |= 1 << (sticker - (word << 5));
+        newSticker = true;
+        dirty = true;
+        AddStat(STAT_STICKERS, 1);
+        CheckStickerCounts();
+    }
+
+    void AddCostumePart(int costume, int part) {
+        costumeOwned[costume] |= 1 << part;
+        dirty = true;
+    }
+    void RemoveCostumePart(int costume, int part) {
+        costumeOwned[costume] |= 1 << part;
+        costumeOwned[costume] -= 1 << part;
+        dirty = true;
+    }
+
+    void Reset();
+    bool LoadState();
+    bool SaveState();
+    void AddBubbles(u32 amount);
+    void AddStickers(int count);
+    void AddMissionStat(int stat, int amount);
+    void AddMissionStat(int stat, u32 amount);
+    void AddMissionStat(int stat, float amount);
+    void SetMissionStat(int stat, int value);
+    void SetMissionStat(int stat, float value);
+    void AdvanceCompletedMissions();
+    void CheckStickerCounts();
 };

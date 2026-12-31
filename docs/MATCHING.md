@@ -14,7 +14,8 @@ What has been learned about how the original was written and compiled. Add to th
 
 ## Patterns
 
-- **The optimizer runs twice**, so code that looks strange after one pass can be ordinary source.
+- **The compiler setting is `-O3`, one pass.** An early theory, that the optimizer ran twice, was wrong: it only happened to
+  fit the first function tried.
 - **Order matters.** Statements usually come out in source order. If two stores or loads are swapped, swap the lines.
   The order of `a + b` follows which one is loaded first.
 - **`== true`**: `cmp r0, #1` on a `bool` means the source compared it with `true`. A plain `if (x)` gives `cmp r0, #0`.

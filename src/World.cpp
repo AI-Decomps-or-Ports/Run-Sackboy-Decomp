@@ -155,7 +155,7 @@ void World::AddBubbleSmoke(int count, const FVec3& position, const FVec3& veloci
     }
     AppMain::GetParticleSystem()->Add(8, position, FVec3(0.0f, 0.0f, 0.0f), 3);
     AppMain::GetParticleSystem()->Add(9, position, velocity, count);
-    if (AppMain::GetPlayerState()->boostPurchases & PURCHASE_DOUBLE_BUBBLE) {
+    if (AppMain::GetPlayerState()->progress & PROGRESS_DOUBLE_BUBBLE) {
         FVec3 textVelocity(player->data.velocity.x, 3.0f, 0.0f);
         FVec3 textPosition = position;
         textPosition.z += 0.5f;
@@ -174,7 +174,7 @@ void World::AddBubbleSmokeMedium(int count, const FVec3& position, const FVec3& 
     FVec3 textVelocity(player->data.velocity.x, 3.0f, 0.0f);
     FVec3 textPosition = position;
     textPosition.z += 0.5f;
-    if (AppMain::GetPlayerState()->boostPurchases & PURCHASE_DOUBLE_BUBBLE)
+    if (AppMain::GetPlayerState()->progress & PROGRESS_DOUBLE_BUBBLE)
         AppMain::GetParticleSystem()->Add(3, textPosition, textVelocity, 1);
     else
         AppMain::GetParticleSystem()->Add(0, textPosition, textVelocity, 1);
@@ -191,7 +191,7 @@ void World::AddBubbleSmokeLarge(int count, const FVec3& position, const FVec3& v
     FVec3 textVelocity(player->data.velocity.x, 3.0f, 0.0f);
     FVec3 textPosition = position;
     textPosition.z += 0.5f;
-    if (AppMain::GetPlayerState()->boostPurchases & PURCHASE_DOUBLE_BUBBLE)
+    if (AppMain::GetPlayerState()->progress & PROGRESS_DOUBLE_BUBBLE)
         AppMain::GetParticleSystem()->Add(4, textPosition, textVelocity, 1);
     else
         AppMain::GetParticleSystem()->Add(1, textPosition, textVelocity, 1);
@@ -202,7 +202,7 @@ void World::AddJetpackSmoke(const FVec3& position, const FVec3& velocity) {
     Resource::GetDevice();
     if (AppMain::GetPaused())
         return;
-    int effect = 14 + AppMain::GetPlayerState()->pickupLevel[PICKUP_JETPACK];
+    int effect = 14 + AppMain::GetPlayerState()->upgradeLevel[PICKUP_JETPACK];
     FVec3 playerVelocity(player->data.velocity.x * 60.0f, 0.0f, 0.0f);
     AppMain::GetParticleSystem()->Add(effect, position, velocity * 2.0f + playerVelocity, 1);
     AppMain::GetParticleSystem()->Add(20, position, velocity * 1.5f + playerVelocity, 1);
@@ -244,7 +244,7 @@ void World::UseContinue(bool unused) {
 
 /** Moves the level so that the player is on a prefab again, a little after its start. */
 void World::ResetWorldAfterDeath() {
-    float x = AppMain::GetGame()->resetPrefabOffset;
+    float x = AppMain::GetGame()->config.resetPrefabOffset;
     float playerX = player->data.position.x;
     int best = GetMostSuitablePrefabByPos(playerX);
     if (AppMain::GetTutorialActive() == true) {
@@ -292,7 +292,7 @@ int World::GetMostSuitablePrefabByPos(float x) {
 
 /** Starts a new run without loading everything again; the tutorial if it is on. */
 void World::ResetWorldFromOptions() {
-    float x = AppMain::GetGame()->startPrefabOffsetX;
+    float x = AppMain::GetGame()->config.startPrefabOffsetX;
     bool tutorial = AppMain::GetTutorialActive();
     if (tutorial == true) {
         tutorialStage = 0;
@@ -307,7 +307,7 @@ void World::ResetWorldFromOptions() {
         AppMain::GetGame()->GetTutorialMenu()->SetState((Menu::InGameTutorialState)tutorialStage);
         slots[3].x = 0.0f;
         slots[3].width = 0.0f;
-        slots[0].x = AppMain::GetGame()->startPrefabOffsetX;
+        slots[0].x = AppMain::GetGame()->config.startPrefabOffsetX;
         player->data.position.y = 0.0f;
         slots[0].width = slots[0].prefab->width;
         slots[0].prefab->ResetProps();
@@ -340,7 +340,7 @@ void World::ResetWorldFromOptions() {
             }
         }
     }
-    AppMain::GetGame()->tutorialRun = tutorial;
+    AppMain::GetGame()->isTutorialRun = tutorial;
     AppMain::GetGame()->canHeadStart = !tutorial;
 }
 
@@ -357,7 +357,7 @@ void World::InitHeadStart(int themes) {
     queueGroup = 0;
     queueTheme = theme;
     for (int i = 0; i < 4; i++) {
-        slots[i].x = AppMain::GetGame()->startPrefabOffsetX;
+        slots[i].x = AppMain::GetGame()->config.startPrefabOffsetX;
         slots[i].width = 0.0f;
     }
     LoadPrefabSlot(0, false);
@@ -602,7 +602,7 @@ void World::UpdateProps(float deltaTime, float a, float b, float c, float d, u32
         FVec2 velocity(player->data.velocity.x * 0.5f, player->data.velocity.y * 0.5f);
         slots[i].prefab->UpdateProps(deltaTime, velocity, a, b, c, d, outBubbles, outScore);
         if (outBubbles) {
-            if (ticksSinceBubble < currentGame->bubbleSequenceTicks) {
+            if (ticksSinceBubble < currentGame->config.bubbleSequenceTicks) {
                 if (bubbleSoundGain > 3.0f) {
                     bubbleSoundGain += VeryRandom::GetRange(-0.2f, 0.2f);
                     VeryRandom::Get();
@@ -620,11 +620,11 @@ void World::UpdateProps(float deltaTime, float a, float b, float c, float d, u32
                 AudioFX::Play((AudioFX::ID)30, VeryRandom::GetRange(0.6f, 1.6f), 1.0f, false, false);
             ticksSinceBubble = 0;
             game->AddBubbles(outBubbles);
-            if (bubblesInRow >= (u32)currentGame->bubbleSequenceCount ||
-                ((AppMain::GetPlayerState()->boostPurchases & PURCHASE_DOUBLE_BUBBLE) &&
-                 bubblesInRow * 2 >= (u32)currentGame->bubbleSequenceCount))
+            if (bubblesInRow >= (u32)currentGame->config.bubbleSequenceCount ||
+                ((AppMain::GetPlayerState()->progress & PROGRESS_DOUBLE_BUBBLE) &&
+                 bubblesInRow * 2 >= (u32)currentGame->config.bubbleSequenceCount))
                 bubbleSequencePending = true;
-        } else if (ticksSinceBubble >= currentGame->bubbleSequenceTicks) {
+        } else if (ticksSinceBubble >= currentGame->config.bubbleSequenceTicks) {
             if (bubbleSequencePending) {
                 VeryRandom::Get();
                 AudioFX::Play((AudioFX::ID)35, 1.5f, 1.0f, false, false);
@@ -650,10 +650,10 @@ void World::StartBubbleSequence(int bubbles) {
     bubbleSequenceShrinkTime = 0.0f;
     bubbleSequenceAdded = false;
     shieldFullGrowing = false;
-    shieldBubbles = bubbles << (int)((AppMain::GetPlayerState()->boostPurchases & PURCHASE_DOUBLE_BUBBLE) != 0);
+    shieldBubbles = bubbles << (int)((AppMain::GetPlayerState()->progress & PROGRESS_DOUBLE_BUBBLE) != 0);
     bubbleSequenceSide = VeryRandom::GetRange(-1.0f, 1.0f) > 0.0f ? 1.0f : -1.0f;
     bubbleSequenceActive = true;
-    bubbleSequenceHalfTime = AppMain::GetGame()->bubbleSequenceTimeSecs * 0.5f;
+    bubbleSequenceHalfTime = AppMain::GetGame()->config.bubbleSequenceTimeSecs * 0.5f;
     game->SetStat(-10, shieldBubbles);
 }
 

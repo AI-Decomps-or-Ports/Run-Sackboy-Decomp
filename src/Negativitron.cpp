@@ -3,6 +3,7 @@
 #include <math.h>
 
 #include "Engine.h"
+#include "GameConfig.h"
 #include "Player.h"
 #include "World.h"
 
@@ -27,7 +28,7 @@ void Player::RestartNegativitron() {
 
 void Player::InitialiseNegativitron() {
     negativitron.SerialiseIn("Config/Negativitron.txt");
-    GameConfig::ProcessSerialiseObject(&negativitron, 4);
+    GameConfig::ProcessSerialiseObject(&negativitron, CONFIG_KEY_NEGATIVITRON);
     data.negativitronModel = Resource::LoadModel("Models/Negativitron/gameplay/costume0/body/model", false, true,
                                                  AppMain::GetEnableOffscreenRender(), AsyncFile::PRIORITY_0);
     LoadAnimClip(data.negativitronData, "Models/Negativitron/gameplay/costume0/body/model", AsyncFile::PRIORITY_0);
