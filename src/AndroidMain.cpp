@@ -1067,7 +1067,7 @@ void android_main(android_app* state) {
                 return;
             }
         }
-        if (engine.app->window && engine.animating) {
+        if (engine.animating && engine.app->window) {
             if (engine.display && !engine.graphicsLost && engine.app->activityState != APP_CMD_PAUSE) {
                 AppMain::UpdateFrame();
                 Resource::SetSystemFramebuffer();
