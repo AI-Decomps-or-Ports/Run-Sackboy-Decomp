@@ -102,6 +102,7 @@ bool OwnsAutoShield();
 bool OwnsSantaCostume();
 bool GetCreditsActive();
 bool GetPaused();
+void SetPaused(bool pause);
 void SetRender2d(bool render2d);
 bool IsEnteringTransition();
 void StartTransition();

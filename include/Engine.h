@@ -3,6 +3,7 @@
 #include "AsyncFile.h"
 #include "Game.h"
 #include "Pak.h"
+#include "Texture.h"
 #include "SerialiseObject.h"
 #include "types.h"
 
@@ -19,6 +20,11 @@ char* GetData(int request);
 u32 GetSize(int request);
 void Release(int request);
 void Cancel(int request);
+}
+
+namespace Resource {
+int RequestFile(const char* path, const char* extension, AsyncFile::Priority priority);
+Pak::File* OpenFile(const char* path);
 }
 
 /** Data that the graphics chip keeps. */
@@ -41,18 +47,6 @@ public:
     IndexBuffer(u32 size, bool dynamic, void* data);
     virtual ~IndexBuffer();
     void Enable();
-};
-
-class Texture {
-public:
-    UNKNOWN(0x0, 0x10);
-    u32 handle;          /* 0x10, probably the OpenGL name */
-    u32 unknown14;       /* 0x14, probably that of a second one */
-
-    ~Texture();
-    void SetWrapU(bool repeat);
-    void SetWrapV(bool repeat);
-    bool IsLoaded() const { return handle || unknown14; }
 };
 
 class GenericMesh {
@@ -192,7 +186,7 @@ enum InGameTutorialState { TUTORIAL_STATE_0 };
 /** The messages of the tutorial. */
 class InGameTutorial {
 public:
-    UNKNOWN(0x0, 0x21c);
+    UNKNOWN(0x4, 0x21c);
     int state;           /* 0x21c */
     UNKNOWN(0x220, 0x250);
     int unknown250;      /* 0x250 */
@@ -201,12 +195,18 @@ public:
     UNKNOWN(0x27c, 0x288);
     int unknown288;      /* 0x288 */
 
+    virtual ~InGameTutorial();
+    virtual void OnBeginEnter();
     void ResetTutorialValues();
     void SetState(InGameTutorialState state);
 };
 }
 
+/** Parts of the camera and light, set for every frame. */
 namespace AppMain {
+void WhiteOut();
+void SetShadowSize(float halfX, float halfY);
+void SetLightDirection(const FVec3& direction, const FVec3& focus);
 void SetCameraFocus(const FVec3& focus);
 void SetCameraPos(const FVec3& position);
 void SetCameraFov(float fovY);

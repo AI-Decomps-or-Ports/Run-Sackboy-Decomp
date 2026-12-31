@@ -16,6 +16,8 @@ enum Special {
     SPECIAL_COUNT = 7
 };
 
+typedef unsigned long long u64;
+
 class IntroStickers;
 namespace Menu { class InGameTutorial; }
 enum CostumePickup { PICKUP_0 };

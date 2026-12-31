@@ -31,8 +31,9 @@ struct CostumeData {
     CostumeData() { Clear(); }
 
     void Clear() {
+        AnimData empty;
         model = 0;
-        anim = AnimData();
+        anim = empty;
         unknown660 = 0;
         unknown664 = -1;
         request = -1;
@@ -58,8 +59,8 @@ public:
         int unknownCc;               /* 0xcc */
         float tetherLength;          /* 0xd0, probably */
         int tetherProp;              /* 0xd4: type of the prop that hangs on the string */
-        int tetherPropModel;         /* 0xd8: -1 none, -2 to be loaded, probably */
-        GenericModel* tetherModel;   /* 0xdc */
+        int tetherPropState;         /* 0xd8: -1 none, -2 to be loaded, probably */
+        Texture* tetherTexture;      /* 0xdc */
         GenericModel* spawnModel;    /* 0xe0 */
         AnimData spawnData;          /* 0xe4 */
         Ribbon* ribbons[2];          /* 0x740 */
@@ -82,7 +83,8 @@ public:
         bool unknownE00;             /* 0xe00 */
         UNKNOWN(0xe01, 0xe08);
         bool unknownE08;             /* 0xe08: the level stands still while set */
-        UNKNOWN(0xe09, 0xe10);
+        UNKNOWN(0xe09, 0xe0f);
+        bool unknownE0f;             /* 0xe0f */
         bool unknownE10;             /* 0xe10: the level stands still while set */
         UNKNOWN(0xe11, 0xe24);
         bool stuck;                  /* 0xe24: holds on to a sticky prop */
@@ -157,9 +159,9 @@ public:
     static void LoadCostumePart(CostumePart part, int costume, AnimSet set);
     static void LoadCostumePartAsync(CostumePart part, int costume, AnimSet set);
     static void CancelCostumePartAsync(CostumePart part);
-    static void CheckCostumeAsync();
+    void CheckCostumeAsync();
     static bool AsyncLoadIsDone();
-    static bool IsCostumeLoadPending();
+    bool IsCostumeLoadPending();
     static void DeleteCostume();
     void FindCostumeTransforms();
 

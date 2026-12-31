@@ -95,6 +95,7 @@ public:
 
     u32 GetWidth() const { return width; }
     u32 GetHeight() const { return height; }
+    const SubImage* GetSubImage(u32 index) const { return index < subImageCount ? &subImages[index] : NULL; }
 
     /** Takes the texture off the list of those that wait for their file. */
     void RemoveFromPending() {

@@ -107,6 +107,13 @@ public:
     FVec3 GetCurrentTrans(const AnimData& data, int bone);
     Matrix44 GetCurrentMatrix(const AnimData& data, int bone);
 
+    /** Sets how many ticks a frame takes, as a power of two. */
+    void SetSubFrames(int shift) {
+        subFrameScale = 1.0f / (float)(1 << shift);
+        subFrameShift = shift;
+        subFrameMask = (1 << shift) - 1;
+    }
+
     /** Blends into an animation from its start. If it is playing already, that needs restart. */
     void SetClip(int clip, bool restart) {
         if (to.clip != clip || restart == true) {

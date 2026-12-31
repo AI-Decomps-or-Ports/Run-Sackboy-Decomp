@@ -1,6 +1,8 @@
 #pragma once
 #include "AppMain.h"
 #include "Hud.h"
+#include "PrimitiveBuffer.h"
+#include "Texture.h"
 #include "types.h"
 
 namespace Resource { int GetLocale(); }
@@ -12,6 +14,9 @@ bool TouchTestRect(const FVec2& position, const FVec2& size, FVec2* outPosition,
 }
 
 inline float Abs(float x) { return x < 0 ? -x : x; }
+
+/** Number 0 means "no picture" for the menus. */
+const Hud::Image IMAGE_NONE = (Hud::Image)0;
 
 namespace Menu {
 
@@ -183,24 +188,16 @@ struct Widget {
         UpdateAnchors();
         UpdateBounds();
     }
-    void SetX(float x) {
-        position.x = x;
-        UpdateAnchors();
-        UpdateBounds();
-    }
-    void SetY(float y) {
-        position.y = y;
-        UpdateAnchors();
-        UpdateBounds();
-    }
+    void SetX(float x) { SetPosition(FVec2(x, GetPosition().y)); }
+    void SetY(float y) { SetPosition(FVec2(GetPosition().x, y)); }
     void SetSize(const FVec2& newSize) {
         size = newSize;
         UpdateAnchors();
         UpdateBounds();
     }
-    void SetWidth(float width) {
-        size.x = width;
-        UpdateAnchors();
+    void SetWidth(float width) { SetSize(FVec2(width, GetSize().y)); }
+    void SetAnchor(u32 anchor) {
+        anchors |= anchor;
         UpdateBounds();
     }
     void SetFont(int style) {
