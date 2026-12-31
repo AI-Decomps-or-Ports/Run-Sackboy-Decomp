@@ -217,7 +217,12 @@ int costume = -1; if (state->costumeWorn[0] == state->costumeWorn[1] && state->c
     int parts = 0;
     int costumes = 0;
     for (int i = 1; i < COSTUME_COUNT; i++) {
-for (int part=0;part<3;part++) if (state->costumeOwned[i] & 1 << part) parts++; if ((state->costumeOwned[i] & 7) == 7) costumes++;    }
+        for (int part = 0; part < 3; part++)
+            if (state->costumeOwned[i] & 1 << part)
+                parts++;
+        if ((state->costumeOwned[i] & 7) == 7)
+            costumes++;
+    }
     SetStat(STAT_COSTUME_PARTS, parts);
     SetStat(STAT_COSTUMES, costumes);
     state->CheckStickerCounts();
