@@ -12,9 +12,9 @@ Tether::Tether(bool loose) {
     }
     rgba = STRING_COLOUR;
     isLoose = loose;
+    stiffness = 0.3f;
     restLength = 0.1f;
     gravity = -0.00001f;
-    stiffness = 0.3f;
     damping = 0.98f;
     mesh = new BezierMesh(5);
     mesh->SetFatness(0.025f);
