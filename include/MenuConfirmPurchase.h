@@ -73,8 +73,9 @@ inline ConfirmPurchase::ConfirmPurchase() {
     oldHearts = 0;
     newHearts = 0;
     float centreY = AppMain::GetLogicalHeight() * 0.5f;
-    centreX = AppMain::GetLogicalWidth() + -30.0f + -200.0f;
+    float x = AppMain::GetLogicalWidth() + -30.0f + -200.0f;
     stash.Init(this, 10.0f, 0, TRANSITION_FROM_TOP);
+    centreX = x;
 
     Widget* w = AddText(FVec2(centreX, centreY - 190.0f), 1.0f, "Item", TRANSITION_FADE);
     w->SetFont(1);
