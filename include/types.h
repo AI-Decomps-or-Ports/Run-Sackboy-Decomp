@@ -71,6 +71,12 @@ struct Matrix44 {
     Row4& Row(int i) { return *(Row4*)m[i]; }
     const Row4& Row(int i) const { return *(const Row4*)m[i]; }
 
+    /** The first three numbers of a row, for a direction or the position. */
+    FVec3 GetRow3(int i) const {
+        float32x4_t v = Row(i).v;
+        return FVec3(v[0], v[1], v[2]);
+    }
+
     static Matrix44 Identity() {
         Matrix44 r;
         r.Row(0).v = (float32x4_t){1.0f, 0.0f, 0.0f, 0.0f};

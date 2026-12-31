@@ -1,5 +1,6 @@
 #include "Player.h"
 #include "GameConfig.h"
+#include "Hud.h"
 
 #include <math.h>
 #include <stdio.h>
@@ -9,8 +10,10 @@
 #include "AppMain.h"
 #include "Engine.h"
 #include "GameConfig.h"
+#include "Hud.h"
 #include "PlayerState.h"
 #include "Prefab.h"
+#include "PrimitiveBuffer.h"
 #include "Ribbon.h"
 #include "Stickers.h"
 #include "World.h"
@@ -799,4 +802,72 @@ Player::~Player() {
     CancelCostumePartAsync(COSTUME_HEAD);
     CancelCostumePartAsync(COSTUME_BODY);
     CancelCostumePartAsync(COSTUME_LEGS);
+}
+
+/** Colour of the string. */
+static FVec4 tetherColour(0.392157f, 0.733333f, 0.996094f, 1.0f);
+
+/** Moves the ends of the string along with his hands, and shows what hangs on it: a sticker or a bubble, with its name
+ *  in a circle around it. */
+void Player::UpdateTether(float deltaTime) {
+    Matrix44 right = anim.GetCurrentMatrix(m_costumeData[COSTUME_BODY].anim, m_tetherTransformIndexRight);
+    Matrix44 left = anim.GetCurrentMatrix(m_costumeData[COSTUME_BODY].anim, m_tetherTransformIndexLeft);
+    FVec3 rightHand(right.m[3][0], right.m[3][1], right.m[3][2]);
+    FVec3 leftHand(left.m[3][0], left.m[3][1], left.m[3][2]);
+    if (anim.to.clip == 36)
+        data.unknownE14 = (rightHand.x + leftHand.x) * 0.5f * 0.05f;
+    else if (!data.unknownE0a && data.deathTicks <= 0)
+        data.unknownE14 = 0.0f;
+    rightHand = rightHand * 0.05f;
+    leftHand = leftHand * 0.05f;
+    AppMain::GetTether()->SetStartPos(rightHand + FVec3(data.position.x, data.position.y, 0.0f), right.GetRow3(2) * 0.25f);
+    AppMain::GetTether()->SetHoldPos(leftHand + FVec3(data.position.x, data.position.y, 0.0f), left.GetRow3(2) * 0.25f);
+    if (!data.tether || AppMain::GetGame()->postRaceScreenActive)
+        return;
+    data.tether->SetStartPos(rightHand + FVec3(data.position.x, data.position.y, 0.0f));
+    const FVec3& end = data.tether->GetEndPos();
+    data.tetherEnd = FVec2(end.x, end.y);
+    FVec2 screen;
+    AppMain::Project(FVec3(data.tetherEnd.x, data.tetherEnd.y, 0.0f), screen);
+    if (!AppMain::GetGame()->paused)
+        data.tetherTime += deltaTime;
+    float alpha;
+    float scale;
+    if (data.tetherTime < 0.25f) {
+        alpha = data.tetherTime * 4.0f;
+        scale = sinf(alpha * 3.14159f * 0.75f) * 1.4142f;
+    } else if (data.tetherTime < 3.75f) {
+        scale = 1.0f;
+        alpha = 1.0f;
+    } else {
+        alpha = (4.0f - data.tetherTime) * 4.0f;
+        if (alpha < 0.0f)
+            scale = 0.0f;
+        else
+            scale = (1.0f - alpha) * 2.0f + 1.0f;
+    }
+    if (scale > 0.0f) {
+        PrimitiveBuffer* buffer = AppMain::GetPrimitiveBuffer();
+        buffer->SetBlendMode(PrimitiveBuffer::BLEND_ALPHA);
+        u32 colour = (int)(alpha * 255.0f) << 24 | 0xffffff;
+        Hud::AddScaledSprite((Hud::Image)21, buffer, screen.x, screen.y, scale, scale, true, colour);
+        if (data.tetherPropState == -1) {
+            Hud::AddScaledSprite((Hud::Image)116, buffer, screen.x, screen.y, scale, scale, true, colour);
+        } else if (data.tetherPropState == -2) {
+            Hud::AddScaledSprite((Hud::Image)253, buffer, screen.x, screen.y, scale, scale, true, colour);
+        } else {
+            buffer->SetTexture(data.tetherTexture);
+            float size = scale * 32.0f;
+            buffer->AddQuad(FVec2(screen.x - size, screen.y - size), FVec2(screen.x + size, screen.y - size),
+                            FVec2(screen.x + size, screen.y + size), FVec2(screen.x - size, screen.y + size),
+                            FVec2(0.0f, 0.0f), FVec2(1.0f, 0.0f), FVec2(1.0f, 1.0f), FVec2(0.0f, 1.0f), colour, colour,
+                            colour, colour);
+        }
+        buffer->PrintCircle(AppMain::GetTrueTypeFont((AppMain::FontStyle)0), screen,
+                            AppMain::GetTrueTypeFontSize((AppMain::FontStyle)1), scale, data.tetherTime * -20.0f - 90.0f,
+                            70.0f, false, colour, GetLoc(data.tetherProp, Resource::GetLocale()));
+    }
+    FVec4 colour = tetherColour;
+    colour.w = alpha;
+    data.tether->SetRgba(colour);
 }
