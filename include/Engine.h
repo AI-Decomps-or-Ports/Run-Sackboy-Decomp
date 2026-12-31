@@ -200,9 +200,8 @@ public:
     UNKNOWN(0x220, 0x250);
     int unknown250;      /* 0x250 */
     UNKNOWN(0x254, 0x278);
-    int triggersNeeded;  /* 0x278: how often the player has to do what a message asks */
-    UNKNOWN(0x27c, 0x288);
-    int unknown288;      /* 0x288 */
+    /* How often the player has to do what a message asks: in general, tap to jump, hold to jump, spikes, trundle, dash. */
+    int tickNum[6];      /* 0x278 */
 
     virtual ~InGameTutorial();
     virtual void OnBeginEnter();

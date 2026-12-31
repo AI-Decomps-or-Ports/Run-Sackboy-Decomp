@@ -69,22 +69,23 @@ void ToolTipManager::Render(PrimitiveBuffer* buffer) {
     Texture* texture = Hud::GetTexture((Hud::Image)209);
     const SubImage* image = texture->GetSubImage(Hud::GetTextureImageIndex((Hud::Image)209));
     int stitchesInPicture = (int)(Hud::GetImageWidth((Hud::Image)209) / 13.0f);
-    float imageX = image->x;
-    float imageY = image->y;
     float recipWidth = image->recipTextureWidth;
     float recipHeight = image->recipTextureHeight;
+    float imageX = image->x;
+    float imageY = image->y;
+    float stitchY = bottom - 5.0f;
+    float u0 = recipWidth * imageX;
+    float v0 = recipHeight * imageY;
+    float stitchBottom = stitchY + 5.0f;
+    float v1 = recipHeight * (imageY + 5.0f);
     buffer->SetTexture(texture);
     float x = left + 25.0f;
-    float stitchY = bottom - 5.0f;
     while (stitches > 0) {
-        int count = stitchesInPicture <= stitches ? stitchesInPicture : stitches;
+        int count = stitches >= stitchesInPicture ? stitchesInPicture : stitches;
         float partWidth = count * 13.0f;
-        float u0 = recipWidth * imageX;
-        float v0 = recipHeight * imageY;
         float u1 = recipWidth * (imageX + partWidth);
-        float v1 = recipHeight * (imageY + 5.0f);
-        buffer->AddQuad(FVec2(x, stitchY), FVec2(x + partWidth, stitchY), FVec2(x + partWidth, stitchY + 5.0f),
-                        FVec2(x, stitchY + 5.0f), FVec2(u0, v0), FVec2(u1, v0), FVec2(u1, v1), FVec2(u0, v1), ~0u, ~0u,
+        buffer->AddQuad(FVec2(x, stitchY), FVec2(x + partWidth, stitchY), FVec2(x + partWidth, stitchBottom),
+                        FVec2(x, stitchBottom), FVec2(u0, v0), FVec2(u1, v0), FVec2(u1, v1), FVec2(u0, v1), ~0u, ~0u,
                         ~0u, ~0u);
         x += partWidth;
         stitches -= count;
