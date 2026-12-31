@@ -903,16 +903,18 @@ void ShopCostumes::OnRelease(Widget* widget) {
 /** Fills in everything about the costumes that can change. toTop: start at the beginning of the list */
 void ShopCostumes::InitLayout(bool toTop) {
     bool santaPurchasable = IsSantaPurchasable();
-    u32 santaOwned = AppMain::g_playerState.purchases & PURCHASE_SANTA_COSTUME;
+    bool santaOwned = (AppMain::g_playerState.purchases & PURCHASE_SANTA_COSTUME) != 0;
     u32 wornItem = 0;
     for (u32 i = 0; i < COSTUME_COUNT; i++) {
         CostumeItem& item = items[i];
         int costume = GetCostumeByUnlockOrder(i);
+        int head = AppMain::g_playerState.costumeWorn[0];
+        int body = AppMain::g_playerState.costumeWorn[1];
+        int legs = AppMain::g_playerState.costumeWorn[2];
         item.saleBox->SetText(0x115);
         item.saleBox->SetSize(FVec2(item.saleBox->textSize.x + 20.0f, 40.0f));
         SetVisible(i, true);
-        if (AppMain::g_playerState.costumeWorn[0] == costume && AppMain::g_playerState.costumeWorn[1] == costume &&
-            AppMain::g_playerState.costumeWorn[2] == costume) {
+        if (head == costume && body == costume && legs == costume) {
             item.worn = true;
             item.owned = true;
             wornItem = i;
@@ -925,13 +927,14 @@ void ShopCostumes::InitLayout(bool toTop) {
         item.picture->SetImage((Hud::Image)(costume + 176));
     }
 
-    bool santaHidden = !santaOwned && !santaPurchasable;
+    bool santaHidden = !santaOwned & !santaPurchasable;
     for (u32 i = 0; i < COSTUME_COUNT; i++) {
         CostumeItem& item = items[i];
         int costume = GetCostumeByUnlockOrder(i);
         CostumeBoostInfo* info = GetCostumeInfo((Costume)costume);
         item.active = true;
         item.owned = false;
+        bool hidden = costume == COSTUME_SANTA && santaHidden;
         for (int part = 0; part < 4; part++) {
             CostumeItem::Boost& boost = item.boosts[part];
             int kind = info->whole.kinds[part];
@@ -960,7 +963,7 @@ void ShopCostumes::InitLayout(bool toTop) {
         if (costume == COSTUME_DEFAULT || costs[i] == 0) {
             item.costText->SetVisible(false);
             item.costBox->SetVisible(false);
-            item.owned = !(costume == COSTUME_SANTA && santaHidden);
+            item.owned = !hidden;
         }
         switch (costume) {
             case COSTUME_SANTA: {
@@ -991,40 +994,53 @@ void ShopCostumes::InitLayout(bool toTop) {
         item.wornText->SetVisible(item.worn);
         item.wornImage->SetScale(0);
         item.wornText->SetScale(0);
-        if (item.owned)
+        /* Without the ribbon and the price the texts stand lower. */
+        float lower;
+        if (item.owned) {
             item.picture->SetPosition(item.picturePosition);
-        else
+            lower = 25.0f;
+        } else {
             item.picture->SetPosition(item.picturePosition + FVec2(0.0f, -18.0f));
-        FVec2 place(item.back->position.x + 184.0f + 92.0f, item.back->position.y);
-        item.titleText->SetPosition(place + FVec2(-2.0f, 27.0f));
-        item.boostText->SetPosition(place + FVec2(21.0f, 94.0f));
+            lower = 0;
+        }
+        float x = item.back->position.x + 184.0f + 92.0f;
+        float y = item.back->position.y;
+        float titleY = y + 27.0f + lower;
+        item.titleText->SetPosition(FVec2(x - 2.0f, titleY));
+        item.boostText->SetPosition(FVec2(x + 21.0f, y + 94.0f + lower));
         item.boostText->SetVisible(!item.owned);
         item.ribbon->SetVisible(!item.owned);
         if (item.owned) {
-            item.titleText->SetText(GetLoc(GetCostumeName((Costume)costume), Resource::GetLocale()));
-            item.titleText->SetPosition(place + FVec2(-40.0f, 27.0f));
-            item.titleText->SetFont(16);
-            item.boostImage->SetImage((Hud::Image)0);
-            item.boostImage->SetText(0x114);
-            item.boostImage->SetRotation(item.titleText->rotation);
-            item.boostImage->SetFont(13);
-            item.boostImage->SetPosition(place + FVec2(-40.0f, 40.0f));
-            item.boostImage->SetScale(0.9f);
+            Widget* w = item.titleText;
+            w->SetText(GetLoc(GetCostumeName((Costume)costume), Resource::GetLocale()));
+            w->SetPosition(FVec2(x - 40.0f, titleY));
+            w->SetFont(16);
+            w = item.boostImage;
+            w->SetImage((Hud::Image)0);
+            w->SetText(0x114);
+            w->SetRotation(item.titleText->rotation);
+            w->SetFont(13);
+            w->SetPosition(FVec2(x - 40.0f, y + 40.0f + lower));
+            w->SetScale(0.9f);
         } else if (costume == COSTUME_SANTA) {
-            item.boostImage->SetImage((Hud::Image)0x105);
-            item.boostImage->SetText(-1);
-            item.boostImage->SetRotation(0);
-            item.boostImage->SetPosition(place + FVec2(-15.0f, 80.0f));
-            item.titleText->SetText(0x29b);
-            item.titleText->SetFont(16);
-            item.titleText->SetPosition(item.boostImage->GetPosition() + FVec2(8.0f, 50.0f));
+            Widget* w = item.boostImage;
+            w->SetImage((Hud::Image)0x105);
+            w->SetText(-1);
+            w->SetRotation(0);
+            w->SetPosition(FVec2(x - 15.0f, y + 80.0f + lower));
+            w = item.titleText;
+            w->SetText(0x29b);
+            w->SetFont(16);
+            w->SetPosition(item.boostImage->position + FVec2(8.0f, 50.0f));
         } else {
-            item.boostImage->SetImage((Hud::Image)203);
-            item.boostImage->SetText(-1);
-            item.boostImage->SetRotation(0);
-            item.boostImage->SetPosition(place + FVec2(-25.0f, 90.0f));
-            item.titleText->SetText(0x11b);
-            item.titleText->SetFont(16);
+            Widget* w = item.boostImage;
+            w->SetImage((Hud::Image)203);
+            w->SetText(-1);
+            w->SetRotation(0);
+            w->SetPosition(FVec2(x - 25.0f, y + 90.0f + lower));
+            w = item.titleText;
+            w->SetText(0x11b);
+            w->SetFont(16);
         }
     }
 
@@ -1037,7 +1053,8 @@ void ShopCostumes::InitLayout(bool toTop) {
     }
     slider->UpdateBounds();
     float y;
-    if (wornItem == 0 || (santaPurchasable && !santaOwned) || (santaOwned && wornItem == 1)) {
+    if (wornItem == 0 || (santaPurchasable && !(AppMain::g_playerState.purchases & PURCHASE_SANTA_COSTUME)) ||
+        ((AppMain::g_playerState.purchases & PURCHASE_SANTA_COSTUME) && wornItem == 1)) {
         y = slider->scrollMax.y - 30.0f + 1.0f;
     } else {
         y = slider->scrollMin.y + 30.0f;

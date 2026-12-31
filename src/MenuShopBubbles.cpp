@@ -996,8 +996,8 @@ __attribute__((used)) inline int ShopBubbles::OnUpdate(float deltaTime) {
         }
     }
 
-    bool moreBelow = bottom < scroll.y - 1.0f;
     bool moreAbove = top > scroll.y + 1.0f;
+    bool moreBelow = bottom < scroll.y - 1.0f;
     for (u32 i = 0; i < 4; i++) {
         bool show = false;
         if (i == 0)
