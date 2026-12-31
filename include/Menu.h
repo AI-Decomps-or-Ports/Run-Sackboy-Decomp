@@ -1,4 +1,6 @@
 #pragma once
+#include <stddef.h>
+
 #include "AppMainBase.h"
 #include "Hud.h"
 #include "PrimitiveBuffer.h"
@@ -148,6 +150,25 @@ struct Widget {
     Widget* nextItem;           /* 0x130, added after this one */
     Widget* previousItem;       /* 0x134 */
     FVec2 textOffset;           /* 0x138 */
+
+    Widget() {
+        memset(this, 0, offsetof(Widget, textOffset));
+        textPlacement = TEXT_BELOW;
+        textAlign = ALIGN_CENTRE_X;
+        align = ALIGN_CENTRE;
+        fontStyle = 0;
+        borderImage = (Hud::Image)4;   /* "stretch_box" */
+        stringId = -1;
+        transitionSpeed = 1.0f;
+        transitionDelay = 0.0f;
+        pageCountX = pageCountY = 0;
+        pageX = pageY = 0;
+        pageThreshold = FVec2(0.1f, 0.1f);
+        pageSpring = 0.3f;
+        flags = WIDGET_DIRTY;
+        position = FVec2(-10000.0f, -10000.0f);
+        sound = 1;                     /* "PoppetSelect" */
+    }
 
     void AddSliderItem(Widget* item);
     void UpdateBounds();

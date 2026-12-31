@@ -43,6 +43,8 @@ struct FTStringCache {
     int size;            /* 0xc */
     Texture* texture;    /* 0x10 */
     FreeTypeFont::Metrics metrics;  /* 0x14 */
+
+    FTStringCache() : used(false), crc(0), face(-1), size(0), texture(0) {}
 };
 
 namespace Resource { int GetFontRegion(); }

@@ -32,6 +32,10 @@ from elf import LIBRARY, demangle
 LD = build.NDK + "/toolchains/arm-linux-androideabi-4.8/prebuilt/linux-x86_64/bin/arm-linux-androideabi-ld"
 ORIGINAL, OURS = "game/libRSBR.so", "build/libours.so"
 
+# FreeType, libjpeg, zlib and the C++ library, as far as elf.LIBRARY (which is for functions) doesn't know them.
+LIBRARY_DATA = re.compile(r"^(z_|bdf_|ftc_|cff_|t1|t42_|gxv_|otv_|pcf_|pfr_|afm_|ps|sfnt_|winfnt_|autofit_|\w+_copyright$|std::"
+                          r"|(vtable|typeinfo|typeinfo name) for (std::|__cxxabiv1|__gnu))")
+
 BASE = 0x70000000                      # an address that is unlikely as a number, to tell pointers from numbers
 IMPORTS, HEAP, STACK, END = 0x60000000, 0x61000000, 0x6F000000, 0x6E000000
 HEAP_SIZE, STACK_SIZE = 0x1000000, 0x100000
@@ -265,8 +269,7 @@ def main():
     pattern = args[0] if args else ""
     link()
     ours = Library(OURS)
-    names = [n for n in names if not LIBRARY.match(readable[n]) and "__cxxabiv1" not in readable[n]
-             and "std::" not in readable[n]]
+    names = [n for n in names if not LIBRARY.match(readable[n]) and not LIBRARY_DATA.match(readable[n])]
     good = 0
     report = {}
     for n in sorted(names, key=lambda n: original.symbols[n]):
