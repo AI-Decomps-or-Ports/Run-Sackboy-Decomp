@@ -2,7 +2,7 @@
 
 /** A sticker for the sticker book. Four of them make a set. */
 struct StickerInfo {
-    int prop;                /* 0x0: type of the prop that stands for it in the levels */
+    u16 prop;                /* 0x0: type of the prop that stands for it in the levels */
     const char* picture;     /* 0x4 */
 };
 

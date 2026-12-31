@@ -5,9 +5,21 @@
 #include <math.h>
 #include <string.h>
 
+#include "Matrix44.h"
 #include "Player.h"
 #include "PlayerState.h"
+#include "Stickers.h"
 #include "World.h"
+
+static const float DEGREE = 0.01745328f;
+
+static inline float Clamp(float value, float min, float max) {
+    if (value < min)
+        value = min;
+    if (value > max)
+        value = max;
+    return value;
+}
 
 /** Heights of a small wave that some props move with, and where it is now. */
 float g_propRipple[32];
@@ -110,7 +122,7 @@ void Prefab::CreateJetpackProps(bool create) {
     if (pending || !create)
         return;
     for (u32 i = 0; i < propCount; i++) {
-        if (props[i].flags & PROP_FLAG_UNBREAKABLE) {
+        if (props[i].flags & PROP_FLAG_COLLECT) {
             props[i].visible = false;
             for (int child = props[i].firstChild; child >= 0; child = props[child].nextSibling) {
                 props[child].visible = false;
@@ -537,7 +549,7 @@ void Prefab::ToggleActive(Prop* prop) {
             prop->baseX = prop->position.x;
             prop->baseY = prop->position.y;
             prop->baseZ = prop->position.z;
-            if (prop->behaviour2 && prop->behaviour2->unknown0 == BEHAVIOUR_JITTER) {
+            if (prop->behaviour2 && prop->behaviour2->move == MOVE_CHASE) {
                 prop->offset.x += VeryRandom::GetRange(-0.05f, 0.1f);
                 prop->offset.y += VeryRandom::GetRange(-0.1f, 0.1f);
             }
@@ -562,7 +574,7 @@ void Prop::ResolveCollision() {
     World* world = AppMain::GetGame()->world;
     FVec3 explosion(position.x + prefab->x, position.y, position.z - 0.4f);
     world->AddExplode(20, explosion, FVec3(0.0f, 0.0f, 0.0f));
-    if (!(propFlags & PROP_FLAG_UNBREAKABLE)) {
+    if (!(propFlags & PROP_FLAG_COLLECT)) {
         prefab->PopProp(this, true, player->data.shieldTime > 0.0f);
         prefab->CheckIndirectTriggers(this, false, true);
     }
@@ -570,6 +582,613 @@ void Prop::ResolveCollision() {
         if (sound->playId == soundId)
             sound->Stop();
         sound = 0;
+    }
+}
+
+/** A function, so that the compiler reads both before it decides. */
+static inline bool Either(bool a, bool b) { return a || b; }
+
+/** Stops the sound that a prop makes, unless the player for it already plays something else. */
+static inline void StopPropSound(Prop* prop) {
+    if (prop->sound) {
+        if (prop->sound->playId == prop->soundId)
+            prop->sound->Stop();
+        prop->sound = 0;
+    }
+}
+
+static inline FVec2 Direction(const FVec2& vector) {
+    float length = sqrtf(vector.x * vector.x + vector.y * vector.y);
+    return FVec2(vector.x / length, vector.y / length);
+}
+
+/** Starts the sound of an enemy, without volume at first. */
+static inline void StartPropSound(Prop* prop, int sound) {
+    prop->sound = AudioFX::Play((AudioFX::ID)sound, 1.0f, 0.0f, true, false);
+    if (prop->sound)
+        prop->soundId = prop->sound->playId;
+}
+
+/** Moves the props and starts what Sackboy sets off, and finds out which of them he touches.
+ *  playerX and playerY are the middle of Sackboy, halfWidth and halfHeight his size. */
+void Prefab::UpdateProps(float deltaTime, const FVec2& playerVelocity, float playerX, float playerY, float halfWidth,
+                         float halfHeight, u32& outBubbles, u32& outTouched) {
+    if (pending)
+        return;
+    Game* game = AppMain::GetGame();
+    // ORIGINAL BEHAVIOR: the reach of the magnet is always that of the highest upgrade level.
+    float magnetDistance = game->config.magnetDistMax + 5.0f * game->config.magnetDistPerUpgradeLevel;
+    float magnetDistanceSquared = magnetDistance * magnetDistance;
+    float magnetAttract = game->config.magnetAttract;
+    Player* sackboy = game->world->player;
+    bool untouchable = Either(sackboy->data.unknownE0a, sackboy->data.deathTicks > 0);
+    float gliderTime = sackboy->data.pickupTime[0];
+    float& magnetTime = sackboy->data.pickupTime[1];
+    unknown14 += deltaTime;
+    pickupSpin += 0.05f;
+    outBubbles = 0;
+    FVec2 player(playerX - x, playerY);
+    for (u32 i = 0; i < propCount; i++) {
+        Prop* prop = &props[i];
+        bool visible = prop->visible;
+        if (!(game->world->unknown2574 >= 1.0f) && !game->paused && visible && !sackboy->data.unknownE0a &&
+            !(sackboy->data.deathTicks > 0)) {
+            if (prop->type == 437 || prop->type == 452 || prop->type == 445 || prop->type == 441 ||
+                prop->type == 456 || prop->type == 443) {
+                // Enemies are louder the closer they are.
+                FVec2 way = player - FVec2(prop->position.x, prop->position.y);
+                float distanceSquared = way.x * way.x + way.y * way.y;
+                if (distanceSquared <= 100.0f) {
+                    if (!prop->sound) {
+                        if (prop->type == 437)
+                            StartPropSound(prop, 97);
+                        if (prop->type == 452)
+                            StartPropSound(prop, 95);
+                        if (prop->type == 445)
+                            StartPropSound(prop, 96);
+                        if (prop->type == 441)
+                            StartPropSound(prop, 98);
+                        if (prop->type == 456)
+                            StartPropSound(prop, 99);
+                        if (prop->type == 443)
+                            StartPropSound(prop, 100);
+                    }
+                    if (prop->sound)
+                        prop->sound->SetGain((100.0f - distanceSquared) / 100.0f);
+                } else {
+                    StopPropSound(prop);
+                }
+            }
+        } else {
+            StopPropSound(prop);
+        }
+
+        if (!prop->visible)
+            continue;
+        u16 type = prop->type;
+        u32 flags = prop->flags;
+        FVec3 oldPosition = prop->position;
+        float time = unknown14;
+        bool there = visible;
+        if (flags & PROP_FLAG_APPEARS)
+            there = prop->active && visible;
+        if ((flags & PROP_FLAG_ONLY_GLIDING) && !(gliderTime > 0.0f))
+            continue;
+        if (prop->health == 0) {
+            prop->visible = false;
+            AppMain::GetGame()->world->AddExplode(50, prop->position, FVec3(0.0f, 0.0f, 0.0f));
+            PopProp(prop, true, false);
+            StopPropSound(prop);
+        }
+        if (flags & (PROP_FLAG_ACTIVATE | PROP_FLAG_RANDOM_PHASE)) {
+            prop->phase += deltaTime;
+            time = prop->phase;
+        }
+        prop->position = FVec3(prop->baseX, prop->baseY, prop->baseZ);
+        FVec2 toPlayer = player - FVec2(prop->baseX, prop->baseY);
+        prop->rotation = prop->baseRotation;
+        Prop* parentProp = 0;
+        if (prop->parent != -1)
+            parentProp = &props[prop->parent];
+
+        if (flags & PROP_FLAG_BEHAVIOUR) {
+            if (prop->unknown74 > 0.0f) {
+                float before = prop->unknown74;
+                prop->unknown74 -= deltaTime;
+                if (prop->type == 106 || prop->type == 401 || prop->type == 183) {
+                    if (before > 0.4f && prop->unknown74 < 0.4f) {
+                        // A missile is about to start.
+                        float height = Abs(toPlayer.y) * 0.1f - 0.2f;
+                        AudioFX::Play((AudioFX::ID)68, 1.0f, 1.0f - Clamp(height, 0.0f, 1.0f), false, false);
+                        prop->noseGlows = true;
+                    }
+                }
+                if (prop->unknown74 <= 0.0f) {
+                    ToggleActive(prop);
+                    time = 0.0f;
+                }
+            }
+            PrefabPropBehaviourData* behaviour = prop->CurrentBehaviour();
+            if (prop->unknown87) {
+                prop->offset.x = 0.0f;
+                prop->offset.y = 0.0f;
+            } else {
+                float distance;
+                if (behaviour->move == MOVE_SWING_X) {
+                    prop->position.x += sinf((time + behaviour->phase) * behaviour->speed) * behaviour->amplitudeX;
+                    prop->offset.x = 0.0f;
+                    prop->offset.y = 0.0f;
+                } else if (behaviour->move == MOVE_SWING_Y) {
+                    prop->position.y += sinf((time + behaviour->phase) * behaviour->speed) * behaviour->amplitudeY;
+                    prop->offset.x = 0.0f;
+                    prop->offset.y = 0.0f;
+                } else if (behaviour->move == MOVE_CIRCLE) {
+                    prop->position.x += sinf((time + behaviour->phase) * behaviour->speed) * behaviour->amplitudeX;
+                    prop->position.y += cosf((time + behaviour->phase) * behaviour->speed) * behaviour->amplitudeY;
+                    prop->offset.x = 0.0f;
+                    prop->offset.y = 0.0f;
+                } else if (behaviour->move == MOVE_CHASE) {
+                    if (prop->phase > 0.3f && !untouchable) {
+                        float part = prop->phase * 0.25f;
+                        if (part > 1.1f)
+                            part = 1.1f;
+                        prop->offset.x = toPlayer.x * part;
+                        prop->offset.y = toPlayer.y * part;
+                    } else {
+                        prop->offset.x *= 0.975f;
+                        prop->offset.y *= 0.975f;
+                    }
+                } else if (behaviour->move == MOVE_LINE_X) {
+                    prop->offset.x = behaviour->speed + time * behaviour->acceleration * 60.0f;
+                    prop->offset.y = 0.0f;
+                    if (prop->offset.x < -behaviour->speedMax)
+                        prop->offset.x = -behaviour->speedMax;
+                    if (prop->offset.x > behaviour->speedMax)
+                        prop->offset.x = behaviour->speedMax;
+                    distance = behaviour->distance;
+                    if (distance <= 0.0f && prop->unknown68 < distance) {
+                        prop->offset.x = distance - prop->unknown68;
+                        prop->unknown87 = true;
+                    }
+                    if (distance > 0.0f && prop->unknown68 > distance) {
+                        prop->offset.x = distance - prop->unknown68;
+                        prop->unknown87 = true;
+                    }
+                    if (prop->type == 106 || prop->type == 183 || prop->type == 401) {
+                        // The jammer makes missiles explode before they get to Sackboy.
+                        Game* game = AppMain::GetGame();
+                        if ((prop->flags & PROP_FLAG_ELECTRIC) &&
+                            prop->position.x + x <= game->config.missileJammedExplodeDist) {
+                            PopProp(prop, false, false);
+                            AppMain::GetGame()->world->AddExplode(
+                                20, FVec3(prop->position.x + x, prop->position.y, prop->position.z - 0.4f),
+                                FVec3(0.0f, 0.0f, 0.0f));
+                            AudioFX::Play((AudioFX::ID)41, 1.0f, 1.0f, false, false);
+                        }
+                    }
+                    prop->unknown68 += prop->offset.x;
+                } else if (behaviour->move == MOVE_LINE_Y) {
+                    prop->offset.y = behaviour->speed + time * behaviour->acceleration * 60.0f;
+                    prop->offset.x = 0.0f;
+                    if (prop->offset.y < -behaviour->speedMax)
+                        prop->offset.y = -behaviour->speedMax;
+                    if (prop->offset.y > behaviour->speedMax)
+                        prop->offset.y = behaviour->speedMax;
+                    distance = behaviour->distance;
+                    if (distance <= 0.0f && prop->unknown68 < distance) {
+                        prop->offset.y = distance - prop->unknown68;
+                        prop->unknown87 = true;
+                    }
+                    if (distance > 0.0f && prop->unknown68 > distance) {
+                        prop->offset.y = distance - prop->unknown68;
+                        prop->unknown87 = true;
+                    }
+                    prop->unknown68 += prop->offset.y;
+                } else if (behaviour->move == MOVE_KEEP_AHEAD) {
+                    // Never lets Sackboy get closer than this, and goes up or down to where he is.
+                    prop->offset.x = 0.0f;
+                    float ahead = prop->position.x - (player.x + behaviour->speed);
+                    float push = 0.0f;
+                    if (ahead < 0.0f) {
+                        push = -ahead;
+                        float height = player.y - prop->position.y;
+                        if (height > 0.0f)
+                            prop->offset.y += behaviour->amplitudeX;
+                        if (height < 0.0f)
+                            prop->offset.y -= behaviour->amplitudeX;
+                        if (prop->offset.y > behaviour->amplitudeX)
+                            prop->offset.y = behaviour->amplitudeX;
+                        if (prop->offset.y < -behaviour->amplitudeX)
+                            prop->offset.y = -behaviour->amplitudeX;
+                    } else {
+                        prop->offset.y = 0.0f;
+                    }
+                    prop->position.x += push;
+                    prop->baseX += push;
+                }
+            }
+            prop->baseX += prop->offset.x;
+            prop->baseY += prop->offset.y;
+            prop->position.x += prop->offset.x;
+            prop->position.y += prop->offset.y;
+
+            if (!prop->unknown89) {
+                if (behaviour->kind == BEHAVIOUR_SWAY) {
+                    prop->rotation += sinf((time + behaviour->swayPhase) * behaviour->turnSpeed) * behaviour->swayAngle;
+                } else if (behaviour->kind == BEHAVIOUR_SPIN) {
+                    prop->rotation += time * behaviour->turnSpeed + behaviour->swayPhase;
+                } else if (behaviour->kind == BEHAVIOUR_BOUNCE_PAD) {
+                    if (prop->swell > 1.0f) {
+                        prop->swell -= 0.01f;
+                        if (prop->swell < 1.0f)
+                            prop->swell = 1.0f;
+                    }
+                } else if (behaviour->kind == BEHAVIOUR_TURN_TO_ANGLE) {
+                    float target = behaviour->bounceAngle * -DEGREE;
+                    float step = behaviour->turnSpeed * DEGREE;
+                    float left = target - prop->rotation;
+                    // ORIGINAL BEHAVIOR: half a turn, where a whole one would be right.
+                    if (left < -180.0f * DEGREE)
+                        left += 180.0f * DEGREE;
+                    if (left > 180.0f * DEGREE)
+                        left -= 180.0f * DEGREE;
+                    if (left > 0.0f) {
+                        left -= step;
+                        prop->rotation += step;
+                        if (left < 0.0f) {
+                            prop->rotation = target;
+                            prop->unknown89 = true;
+                        }
+                    } else if (left < 0.0f) {
+                        left += step;
+                        prop->rotation -= step;
+                        if (left > 0.0f) {
+                            prop->rotation = target;
+                            prop->unknown89 = true;
+                        }
+                    }
+                    prop->baseRotation = prop->rotation;
+                } else if (behaviour->kind == BEHAVIOUR_ROPE && parentProp) {
+                    // Like an arm: puts the parent (the elbow) where both parts keep their length.
+                    Prop* shoulder = &props[parentProp->parent];
+                    float lower = behaviour->parentDistance;
+                    float upper = behaviour->grandparentDistance;
+                    FVec3 way = prop->position - shoulder->position;
+                    float length = sqrtf(way.x * way.x + way.y * way.y + way.z * way.z);
+                    FVec3 direction = way / length;
+                    float half = (upper + (lower + length)) * 0.5f;
+                    float areaSquared = (half - upper) * ((half - lower) * (half * (half - length)));
+                    float bend = 0.0f;
+                    if (areaSquared > 0.0001f)
+                        bend = 2.0f * sqrtf(areaSquared) / length;
+                    float along = sqrtf(upper * upper - bend * bend);
+                    FVec3 side = Cross(direction, FVec3(0.0f, 1.0f, 0.0f));
+                    side /= sqrtf(side.x * side.x + side.y * side.y + side.z * side.z);
+                    FVec3 out = Cross(direction, side);
+                    out /= sqrtf(out.x * out.x + out.y * out.y + out.z * out.z);
+                    parentProp->position = shoulder->position + direction * along - out * bend;
+                }
+            }
+        }
+
+        if ((prop->unknown87 || prop->unknown89) && (prop->flags & PROP_FLAG_STICKY))
+            sackboy->Unsticky(prop);
+
+        if (parentProp) {
+            if (!(flags & PROP_FLAG_OWN_SCALE)) {
+                prop->scale = prop->baseScale * parentProp->scale;
+                prop->radius = prop->scale * prop->unknown18 * 0.05f;
+            }
+            if (!(flags & PROP_FLAG_OWN_ROTATION))
+                prop->rotation += parentProp->rotation;
+            if (!(flags & PROP_FLAG_OWN_POSITION)) {
+                prop->position *= parentProp->scale;
+                FVec2 turned = Rotate(FVec2(prop->position.x, prop->position.y), parentProp->rotation);
+                prop->position.x = parentProp->position.x + turned.x;
+                prop->position.y = turned.y + parentProp->position.y;
+                prop->position.z += parentProp->position.z;
+                toPlayer = player - FVec2(prop->position.x, prop->position.y);
+            }
+        }
+
+        if (flags & PROP_FLAG_ROLLS) {
+            GenericModel* model = PropManager::g_propManager.models[prop->model];
+            float size = prop->scale * ((model->boundsMax.x - model->boundsMin.x) * 0.5f) * 0.05f;
+            int surface;
+            float slope = 0.0f;
+            float ground = GetCollisionPosV(x, x + prop->position.x, prop->position.y + 0.2f,
+                                            prop->position.y - (size + 0.5f), surface, slope);
+            prop->rotation = prop->baseRotation - (2.0f * prop->position.x * 3.14159f) / (2.0f * size * 3.14159f);
+            float lowest = prop->position.y - size;
+            if (lowest < size)
+                lowest = size;
+            if (ground >= 0.0f)
+                prop->position.y = size + ground;
+            else
+                prop->position.y -= 0.5f;
+            if (prop->position.y < lowest)
+                prop->position.y = lowest;
+        }
+
+        if (flags & PROP_FLAG_BEHAVIOUR) {
+            PrefabPropBehaviourData* behaviour = prop->CurrentBehaviour();
+            bool faces = false;
+            FVec2 direction;
+            if (behaviour->kind == BEHAVIOUR_FACE_PLAYER) {
+                direction = Direction(toPlayer);
+                faces = true;
+            } else if (behaviour->kind == BEHAVIOUR_FACE_PARENT && parentProp) {
+                direction = Direction(FVec2(parentProp->position.x, parentProp->position.y) -
+                                      FVec2(prop->position.x, prop->position.y));
+                faces = true;
+            }
+            if (faces) {
+                float current = prop->rotation;
+                float offset = behaviour->bounceAngle;
+                float target = atan2f(-direction.x, direction.y);
+                current += offset * DEGREE;
+                float turn = target - current;
+                float otherTurn = target - (current - 360.0f * DEGREE);
+                if (Abs(otherTurn) < Abs(turn))
+                    turn = otherTurn;
+                if (turn < 0.0f) {
+                    if (behaviour->turnSpeed * DEGREE < -turn)
+                        turn = behaviour->turnSpeed * -DEGREE;
+                    prop->rotation += turn;
+                }
+                if (turn > 0.0f) {
+                    if (behaviour->turnSpeed * DEGREE < turn)
+                        turn = behaviour->turnSpeed * DEGREE;
+                    prop->rotation += turn;
+                }
+                prop->baseRotation = prop->rotation;
+            }
+            if (!prop->unknown87 && behaviour->move == MOVE_ABOVE_GROUND) {
+                // ORIGINAL BEHAVIOR: looks for the ground without adding the place of the prefab, as it is done above.
+                float height = behaviour->speed;
+                int surface;
+                float slope = 0.0f;
+                float ground = GetCollisionPosV(x, prop->position.x, height + prop->position.y,
+                                                prop->position.y - behaviour->phase, surface, slope);
+                if (ground >= 0.0f) {
+                    prop->position.y = height + ground;
+                } else {
+                    if (prop->position.y < height)
+                        prop->position.y = height;
+                }
+                toPlayer = player - FVec2(prop->position.x, prop->position.y);
+            }
+        }
+
+        if ((flags & PROP_FLAG_ACTIVATE) && prop->unknown74 <= 0.0f) {
+            PrefabPropActivateData* activate = prop->activate;
+            int kind = activate->onKind;
+            const float* values = &activate->onDelay;
+            if (prop->active) {
+                kind = activate->offKind;
+                values = &activate->offDelay;
+            }
+            bool fire = false;
+            switch (kind) {
+            case TRIGGER_PLAYER_NEAR:
+                if (toPlayer.x * toPlayer.x + toPlayer.y * toPlayer.y < values[0] * values[0]) {
+                    fire = true;
+                    values++;
+                }
+                break;
+            case TRIGGER_PLAYER_FAR:
+                if (toPlayer.x * toPlayer.x + toPlayer.y * toPlayer.y > values[0] * values[0]) {
+                    fire = true;
+                    values++;
+                }
+                break;
+            case TRIGGER_PLAYER_WITHIN_X:
+                if (values[0] > -toPlayer.x) {
+                    fire = true;
+                    values++;
+                }
+                break;
+            case TRIGGER_PLAYER_BEYOND_X:
+                if (values[0] < -toPlayer.x) {
+                    fire = true;
+                    values++;
+                }
+                break;
+            case TRIGGER_MOVE_DONE:
+                fire = prop->unknown87;
+                break;
+            case TRIGGER_TURN_DONE:
+                fire = prop->unknown89;
+                break;
+            }
+            if (fire) {
+                if (values[0] > 0.0f) {
+                    prop->unknown74 = values[0];
+                } else {
+                    if (prop->type == 187)
+                        AudioFX::Play((AudioFX::ID)119, 1.0f, 1.0f, false, false);
+                    ToggleActive(prop);
+                }
+            }
+        }
+
+        if (there == true) {
+            if (prop->active && (prop->type == 106 || prop->type == 183 || prop->type == 401) &&
+                !AppMain::GetPaused()) {
+                // The trail of a missile.
+                AppMain::GetParticleSystem()->Add(
+                    13, FVec3(prop->position.x + x + 1.0f, prop->position.y, prop->position.z), FVec3(5.0f, 0.0f, 0.0f),
+                    2);
+                AppMain::GetParticleSystem()->Add(
+                    12, FVec3(prop->position.x + x + 1.0f, prop->position.y, prop->position.z), FVec3(4.0f, 0.0f, 0.0f),
+                    2);
+            }
+            if (!untouchable && !(flags & PROP_FLAG_UNTOUCHABLE) && (flags & (PROP_FLAG_DEADLY | PROP_FLAG_COLLECT))) {
+                if ((flags & PROP_FLAG_COLLECT) && prop->ripples) {
+                    float worldX = prop->position.x + x;
+                    if (worldX > game->config.guideArrowMinDist && worldX < game->config.guideArrowMaxDist) {
+                        Player* sackboy = AppMain::GetPlayer();
+                        sackboy->data.bubbleHeightSum += prop->position.y;
+                        sackboy->data.bubbleHeightCount++;
+                    }
+                    if (magnetTime > 0.0f) {
+                        float distanceSquared = toPlayer.x * toPlayer.x + toPlayer.y * toPlayer.y;
+                        if (distanceSquared < magnetDistanceSquared) {
+                            float distance = sqrtf(distanceSquared);
+                            if (prop->parent != -1 && !(prop->flags & PROP_FLAG_OWN_POSITION)) {
+                                prop->flags |= PROP_FLAG_OWN_POSITION;
+                                prop->baseX = prop->position.x;
+                                prop->baseY = prop->position.y;
+                                prop->baseZ = prop->position.z;
+                            }
+                            FVec2 pull(magnetAttract * (toPlayer.x / distance),
+                                       magnetAttract * (toPlayer.y / distance));
+                            prop->baseX += pull.x;
+                            prop->baseY += pull.y;
+                            prop->position.x += pull.x;
+                            prop->position.y += pull.y;
+                            sackboy->data.unknownE0f = true;
+                        }
+                    }
+                }
+
+                GenericModel* model;
+                if (!((prop->flags & PROP_FLAG_LOOSENS) && prop->phase < 0.3f) &&
+                    (model = PropManager::g_propManager.models[prop->model],
+                     prop->position.x + model->boundsMin.x * prop->radius < player.x + halfWidth) &&
+                    prop->position.x + prop->radius * model->boundsMax.x > player.x - halfWidth &&
+                    prop->position.y + prop->radius * model->boundsMin.y < playerY + halfHeight &&
+                    prop->position.y + prop->radius * model->boundsMax.y > playerY - halfHeight) {
+                    if (flags & PROP_FLAG_COLLECT) {
+                        prop->visible = false;
+                        for (int child = prop->firstChild; child >= 0; child = props[child].nextSibling) {
+                            if (props[child].unknownC == 0)
+                                props[child].visible = false;
+                        }
+                        if (prop->flags & PROP_FLAG_ENEMY) {
+                            PopBrain(prop, true, AppMain::GetGame()->world->player->data.shieldTime > 0.0f);
+                            AppMain::GetGame()->world->player->BounceBrain();
+                            AudioFX::Play((AudioFX::ID)39, 1.0f, 1.0f, false, false);
+                        } else if (prop->flags & PROP_FLAG_DEADLY) {
+                            PopProp(prop, true, AppMain::GetGame()->world->player->data.shieldTime > 0.0f);
+                        }
+                        CheckIndirectTriggers(prop, false, true);
+                    }
+                    if (prop->unknownC) {
+                        outBubbles += prop->unknownC;
+                        FVec3 smoke(prop->position.x + x, prop->position.y, prop->position.z - 0.4f);
+                        FVec3 smokeVelocity(playerVelocity.x * 4.0f, 2.0f, 2.0f);
+                        if (prop->unknownC == 1)
+                            AppMain::GetGame()->world->AddBubbleSmoke(8, smoke, smokeVelocity);
+                        else if (prop->unknownC == 2)
+                            AppMain::GetGame()->world->AddBubbleSmokeMedium(8, smoke, smokeVelocity);
+                        else if (prop->unknownC == 10)
+                            AppMain::GetGame()->world->AddBubbleSmokeLarge(8, smoke, smokeVelocity);
+                    }
+                    if (flags & PROP_FLAG_TUTORIAL)
+                        AppMain::GetGame()->world->TutorialTrigger();
+                    prop->ResolveCollision();
+                    if (type == PROP_JETPACK_PICKUP) {
+                        props[i].visible = false;
+                        outTouched |= TOUCHED_JETPACK;
+                    } else if (type == PROP_HEART) {
+                        outTouched |= TOUCHED_HEART;
+                        AppMain::GetParticleSystem()->Add(
+                            8, FVec3(x + prop->position.x, prop->position.y + 0.0f, prop->position.z - 0.4f),
+                            FVec3(0.0f, 0.0f, 0.0f), 4);
+                    } else if (type == PROP_GLIDER_PICKUP) {
+                        props[i].visible = false;
+                        outTouched |= TOUCHED_GLIDER;
+                    } else if (type == PROP_MAGNET_PICKUP) {
+                        props[i].visible = false;
+                        outTouched |= TOUCHED_MAGNET;
+                    } else if (type == PROP_FREEBIE) {
+                        outTouched |= TOUCHED_FREEBIE;
+                        AppMain::GetParticleSystem()->Add(
+                            8, FVec3(x + prop->position.x, prop->position.y + 0.0f, prop->position.z - 0.4f),
+                            FVec3(0.0f, 0.0f, 0.0f), 4);
+                        AppMain::GetGame()->world->player->CollectFreebie();
+                    } else if (type == 462) {
+                        props[i].visible = false;
+                        outTouched |= TOUCHED_MAGNET;
+                    } else if (type == 463) {
+                        props[i].visible = false;
+                        outTouched |= TOUCHED_MAGNET;
+                    } else if (type == 464) {
+                        props[i].visible = false;
+                        outTouched |= TOUCHED_MAGNET;
+                    } else if (type == 465) {
+                        props[i].visible = false;
+                        outTouched |= TOUCHED_MAGNET;
+                    } else if (type == 466) {
+                        props[i].visible = false;
+                        outTouched |= TOUCHED_MAGNET;
+                    } else if (type == 468) {
+                        props[i].visible = false;
+                        outTouched |= TOUCHED_JETPACK;
+                    } else if (type == 469) {
+                        props[i].visible = false;
+                        outTouched |= TOUCHED_JETPACK;
+                    } else if (type == 470) {
+                        props[i].visible = false;
+                        outTouched |= TOUCHED_JETPACK;
+                    } else if (type == 471) {
+                        props[i].visible = false;
+                        outTouched |= TOUCHED_JETPACK;
+                    } else if (type == 472) {
+                        props[i].visible = false;
+                        outTouched |= TOUCHED_JETPACK;
+                    } else if (type == 474) {
+                        props[i].visible = false;
+                        outTouched |= TOUCHED_GLIDER;
+                    } else if (type == 475) {
+                        props[i].visible = false;
+                        outTouched |= TOUCHED_GLIDER;
+                    } else if (type == 476) {
+                        props[i].visible = false;
+                        outTouched |= TOUCHED_GLIDER;
+                    } else if (type == 477) {
+                        props[i].visible = false;
+                        outTouched |= TOUCHED_GLIDER;
+                    } else if (type == 478) {
+                        props[i].visible = false;
+                        outTouched |= TOUCHED_GLIDER;
+                    }
+                    for (int sticker = 0; sticker < 64; sticker++) {
+                        if (type == _GetStickerInfo(sticker, 0)->prop) {
+                            outTouched |= TOUCHED_STICKER;
+                            AppMain::GetGame()->world->player->CollectSticker(sticker);
+                            AppMain::GetParticleSystem()->Add(
+                                8, FVec3(x + prop->position.x, prop->position.y + 0.0f, prop->position.z - 0.4f),
+                                FVec3(0.0f, 0.0f, 0.0f), 4);
+                        }
+                    }
+                    for (int sticker = 0; sticker < 16; sticker++) {
+                        if (type == _GetSpecialStickerInfo(sticker, 0)->prop) {
+                            outTouched |= TOUCHED_SPECIAL_STICKER;
+                            AppMain::GetGame()->world->player->CollectSpecialSticker(sticker);
+                            AppMain::GetParticleSystem()->Add(
+                                8, FVec3(x + prop->position.x, prop->position.y + 0.0f, prop->position.z - 0.4f),
+                                FVec3(0.0f, 0.0f, 0.0f), 4);
+                        }
+                    }
+                    if (flags & PROP_FLAG_DEADLY) {
+                        if (type == PROP_SPIKES || type == PROP_SPIKES_2)
+                            outTouched |= TOUCHED_SPIKES;
+                        else if (flags & PROP_FLAG_DEADLY_TOUCH)
+                            outTouched |= TOUCHED_EXPLOSIVE;
+                        else if (flags & PROP_FLAG_ELECTRIC)
+                            outTouched |= TOUCHED_ELECTRIC;
+                        else
+                            outTouched |= TOUCHED_DEADLY;
+                    }
+                }
+            }
+        }
+
+        prop->velocity = prop->position - oldPosition;
+        if (prop->position.x < -15.0f && (prop->flags & PROP_FLAG_DEADLY))
+            PopProp(prop, false, false);
     }
 }
 

@@ -7,7 +7,7 @@
 /** A tuning value that can be read from a text file by its name. */
 struct SerialiseValue {
     enum Type { TYPE_INT = 0, TYPE_FLOAT = 1, TYPE_VEC2 = 2, TYPE_VEC3 = 3, TYPE_VEC4 = 4, TYPE_STRING = 5, TYPE_HEADING = 6 };
-    Type type;               /* 0x0 */
+    int type;                /* 0x0, Type */
     void* address;           /* 0x4 */
     const char* name;        /* 0x8 */
     const char* description; /* 0xc */
