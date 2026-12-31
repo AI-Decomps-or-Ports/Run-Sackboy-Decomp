@@ -24,6 +24,11 @@ What has been learned about how the original was written and compiled. Add to th
   `for (i = 0; i < count; i++)`. As a part of the loop's condition (`i < count && !paused`) it becomes `cmp r0, #0`.
 - **`cmp r0, #1; movne r0, #a; moveq r0, #b; bl F`**: both branches of an `if` hold their own call (`x = F(b)`, `x = F(a)`), and
   the compiler joined them. A variable for the number, or `F(c ? b : a)`, gives `mov r1, #a; cmp r0, #0; movwne r1, #b`.
+- **A value loaded before a test of a flag, or loaded again after it**, although nothing seems to write in between: the flag is
+  `volatile` (`Prefab::pending`, which the loading thread changes). The compiler treats reading it like a write.
+- **An address worked out before an `if` that alone uses it** (`&current` in `PrefabSequence::Next`): the source read the
+  variable before the `if` (`int next = current + 1; if (...) current = next;`); the read moves into the `if`, the address stays.
+- **Items of an array as `Item& item = items[i]` or as `items[i]`** also decides which variables are spilled to the stack.
 - **`== true`**: `cmp r0, #1` on a `bool` means the source compared it with `true`. A plain `if (x)` gives `cmp r0, #0`.
 - **A value loaded again** after a store usually means the two may overlap for the compiler: a `union`, a `char*` or `u8*`,
   or a global that is really used twice in the source.
