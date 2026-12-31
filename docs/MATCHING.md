@@ -242,9 +242,7 @@ What follows from this:
   functions stand (the original mentioned them there, probably in code that did nothing). What is still open and matched there:
   - `SetReflectParams`: only with separate variables, because the mark "already set" of its static `s_recipScreen` lies
     in the same block;
-  - `TouchTestRect` and `TouchGetDragDelta`: AppMain.cpp without loop unswitching, like the menu pages; nothing is lost;
-  - `Menu::Main::Main`: the compiler has to see the constructor of the real `Shoppit` in the same file (then it calls the
-    symbol ending in C2 instead of C1).
+  - `TouchTestRect` and `TouchGetDragDelta`: AppMain.cpp without loop unswitching, like the menu pages; nothing is lost.
 - **Menu.cpp is a file of its own** in the engine folder, so it doesn't need the menu pages' setting for loop unswitching.
 - **The keyword `inline` was used rarely.** The compiler inlines functions with the keyword up to a cost of 325, others up
   to 275, also when they are inside a class. With a limit of 275 for all, only seven functions stop matching:

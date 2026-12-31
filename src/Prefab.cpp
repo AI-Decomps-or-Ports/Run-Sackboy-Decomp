@@ -595,14 +595,14 @@ void Prop::InitGeometry(Prop* props, float prefabX, bool alternative, bool async
     if (flags & (PROP_FLAG_MAYBE_GLIDER | PROP_FLAG_MAYBE_MAGNET | PROP_FLAG_MAYBE_JETPACK | 1 << 28)) {
         float probability = AppMain::GetPickupProbBubble(position.x + prefabX);
         bool placed = false;
-        if (state->unknown38 == PICKUP_JETPACK && (flags & PROP_FLAG_MAYBE_JETPACK)) {
-            type = PROP_JETPACK_PICKUP;
+        if (state->unknown38 == PICKUP_GLIDER && (flags & PROP_FLAG_MAYBE_GLIDER)) {
+            type = PROP_GLIDER_PICKUP;
             placed = true;
         } else if (state->unknown38 == PICKUP_MAGNET && (flags & PROP_FLAG_MAYBE_MAGNET)) {
             type = PROP_MAGNET_PICKUP;
             placed = true;
-        } else if (state->unknown38 == PICKUP_GLIDER && (flags & PROP_FLAG_MAYBE_GLIDER)) {
-            type = PROP_GLIDER_PICKUP;
+        } else if (state->unknown38 == PICKUP_JETPACK && (flags & PROP_FLAG_MAYBE_JETPACK)) {
+            type = PROP_JETPACK_PICKUP;
             placed = true;
         } else if (VeryRandom::GetRange(0.0f, 0.99999f) < probability) {
             int choices[4];
@@ -634,9 +634,9 @@ void Prop::InitGeometry(Prop* props, float prefabX, bool alternative, bool async
         int sticker;
         if (state->HasStickerSet(0)) {
             // ORIGINAL BEHAVIOR: also looks at a sticker 64, which does not exist.
-            for (sticker = 1; sticker <= 64; sticker++)
-                if (!state->HasSticker(sticker))
-                    break;
+            sticker = 1;
+            while (state->HasSticker(sticker) && sticker < 64)
+                sticker++;
         } else {
             do
                 sticker = VeryRandom::Get() & 3;
@@ -648,8 +648,10 @@ void Prop::InitGeometry(Prop* props, float prefabX, bool alternative, bool async
             if (!AppMain::PropExistsInQueue(stickerType, false))
                 AppMain::SetInitialStickerPropIndex((u32)((char*)this - (char*)props) / sizeof(Prop));
             type = stickerType;
+            ownLight = true;
+            ripples = true;
             isSticker = true;
-            StartRipple();
+            rippleIndex = PosToRippleIndex(baseX, baseY);
         }
         Hide(props, true);
     } else if (flags & PROP_FLAG_MAYBE_GOODY) {
@@ -665,12 +667,12 @@ void Prop::InitGeometry(Prop* props, float prefabX, bool alternative, bool async
                 type = PROP_HEART;
                 baseScale = 1.0f;
             } else if (roll >= heart && roll < heart + game->config.freeBoostProbability &&
-                       !(state->freebieCollected | !hasFirstSet) && !(state->purchases & PURCHASE_FREE_BOOSTS)) {
-                if (AppMain::PropExistsInQueue(PROP_FREEBIE, false)) {
-                    Hide(props, false);
-                } else {
+                       !(state->freebieCollected || !hasFirstSet) && !(state->purchases & PURCHASE_FREE_BOOSTS)) {
+                if (AppMain::PropExistsInQueue(PROP_FREEBIE, false) == false) {
                     type = PROP_FREEBIE;
                     baseScale = 1.0f;
+                } else {
+                    Hide(props, false);
                 }
             } else {
                 int specialRoll = VeryRandom::Get() % 1000;
@@ -686,9 +688,9 @@ void Prop::InitGeometry(Prop* props, float prefabX, bool alternative, bool async
                     chances[2] = 75;
                     chances[3] = 50;
                 }
-                int set;
-                int complete = 0;
                 bool special = false;
+                int complete = 0;
+                int set;
                 for (set = 0; set < 4; set++) {
                     if (state->HasSpecialStickerSet(set)) {
                         complete++;
@@ -702,12 +704,12 @@ void Prop::InitGeometry(Prop* props, float prefabX, bool alternative, bool async
                     rolls++;
                     int sticker;
                     bool has;
-                    for (int tries = 1; tries <= 20; tries++) {
+                    int tries = 0;
+                    do {
                         sticker = (VeryRandom::Get() & 3) | set * 4;
                         has = state->HasSpecialSticker(sticker);
-                        if (!has)
-                            break;
-                    }
+                        tries++;
+                    } while (has && tries < 20);
                     if (has) {
                         type = PROP_BIG_BUBBLE_2;
                         baseScale *= 0.67f;
@@ -781,7 +783,7 @@ void Prop::InitGeometry(Prop* props, float prefabX, bool alternative, bool async
             type = PROP_JAMMED_MISSILE;
         }
     }
-    if (type == 9 && alternative == true)
+    if (alternative == true && type == 9)
         type = 461;
 
     flags |= PROP_FLAG_PICKUP;
