@@ -16,10 +16,10 @@ Worked out from the library itself and confirmed by functions that come out iden
 
 - **clang 3.5**, named in the library's `.comment` section. The copy in Android NDK r10e reproduces the code.
 - ARM (not Thumb) code for Cortex-A8 with NEON, soft-float calling convention, position independent, no frame pointer.
-- **The optimizer ran twice**, as link-time optimization does. With one pass, `PlayerState::AddBubbles` differs by one
-  branch; with two it is identical. `tools/build.py` compiles to LLVM bitcode and then optimizes that again.
-- `-O2` and `-O3` gave the same result on the functions compared so far, so which one was used is not known yet.
-  `-Os` does not match (it doesn't unroll loops the way the original code does).
+- **`-O3`**, with run-time type information, without exceptions and without fast math. This was settled by compiling the same
+  997 functions with 25 different settings: `-O3` matches all of them, and nothing tried matches more. `-O2` misses loops
+  that only `-O3` splits, `-Os` doesn't unroll, and `-ffast-math`, `-fno-strict-aliasing` or `-fexceptions` each lose dozens.
+- The standard library is GNU libstdc++ 4.8 (`std::string` with a shared empty string).
 
 The library still has the names of its exported functions and global variables, so those names are the original ones.
 Names of parameters, local variables, most class fields and all enum values are not in it. They are worked out from
