@@ -50,7 +50,8 @@ namespace Menu {
 /** Colours (ABGR) and other values that the pages use. In the original these are separate static variables of AppMain.cpp,
     filled at start-up, which the compiler put into one block; the names are not in the library. */
 struct MenuColours {
-    u32 values[39];              /* 0x0, see MenuColour */
+    u32 values[38];              /* 0x0, see MenuColour */
+    int loadingFrame;            /* 0x98, of the spinning loading picture */
     FVec4 tether;                /* 0x9c */
     UNKNOWN(0xac, 0x1f0);
     MenuColours();
@@ -84,6 +85,13 @@ struct AwardAnimHighlight {
     bool flag2c;                 /* 0x2c */
 
     AwardAnimHighlight() {}
+    void Reset() {
+        timeLeft = 0;
+        type = HIGHLIGHT_0;
+        active = false;
+        unknown1c = 0;
+        flag2c = false;
+    }
     bool RenderFramePostMenu2D(PrimitiveBuffer* buffer, float& glow);
     void Start(AwardAnimHighlightType type, Widget* widget);
 };
@@ -114,10 +122,44 @@ struct StashWidgets {
         return sString;
     }
 
+    /** Connecting to Facebook raises the multiplier by 5. */
+    void OnBeginEnter() {
+        extraMultiplier = Resource::FacebookHasPublishPermissions() ? 5 : 0;
+        highlight.Reset();
+        Refresh();
+    }
     void Init(Page* page, float x, float y, u32 transition);
     void RenderFramePostMenu2D(PrimitiveBuffer* buffer);
     void Refresh();
     void SetVisible(bool visible);
+};
+
+/** The panel ("Poppit") behind the shop and the confirmation pages. It glides from place to place. */
+struct Poppit {
+    int image;                   /* 0x0: 4 the normal one, 14 a golden one */
+    bool visible;                /* 0x4 */
+    float moveTime;              /* 0x8 */
+    float fade;                  /* 0xc */
+    UNKNOWN(0x10, 0x14);
+    FVec2 position, size;        /* 0x14 */
+    FVec2 targetPosition, targetSize;   /* 0x24 */
+    UNKNOWN(0x34, 0x44);
+    FVec2 movePosition, moveSize;       /* 0x44: what is left to go */
+
+    void Render(PrimitiveBuffer* buffer);
+    void SetVisible(bool show) {
+        if (visible != show) {
+            visible = show;
+            fade = 1.0f - fade;
+        }
+    }
+    void MoveTo(const FVec2& newPosition, const FVec2& newSize) {
+        moveTime = 0;
+        targetPosition = newPosition;
+        targetSize = newSize;
+        movePosition = targetPosition - position;
+        moveSize = targetSize - size;
+    }
 };
 
 /** The list of the three missions. */

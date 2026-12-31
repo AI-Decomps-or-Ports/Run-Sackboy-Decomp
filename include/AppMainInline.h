@@ -1,6 +1,11 @@
 #pragma once
 #include "AppMain.h"
+#include "Analytics.h"
 #include "Resource.h"
+
+class Texture;
+namespace Menu { struct Poppit; }
+namespace GameConfig { const char* GetAnalyticsReportCode(); }
 
 /** The original compiled the menu pages together with AppMain.cpp, so small AppMain functions are inlined in them. These
     are the same functions, for the page files. */
@@ -25,6 +30,54 @@ void StartTransition();
 
 inline float GetLogicalWidth() { return g_resolutionScalar * Resource::GetScreenWidth(); }
 inline float GetLogicalHeight() { return g_resolutionScalar * Resource::GetScreenHeight(); }
+
+extern int g_advertPurchaseCheck;
+extern Texture* g_pLoadingTex;
+
+inline Menu::Poppit* GetPoppit() { return (Menu::Poppit*)g_pPoppit; }
+
+/* Tell the main menu what Sackboy has to show. */
+inline void TriggerCostumeNewBody() {
+    if (g_pFrontEnd)
+        g_pFrontEnd->costumeNewBody = true;
+}
+inline void TriggerPurchaseNewCostume() {
+    if (g_pFrontEnd)
+        g_pFrontEnd->purchaseNewCostume = true;
+}
+inline void TriggerPurchaseSucceeded() {
+    if (g_pFrontEnd)
+        g_pFrontEnd->purchaseSucceeded = true;
+}
+inline void TriggerPurchaseFailed() {
+    if (g_pFrontEnd)
+        g_pFrontEnd->purchaseFailed = true;
+}
+inline void TriggerUpgradeMagnet() {
+    if (g_pFrontEnd)
+        g_pFrontEnd->upgradeMagnet = true;
+}
+inline void TriggerUpgradeGlider() {
+    if (g_pFrontEnd)
+        g_pFrontEnd->upgradeGlider = true;
+}
+inline void TriggerUpgradeJetpack() {
+    if (g_pFrontEnd)
+        g_pFrontEnd->upgradeJetpack = true;
+}
+inline void SetCustomScreenActive(bool active) {
+    if (g_pFrontEnd)
+        g_pFrontEnd->customScreenActive = active;
+}
+
+/** Every few purchases in the shop, an advert may be shown. */
+inline void IncrementShopPurchaseForAdvertCheck() {
+    g_advertPurchaseCheck++;
+    if (g_advertPurchaseCheck >= g_pGame->config.advertDisplayShopTriggers) {
+        g_advertPurchaseCheck = 0;
+        g_bCanShowAdvert = true;
+    }
+}
 
 inline bool IsGameScreen() { return g_pCurrentScreen && g_pCurrentScreen == g_pGame; }
 inline bool GetPaused() { return IsGameScreen() && g_pGame->paused; }
