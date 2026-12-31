@@ -188,7 +188,7 @@ const char* GetUniqueUserID() { return "ANDROIDUSER"; }
 const char* GetUniqueDeviceID() { return g_deviceID; }
 
 // PlayStation voucher codes for the other LittleBigPlanet games.
-int PSNGetRegion() { return droid_GetRegion(); }
+const char* PSNGetRegion() { return droid_GetRegion(); }
 bool NetRequestVoucherFailed() { return droid_NetRequestVoucherFailed(); }
 bool NetRequestVoucherSucceeded() { return droid_NetRequestVoucherSucceeded(); }
 const char* NetRequestGetVoucherData(u32& outSize) { return droid_NetRequestGetVoucherData(outSize); }
@@ -224,15 +224,15 @@ void FacebookLogin(bool showDialog) { facebook_Login(showDialog); }
 bool FacebookRequestingPermissions() { return facebook_RequestingPermissions(); }
 bool FacebookLoggingIn() { return facebook_LoggingIn(); }
 void FacebookUpdateLeaderboard() { facebook_UpdateLeaderboard(); }
-bool FacebookGotLeaderboard() { return facebook_GotLeaderboard(); }
+int FacebookGotLeaderboard() { return facebook_GotLeaderboard(); }
 int FacebookGetNumLeaderBoardResults() { return facebook_GetNumLeaderBoardResults(); }
 void FacebookGetLeaderboardName(char* outName, int index) { facebook_GetLeaderboardName(outName, index); }
-const char* FacebookGetLeaderboardID(int index) { return facebook_GetLeaderboardID(index); }
+u32 FacebookGetLeaderboardID(int index) { return facebook_GetLeaderboardID(index); }
 u32 FacebookGetLeaderboardScore(int index) { return facebook_GetLeaderboardScore(index); }
 int FacebookGetMyLeaderboardPosition() { return facebook_GetMyLeaderboardPosition(); }
 void* FacebookGetProfilePicturePixels(int index) { return facebook_GetFacebookProfilePixels(index); }
 bool FacebookGetDataReady(int index) { return facebook_GetProfilePictureDataReady(index); }
-int FacebookGetCostumeBragStatus(int costume) { return facebook_GetBragStatus(costume); }
+bool FacebookGetCostumeBragStatus(int costume) { return facebook_GetBragStatus(costume); }
 bool HasAvatar(int index) { return m_pLeaderboardFBIcons[index].texture != 0; }
 
 void CheckNetworkTime() { CheckServerTime(); }
@@ -262,7 +262,7 @@ void AnalyticsSendCustomDimension(const char* screen, AnalyticsDimensions dimens
 // Video adverts.
 bool AdvertIsReady(int zone) { return advert_IsReady(zone); }
 void AdvertShowAdvert(int zone) { advert_ShowAdvert(zone); }
-int AdvertGetReward(int zone) { return advert_GetReward(zone); }
+bool AdvertGetReward(int zone) { return advert_GetReward(zone); }
 
 // System messages. The numbers are string ids; their constants are not named yet.
 void ShowSystemSimpleDlg(const char* title, const char* message, const char* button) { ShowSystemMsgAndroid(message); }
