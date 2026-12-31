@@ -1,6 +1,7 @@
 #pragma once
 #include <arm_neon.h>
 #include <math.h>
+#include <string.h>
 
 typedef unsigned char u8;
 typedef unsigned short u16;
@@ -63,68 +64,98 @@ inline FVec2 Rotate(const FVec2& v, float angle) {
     float c = cosf(angle);
     return FVec2(v.x * c - v.y * s, v.x * s + v.y * c);
 }
-/** A row of a matrix. Like the original's it only needs the alignment of a float. */
-typedef float32x4_t MatrixRow __attribute__((aligned(4)));
+/** Four floats that lie anywhere and are used as one vector. */
+typedef float32x4_t UnalignedVector __attribute__((aligned(4)));
+
+/** A row of a matrix as one vector. Like the original's it only needs the alignment of a float. */
+struct MatrixRow {
+    UnalignedVector v;
+
+    MatrixRow& operator=(float32x4_t newRow) { v = newRow; return *this; }
+    operator float32x4_t() const { return v; }
+};
 
 /** A point is a row vector to the left of a matrix. */
 struct Matrix44 {
-    union {
-        float m[4][4];
-        MatrixRow row[4];
-    };
+    float m[4][4];
+
+    MatrixRow& Row(int i) { return *(MatrixRow*)m[i]; }
+    const MatrixRow& Row(int i) const { return *(const MatrixRow*)m[i]; }
 
     void LookAt(const FVec3& eye, const FVec3& target, const FVec3& up);
     void PointYAt(const FVec3& eye, const FVec3& target, const FVec3& up);
 
     /** The first three numbers of a row, for a direction or the position. */
     FVec3 GetRow3(int i) const {
-        float32x4_t v = row[i];
+        float32x4_t v = Row(i);
         return FVec3(v[0], v[1], v[2]);
     }
 
     static Matrix44 Identity() {
         Matrix44 r;
-        r.row[0] = (float32x4_t){1.0f, 0.0f, 0.0f, 0.0f};
-        r.row[1] = (float32x4_t){0.0f, 1.0f, 0.0f, 0.0f};
-        r.row[2] = (float32x4_t){0.0f, 0.0f, 1.0f, 0.0f};
-        r.row[3] = (float32x4_t){0.0f, 0.0f, 0.0f, 1.0f};
+        r.Row(0) = (float32x4_t){1.0f, 0.0f, 0.0f, 0.0f};
+        r.Row(1) = (float32x4_t){0.0f, 1.0f, 0.0f, 0.0f};
+        r.Row(2) = (float32x4_t){0.0f, 0.0f, 1.0f, 0.0f};
+        r.Row(3) = (float32x4_t){0.0f, 0.0f, 0.0f, 1.0f};
         return r;
     }
     static Matrix44 Translation(FVec3 position) {
         Matrix44 r;
-        r.row[0] = (float32x4_t){1.0f, 0.0f, 0.0f, 0.0f};
-        r.row[1] = (float32x4_t){0.0f, 1.0f, 0.0f, 0.0f};
-        r.row[2] = (float32x4_t){0.0f, 0.0f, 1.0f, 0.0f};
-        r.row[3] = (float32x4_t){position.x, position.y, position.z, 1.0f};
+        r.Row(0) = (float32x4_t){1.0f, 0.0f, 0.0f, 0.0f};
+        r.Row(1) = (float32x4_t){0.0f, 1.0f, 0.0f, 0.0f};
+        r.Row(2) = (float32x4_t){0.0f, 0.0f, 1.0f, 0.0f};
+        r.Row(3) = (float32x4_t){position.x, position.y, position.z, 1.0f};
         return r;
     }
     static Matrix44 RotationY(float radians) {
         float s = sinf(radians);
         float c = cosf(radians);
         Matrix44 r;
-        r.row[0] = (float32x4_t){c, 0.0f, -s, 0.0f};
-        r.row[1] = (float32x4_t){0.0f, 1.0f, 0.0f, 0.0f};
-        r.row[2] = (float32x4_t){s, 0.0f, c, 0.0f};
-        r.row[3] = (float32x4_t){0.0f, 0.0f, 0.0f, 1.0f};
+        r.Row(0) = (float32x4_t){c, 0.0f, -s, 0.0f};
+        r.Row(1) = (float32x4_t){0.0f, 1.0f, 0.0f, 0.0f};
+        r.Row(2) = (float32x4_t){s, 0.0f, c, 0.0f};
+        r.Row(3) = (float32x4_t){0.0f, 0.0f, 0.0f, 1.0f};
         return r;
     }
     static Matrix44 RotationZ(float radians) {
         float s = sinf(radians);
         float c = cosf(radians);
         Matrix44 r;
-        r.row[0] = (float32x4_t){c, s, 0.0f, 0.0f};
-        r.row[1] = (float32x4_t){-s, c, 0.0f, 0.0f};
-        r.row[2] = (float32x4_t){0.0f, 0.0f, 1.0f, 0.0f};
-        r.row[3] = (float32x4_t){0.0f, 0.0f, 0.0f, 1.0f};
+        r.Row(0) = (float32x4_t){c, s, 0.0f, 0.0f};
+        r.Row(1) = (float32x4_t){-s, c, 0.0f, 0.0f};
+        r.Row(2) = (float32x4_t){0.0f, 0.0f, 1.0f, 0.0f};
+        r.Row(3) = (float32x4_t){0.0f, 0.0f, 0.0f, 1.0f};
+        return r;
+    }
+    /** Turns around X first, then Y, then Z. */
+    static Matrix44 Rotation(FVec3 radians) {
+        float sx = sinf(radians.x), cx = cosf(radians.x);
+        float sy = sinf(radians.y), cy = cosf(radians.y);
+        float sz = sinf(radians.z), cz = cosf(radians.z);
+        Matrix44 r;
+        r.Row(0) = (float32x4_t){cy * cz, cy * sz, -sy, 0.0f};
+        r.Row(1) = (float32x4_t){sx * sy * cz - cx * sz, sx * sy * sz + cx * cz, sx * cy, 0.0f};
+        r.Row(2) = (float32x4_t){cx * sy * cz + sx * sz, cx * sy * sz - sx * cz, cx * cy, 0.0f};
+        r.Row(3) = (float32x4_t){0.0f, 0.0f, 0.0f, 1.0f};
         return r;
     }
 };
+/** A row vector times a matrix. */
+inline float32x4_t MultiplyRow(const float* row, const Matrix44& b) {
+    float x = row[0], y = row[1], z = row[2], w = row[3];
+    return vaddq_f32(vaddq_f32(vaddq_f32(vmulq_n_f32(b.Row(0), x), vmulq_n_f32(b.Row(1), y)), vmulq_n_f32(b.Row(2), z)),
+                     vmulq_n_f32(b.Row(3), w));
+}
 inline Matrix44 operator*(const Matrix44& a, const Matrix44& b) {
+    float32x4_t row0 = MultiplyRow(a.m[0], b);
+    float32x4_t row1 = MultiplyRow(a.m[1], b);
+    float32x4_t row2 = MultiplyRow(a.m[2], b);
+    float32x4_t row3 = MultiplyRow(a.m[3], b);
     Matrix44 r;
-    for (int i = 0; i < 4; i++)
-        r.row[i] = vaddq_f32(vaddq_f32(vaddq_f32(vmulq_n_f32(b.row[0], a.m[i][0]), vmulq_n_f32(b.row[1], a.m[i][1])),
-                                       vmulq_n_f32(b.row[2], a.m[i][2])),
-                             vmulq_n_f32(b.row[3], a.m[i][3]));
+    r.Row(0) = row0;
+    r.Row(1) = row1;
+    r.Row(2) = row2;
+    r.Row(3) = row3;
     return r;
 }
 

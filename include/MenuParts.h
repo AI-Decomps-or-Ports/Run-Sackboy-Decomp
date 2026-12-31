@@ -1,4 +1,5 @@
 #pragma once
+#include "Poppit.h"
 #include "AppMainInline.h"
 #include "Menu.h"
 #include <stdio.h>
@@ -108,6 +109,9 @@ enum MenuColour {
 };
 static inline const u32& Colour(MenuColour colour) { return g_menuColours.values[colour]; }
 
+/** The copy byte by byte is how the original must have done it: the compiler reads the page's fields again after it. */
+static inline void SetWidgetColour(Widget* widget, const u32& colour) { memcpy(&widget->colour, &colour, sizeof(widget->colour)); }
+
 /** Colours a button by whether its page has it pressed. */
 static inline void SetButtonColour(Page* page, Widget* const& button, u32 textColour, u32 mask = 0xffffffff) {
     u32 colour = button == page->pressedWidget ? Colour(COLOUR_PINK) : Colour(COLOUR_BLUE);
@@ -150,7 +154,7 @@ struct AttachedWidget {
     AttachedWidget() : widget(0), scale(1.0f), ticks(0) {}
     void Update() {
         widget->SetScale(scale * parent->scale);
-        widget->SetPosition(FVec2(parent->position.x + parent->scale * offset.x, parent->position.y + parent->scale * offset.y));
+        widget->SetPosition(FVec2(parent->GetPosition().x + parent->scale * offset.x, parent->GetPosition().y + parent->scale * offset.y));
     }
     void Update(u16 alpha) {
         Update();
@@ -231,34 +235,6 @@ struct StashWidgets {
     void RenderFramePostMenu2D(PrimitiveBuffer* buffer);
     void Refresh();
     void SetVisible(bool visible);
-};
-
-/** The panel ("Poppit") behind the shop and the confirmation pages. It glides from place to place. */
-struct Poppit {
-    int image;                   /* 0x0: 4 the normal one, 14 a golden one */
-    bool visible;                /* 0x4 */
-    float moveTime;              /* 0x8 */
-    float fade;                  /* 0xc */
-    float shown;                 /* 0x10: 0 hidden, 1 at its place */
-    FVec2 position, size;        /* 0x14 */
-    FVec2 targetPosition, targetSize;   /* 0x24 */
-    FVec2 hiddenPosition, hiddenSize;   /* 0x34: where it comes from */
-    FVec2 movePosition, moveSize;       /* 0x44: what is left to go */
-
-    void Render(PrimitiveBuffer* buffer);
-    void SetVisible(bool show) {
-        if (visible != show) {
-            visible = show;
-            fade = 1.0f - fade;
-        }
-    }
-    void MoveTo(const FVec2& newPosition, const FVec2& newSize) {
-        moveTime = 0;
-        targetPosition = newPosition;
-        targetSize = newSize;
-        movePosition = newPosition - position;
-        moveSize = newSize - size;
-    }
 };
 
 }

@@ -1,4 +1,5 @@
 #pragma once
+#define MENU_REAL_TUTORIAL
 #include "MenuParts.h"
 
 namespace Menu {
