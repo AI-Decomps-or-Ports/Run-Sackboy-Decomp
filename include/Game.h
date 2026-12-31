@@ -161,7 +161,8 @@ public:
     bool specialActive[SPECIAL_COUNT];  /* 0x2d: boosts bought for this run */
     bool canHeadStart;           /* 0x34 */
     bool unknown35;              /* 0x35 */
-    UNKNOWN(0x36, 0x38);
+    bool guideArrowOn;           /* 0x36: with the jetpack, an arrow shows the way to the bubbles */
+    bool guideArrowUp;           /* 0x37 */
     bool unknown38;              /* 0x38 */
     bool unknown39;              /* 0x39 */
     GameCamera camera;           /* 0x3c: for the results */

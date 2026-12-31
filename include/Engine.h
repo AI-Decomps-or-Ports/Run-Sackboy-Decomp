@@ -100,6 +100,16 @@ public:
 /** Parts of the camera and light, set for every frame. */
 namespace AppMain {
 void WhiteOut();
+void SetGameStart(bool start);
+bool GetMaxSpeed();
+bool GetHalfSpeed();
+bool GetBoostUp();
+bool GetReversed();
+bool GetTutorialDashAllowed();
+bool TransitionFinished();
+void DisableIAPChecking();
+bool TouchTestRect(const FVec2& position, const FVec2& size, FVec2* outPosition, bool allowRear);
+FVec2 TouchGetDragDelta(bool allowRear);
 void SetShadowSize(float halfX, float halfY);
 void SetLightDirection(const FVec3& direction, const FVec3& focus);
 void SetCameraFocus(const FVec3& focus);

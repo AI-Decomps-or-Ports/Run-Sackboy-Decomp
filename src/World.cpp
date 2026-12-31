@@ -1026,7 +1026,7 @@ float World::Update(float deltaTime) {
     if (markerPosition.x < -30.0f || (markerPosition.x > 20.0f && markerPosition.x < 50.0f && boardState))
         markerMetres += 250;
 
-    float distance = (player->data.unknownE08 ? 1.0f : themeBlend) * player->data.velocity.x;
+    float distance = (player->data.bounced ? 1.0f : themeBlend) * player->data.velocity.x;
     float playerX = player->data.position.x;
     int current = GetMostSuitablePrefabByPos(playerX);
     if (!player->IsStopped()) {
@@ -1266,7 +1266,7 @@ void World::UpdateCamera(float deltaTime) {
             position = focus + FVec3(x * 0.4f, y * 0.2f, 6.0f);
             game->camera.fovY = game->config.cameraFovY;
         } else {
-            float blend = player->data.unknownE08 ? 1.0f : themeBlend;
+            float blend = player->data.bounced ? 1.0f : themeBlend;
             float speed = player->data.velocity.x;
             float distanceMax = game->config.cameraDistRunMax;
             float distanceFly = game->config.cameraDistFly;
