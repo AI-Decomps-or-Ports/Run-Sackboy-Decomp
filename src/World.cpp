@@ -1490,24 +1490,29 @@ inline void LimitSize(float& size, float& height) {
 void World::RenderBubbleSequence() {
     BubbleSequence& sequence = bubbleSequence;
     if (sequence.active && AppMain::GetGameRunning() == true) {
+        float height;
         float size = sequence.blend;
-        float height = size;
-        if (!sequence.growing) {
+        if (sequence.growing) {
+            height = size;
+            LimitSize(size, height);
+        } else {
             if (size < 0.0f) {
                 sequence.blend = 0.0f;
                 size = 0.0f;
+                height = 1.0f;
+            } else {
+                height = 1.0f;
+                LimitSize(size, height);
             }
-            height = 1.0f;
         }
-        LimitSize(size, height);
-        float y = player->data.position.y;
         float x = player->data.position.x;
+        float y = player->data.position.y;
         float moveX = AppMain::GetLogicalWidth() / 400.0f;
         float moveY = AppMain::GetLogicalHeight() / 100.0f;
         if (!sequence.growing && game->shieldBubbles < game->shieldBubblesNeeded && player->data.shieldTime == 0.0f &&
             !player->data.unknownE0a && player->data.deathTicks <= 0) {
-            y -= moveY * sequence.shrinkTime;
             x -= moveX * sequence.shrinkTime;
+            y -= moveY * sequence.shrinkTime;
         }
         AppMain::Project(FVec3(x, y + 1.0f + height * 1.3f, 0.0f), sequence.position);
         PrimitiveBuffer* buffer = AppMain::GetPrimitiveBuffer();
