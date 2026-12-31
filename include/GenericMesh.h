@@ -26,7 +26,7 @@ public:
     char* unknown8;                  /* 0x8 */
     int vertexCount;                 /* 0xc: in one frame */
     int indexCount;                  /* 0x10 */
-    UNKNOWN(0x14, 0x18);
+    int frameCount;                  /* 0x14: of the animation */
     int unknown18[4];                /* 0x18 */
     /** The attribute numbers of each shader, for the first frame and for those blended with it. */
     u32 bindings[4][PROGRAM_COUNT];  /* 0x28 */
@@ -109,6 +109,19 @@ public:
     bool Init(const char* path);
     bool Init(Pak::File* file);
     static void UpdateAsync();
+
+    /** Chooses the layer of every mesh that has a text in its name. */
+    void SetLayer(const char* text, int layer) {
+        for (int i = 0; i < meshCount; i++) {
+            GenericMesh& mesh = meshes[i];
+            if (mesh.NameContains(text) == true)
+                mesh.layer = layer;
+        }
+    }
+    void RenderModelBlend(Shaders::ProgramName program, u32 flags, const FrustumClip* clip, int fromFrame, int toFrame,
+                          float blend, u32 meshMask);
+    void RenderModelBlend2Way(Shaders::ProgramName program, u32 flags, const FrustumClip* clip, int fromFrame, int toFrame,
+                              float blend, int fromFrame2, int toFrame2, float blend2, float blendBetween, u32 meshMask);
 
     /** Takes the model out of the list of those with pending files. */
     void RemoveFromPending() {

@@ -4,6 +4,7 @@
 #include "AsyncFile.h"
 #include "Game.h"
 #include "BufferObject.h"
+#include "GenericMesh.h"
 #include "Pak.h"
 #include "SerialiseObject.h"
 #include "Shaders.h"
@@ -12,113 +13,17 @@
 
 class Player;
 class SerialiseObject;
-struct FrustumClip;
 struct AnimData;
 struct PlayerState;
 
 /** Each mesh is drawn with the shader for its material, probably. */
 const Shaders::ProgramName PROGRAM_OF_MESH = (Shaders::ProgramName)38;
 
-namespace AsyncFile {
-bool IsReady(int request);
-char* GetData(int request);
-u32 GetSize(int request);
-void Release(int request);
-void Cancel(int request);
-}
 
 namespace Resource {
 int RequestFile(const char* path, const char* extension, AsyncFile::Priority priority);
 Pak::File* OpenFile(const char* path);
 }
-
-class GenericMesh {
-public:
-    VertexBuffer* vertices;  /* 0x0 */
-    IndexBuffer* indices;    /* 0x4 */
-    char* unknown8;          /* 0x8 */
-    UNKNOWN(0xc, 0x14);
-    int frameCount;          /* 0x14 */
-    void* unknown18[4];      /* 0x18, not owned */
-    UNKNOWN(0x28, 0x288);
-    std::string name;        /* 0x288, probably */
-    UNKNOWN(0x28c, 0x290);
-    int unknown290;          /* 0x290 */
-    UNKNOWN(0x294, 0x298);
-    u8 layer;                /* 0x298: which bit of a layer mask draws it */
-    UNKNOWN(0x299, 0x2dc);
-    Texture* texture;        /* 0x2dc */
-
-    static int m_metricsIndexCount;
-    static int m_metricsMeshCount;
-
-    bool NameContains(const char* text);
-    ~GenericMesh() {
-        unknown18[0] = 0;
-        unknown18[1] = 0;
-        unknown18[2] = 0;
-        unknown18[3] = 0;
-        delete vertices;
-        delete texture;
-        delete indices;
-        delete[] unknown8;
-    }
-};
-
-class GenericModel {
-public:
-    bool pending;            /* 0x0: still loading in the background */
-    UNKNOWN(0x1, 0xc);
-    int request;             /* 0xc: AsyncFile request */
-    GenericModel* previousPending;  /* 0x10 */
-    GenericModel* nextPending;      /* 0x14 */
-    u32 meshCount;           /* 0x18 */
-    UNKNOWN(0x1c, 0x20);
-    int textureCount;        /* 0x20 */
-    UNKNOWN(0x24, 0x34);
-    GenericMesh* meshes;     /* 0x34 */
-    Texture** textures;      /* 0x38 */
-    UNKNOWN(0x3c, 0x54);
-    FVec3 boundsMin;         /* 0x54 */
-    FVec3 boundsMax;         /* 0x60 */
-
-    /** The models that are still loading. */
-    static GenericModel* g_pFirstPending;
-
-    ~GenericModel() {
-        if (pending)
-            AsyncFile::Cancel(request);
-        pending = false;
-        if (g_pFirstPending == this)
-            g_pFirstPending = nextPending;
-        if (previousPending)
-            previousPending->nextPending = nextPending;
-        if (nextPending)
-            nextPending->previousPending = previousPending;
-        previousPending = 0;
-        nextPending = 0;
-        delete[] meshes;
-        if (textures) {
-            for (int i = 0; i < textureCount; i++)
-                delete textures[i];
-            delete[] textures;
-        }
-    }
-
-    /** Chooses the layer of every mesh that has a text in its name. */
-    void SetLayer(const char* text, int layer) {
-        for (int i = 0; i < (int)meshCount; i++) {
-            GenericMesh& mesh = meshes[i];
-            if (mesh.NameContains(text) == true)
-                mesh.layer = layer;
-        }
-    }
-    void RenderModelBlend(Shaders::ProgramName program, u32 flags, const FrustumClip* clip, int fromFrame, int toFrame,
-                          float blend, u32 meshMask);
-    void RenderModelBlend2Way(Shaders::ProgramName program, u32 flags, const FrustumClip* clip, int fromFrame, int toFrame,
-                              float blend, int fromFrame2, int toFrame2, float blend2, float blendBetween, u32 meshMask);
-};
-
 
 class AudioSource {
 public:
