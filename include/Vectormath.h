@@ -57,6 +57,18 @@ inline Vector4 TransformPoint(const Matrix4& m, const FVec3& point) {
 /** The return type follows from how the callers read it: it only has the alignment of a float. */
 Matrix44 inverse(const Matrix4& m);
 
+/** The projection for a camera that sees fovY radians from top to bottom. */
+inline Matrix4 Perspective(float fovY, float aspect, float zNear, float zFar) {
+    float scale = tanf(1.570796327f - fovY * 0.5f);
+    float recipDepth = 1.0f / (zNear - zFar);
+    Matrix4 r;
+    r.rows[0] = Vector4(scale / aspect, 0.0f, 0.0f, 0.0f);
+    r.rows[1] = Vector4(0.0f, scale, 0.0f, 0.0f);
+    r.rows[2] = Vector4(0.0f, 0.0f, (zNear + zFar) * recipDepth, -1.0f);
+    r.rows[3] = Vector4(0.0f, 0.0f, zNear * zFar * recipDepth * 2.0f, 0.0f);
+    return r;
+}
+
 /** The inverse of a matrix that only turns and moves things. */
 inline Matrix4 OrthoInverse(const Matrix4& m) {
     Matrix4 r;

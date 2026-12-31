@@ -4,6 +4,7 @@
 #include "Game.h"
 #include "PlayerState.h"
 #include "types.h"
+#include "Vectormath.h"
 
 class Font;
 class FreeTypeFont;
@@ -14,7 +15,7 @@ class StickerBook;
 class Tether;
 class Texture;
 class ToolTipManager;
-namespace Menu { class NagPage; }
+namespace Menu { class NagPage; struct Poppit; }
 namespace Particle { class Manager; }
 
 struct AudioManager {
@@ -23,6 +24,7 @@ struct AudioManager {
     void Pause();
     void Resume();
     void Stop();
+    void Release();
 };
 
 namespace Resource {
@@ -65,7 +67,7 @@ extern PlayerState g_playerState;
 extern Analytics g_analytics;
 extern ToolTipManager g_ToolTipManager;
 extern ParamTable g_paramTable;
-extern StickerBook* g_pPoppit;
+extern Menu::Poppit* g_pPoppit;
 extern Tether* g_pTether;
 extern Texture* g_pTetherTex;
 extern Menu::NagPage* g_pNagPage;
@@ -87,7 +89,8 @@ extern float g_particleScrollX, g_whiteOut, g_musicVolume, g_timeSinceAdvert, g_
 extern float g_resolutionScalarRecip, g_fovY, g_cameraWobble, g_frameDeltaTime;
 extern int g_transitionTicks;
 extern FVec3 g_focusPos, g_cameraPos, g_cameraUp, g_eyePos, g_eyeDir, g_lightcol, g_ambientcol;
-extern Matrix44 g_view, g_proj, g_viewproj, g_lightViewProj, g_shadowViewProj;
+extern Matrix44 g_view, g_viewproj, g_lightViewProj, g_shadowViewProj;
+extern Vectormath::Aos::Matrix4 g_proj;
 extern FrustumClip g_frustumClip;
 extern GenericModel* g_pLocator;
 

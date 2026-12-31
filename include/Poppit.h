@@ -1,0 +1,52 @@
+#pragma once
+#include "types.h"
+
+class PrimitiveBuffer;
+
+namespace Menu {
+/** The panel ("Poppit") behind the shop and the confirmation pages. It glides from place to place. */
+struct Poppit {
+    int image;                   /* 0x0: 4 the normal one, 14 a golden one */
+    bool visible;                /* 0x4 */
+    float moveTime;              /* 0x8 */
+    float fade;                  /* 0xc */
+    float shown;                 /* 0x10: 0 hidden, 1 at its place */
+    FVec2 position, size;        /* 0x14 */
+    FVec2 targetPosition, targetSize;   /* 0x24 */
+    FVec2 hiddenPosition, hiddenSize;   /* 0x34: where it comes from */
+    FVec2 movePosition, moveSize;       /* 0x44: what is left to go */
+
+    void Render(PrimitiveBuffer* buffer);
+    /** Glides on for 0.2 seconds, and comes or goes in 0.6. */
+    void Update(float deltaTime) {
+        moveTime += deltaTime;
+        fade += deltaTime;
+        if (moveTime > 0.2f)
+            moveTime = 0.2f;
+        if (fade > 0.6f)
+            fade = 0.6f;
+        float left = 1.0f - moveTime / 0.2f;
+        position = targetPosition - movePosition * left;
+        size = targetSize - moveSize * left;
+        shown = fade / 0.6f;
+        if (!visible) {
+            shown = 1.0f - shown;
+            if (shown <= 0.0f)
+                image = 4;
+        }
+    }
+    void SetVisible(bool show) {
+        if (visible != show) {
+            visible = show;
+            fade = 1.0f - fade;
+        }
+    }
+    void MoveTo(const FVec2& newPosition, const FVec2& newSize) {
+        moveTime = 0;
+        targetPosition = newPosition;
+        targetSize = newSize;
+        movePosition = newPosition - position;
+        moveSize = newSize - size;
+    }
+};
+}

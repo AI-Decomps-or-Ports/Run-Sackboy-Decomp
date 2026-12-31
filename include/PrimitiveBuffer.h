@@ -77,7 +77,7 @@ public:
     FVec2 clipMax;               /* 0x5c */
     u32 currentBuffer;           /* 0x64 */
     Vertex* vertices;            /* 0x68 */
-    VertexBuffer* buffers[1];    /* 0x6c, bufferCount of them; real length unknown */
+    VertexBuffer* buffers[3];    /* 0x6c: bufferCount of them are used */
 
     PrimitiveBuffer(u32 bytes, u32 buffersToMake);
     ~PrimitiveBuffer();

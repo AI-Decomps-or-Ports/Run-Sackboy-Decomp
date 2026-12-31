@@ -1,4 +1,5 @@
 #pragma once
+#include "Poppit.h"
 #include "AppMainInline.h"
 #include "Menu.h"
 #include <stdio.h>
@@ -221,34 +222,6 @@ struct StashWidgets {
     void RenderFramePostMenu2D(PrimitiveBuffer* buffer);
     void Refresh();
     void SetVisible(bool visible);
-};
-
-/** The panel ("Poppit") behind the shop and the confirmation pages. It glides from place to place. */
-struct Poppit {
-    int image;                   /* 0x0: 4 the normal one, 14 a golden one */
-    bool visible;                /* 0x4 */
-    float moveTime;              /* 0x8 */
-    float fade;                  /* 0xc */
-    float shown;                 /* 0x10: 0 hidden, 1 at its place */
-    FVec2 position, size;        /* 0x14 */
-    FVec2 targetPosition, targetSize;   /* 0x24 */
-    FVec2 hiddenPosition, hiddenSize;   /* 0x34: where it comes from */
-    FVec2 movePosition, moveSize;       /* 0x44: what is left to go */
-
-    void Render(PrimitiveBuffer* buffer);
-    void SetVisible(bool show) {
-        if (visible != show) {
-            visible = show;
-            fade = 1.0f - fade;
-        }
-    }
-    void MoveTo(const FVec2& newPosition, const FVec2& newSize) {
-        moveTime = 0;
-        targetPosition = newPosition;
-        targetSize = newSize;
-        movePosition = newPosition - position;
-        moveSize = newSize - size;
-    }
 };
 
 }

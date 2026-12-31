@@ -1,12 +1,16 @@
 /* AppMain: everything that belongs to the app as a whole, in the order of the original file. That file also contained the
  * menu pages. */
 #include "AppMain.h"
+#include "Font.h"
 #include "GameConfig.h"
 #include "GenericMesh.h"
 #include "Hud.h"
 #include "Matrix44.h"
 #include "ParamTable.h"
+#include "Particle.h"
 #include "Player.h"
+#include "Poppit.h"
+#include "PostEffects.h"
 #include "Prefab.h"
 #include "PrimitiveBuffer.h"
 #include "Texture.h"
@@ -14,6 +18,7 @@
 #include <GLES2/gl2.h>
 #include <string.h>
 
+int GetCachedLocalesFormatDecMark();
 void LoadLocaleStrings(const char* path);
 namespace Menu {
 class Page;
@@ -37,6 +42,9 @@ void ShowSystemGenericIapError();
 int GetScreenWidth();
 int GetScreenHeight();
 int GetDepthTextureIndex();
+int IapFindProduct(const char* id);
+const char* IapGetProductPriceString(int product);
+void Close();
 Texture* LoadAtlas(const char* path);
 Texture* LoadCubeMap(const char* path);
 bool TouchGetActive(int touch);
@@ -47,7 +55,10 @@ int GetMaxTouch();
 }
 
 namespace AppMain {
-extern Vectormath::Aos::Matrix4 g_worldviewproj, g_projectviewproj;
+extern Vectormath::Aos::Matrix4 g_worldviewproj, g_projectviewproj, g_world;
+extern PrimitiveBuffer* g_pPrimBufferCopy;
+extern Texture *g_pParticleTex, *g_pHudTex0, *g_pRefractTex, *g_pLoadingBackTex;
+extern float g_nearZ, g_farZ;
 
 /* The group of special stickers that the player last found one of, and the one last finished. */
 static int s_latestGroupCollected;
@@ -455,7 +466,7 @@ bool HasBackBeenPressed() {
 
 void EnableBackQuit(bool enable) { g_bBackCanQuit = enable; }
 FrontEnd* GetFrontEnd() { return g_pFrontEnd; }
-StickerBook* GetPoppit() { return g_pPoppit; }
+Menu::Poppit* GetPoppit() { return g_pPoppit; }
 Tether* GetTether() { return g_pTether; }
 Texture* GetTetherTex() { return g_pTetherTex; }
 Menu::NagPage* GetActiveNag() { return g_pNagPage; }
@@ -651,7 +662,7 @@ void SetCameraFov(float fovY) { g_fovY = fovY; }
 void SetCameraWobble(float wobble) { g_cameraWobble = wobble; }
 float GetCameraFov() { return g_fovY; }
 const Matrix44& GetView() { return g_view; }
-const Matrix44& GetProj() { return g_proj; }
+const Matrix44& GetProj() { return (const Matrix44&)g_proj; }
 const Matrix44& GetViewProj() { return g_viewproj; }
 const FVec3& GetEyePos() { return g_eyePos; }
 const FVec3& GetEyeDir() { return g_eyeDir; }
@@ -1133,4 +1144,204 @@ void DrawDebugLocator(const FVec3& position) {
     if (g_pLocator)
         g_pLocator->Render(PROGRAM_OF_MESH, 0, 0, ~0u);
 }
+/** Writes a number with the separators of the language, for example 12.345. */
+void FormatKNumberString(int number, char* outText) {
+    int digits = 1;
+    for (int rest = number; rest >= 10; rest /= 10)
+        digits++;
+    if (digits > 16)
+        return;
+    char plain[16];
+    sprintf(plain, "%d", number);
+    int format = GetCachedLocalesFormatDecMark();
+    char separator = ',';
+    if (format == 1)
+        separator = '.';
+    else if (format == 2 || format == 4)
+        separator = ' ';
+    /* Builds the text from its end. */
+    char reversed[20];
+    int length = 0;
+    int group = 0;
+    for (int i = digits - 1; i >= 0; i--) {
+        reversed[length++] = plain[i];
+        group++;
+        if (group >= 3 && i > 0 && ((format == 4 && digits > 4) || format != 4 || group > 3)) {
+            reversed[length++] = separator;
+            group = 0;
+        }
+    }
+    reversed[length] = 0;
+    int written = 0;
+    while (length > 0)
+        outText[written++] = reversed[--length];
+    outText[written] = 0;
+}
+
+/** Asks whether the player wants to buy the smallest pack of bubbles that is enough. */
+const char* GetCantAffordNeedBubblesString(u32 needed, const char*& outProduct, int& outBubbles) {
+    static char s_text[0x100];
+    static const u32 packValues[] = {10000, 30000, 75000, 200000, 500000, 1000000};
+    char neededText[16];
+    FormatKNumberString(needed, neededText);
+    int pack = -1;
+    for (int i = 0; i < 6; i++)
+        if (packValues[i] >= needed) {
+            pack = i;
+            break;
+        }
+    const char* product = 0;
+    switch (pack) {
+        case 0: product = kProductBubblePack1String; break;
+        case 1: product = kProductBubblePack2String; break;
+        case 2: product = kProductBubblePack3String; break;
+        case 3: product = kProductBubblePack4String; break;
+        case 4: product = kProductBubblePack5String; break;
+        case 5: product = kProductBubblePack6String; break;
+    }
+    outProduct = product;
+    int index = Resource::IapFindProduct(product);
+    if (index >= 0) {
+        const char* price = Resource::IapGetProductPriceString(index);
+        outBubbles = pack >= 0 ? packValues[pack] : 0;
+        char packText[16];
+        FormatKNumberString(outBubbles, packText);
+        if (needed == 1)
+            sprintf(s_text, GetLoc(127, Resource::GetLocale()), packText, price);
+        else
+            sprintf(s_text, GetLoc(126, Resource::GetLocale()), neededText, packText, price);
+    } else {
+        if (needed == 1)
+            strcpy(s_text, GetLoc(129, Resource::GetLocale()));
+        else
+            sprintf(s_text, GetLoc(128, Resource::GetLocale()), neededText);
+    }
+    return s_text;
+}
+
+/** The messages that the device shows some days after the last run. */
+void SetupNotifications() {
+    u32 stars = g_playerState.levelStars;
+    if (stars >= 4) {
+        Resource::SetupLocalNotification(Resource::NOTIFICATION_0, 172800, 5 - stars, true, GetLoc(111, Resource::GetLocale()), -1);
+        Resource::SetupLocalNotification((Resource::NotificationMessageType)2, 0, -1, false, "", -1);
+    } else {
+        int costumes = 0;
+        for (int i = 1; i < COSTUME_COUNT; i++)
+            if ((g_playerState.costumeOwned[i] & 7) == 7)
+                costumes++;
+        costumes++;
+        if (costumes < 13) {
+            if (costumes == 2)
+                Resource::SetupLocalNotification((Resource::NotificationMessageType)2, 172800, 1, true, GetLoc(113, Resource::GetLocale()), 12);
+            else
+                Resource::SetupLocalNotification((Resource::NotificationMessageType)2, 172800, costumes - 1, true,
+                                                 GetLoc(costumes == 1 ? 115 : 114, Resource::GetLocale()), 12);
+        }
+        Resource::SetupLocalNotification(Resource::NOTIFICATION_0, 0, -1, false, "", -1);
+    }
+    int stickers = g_playerState.stats[STAT_STICKERS];
+    if (stickers >= 2) {
+        if (stickers < 80)
+            Resource::SetupLocalNotification(Resource::NOTIFICATION_STICKERS, 345600, stickers, true, GetLoc(112, Resource::GetLocale()), 80);
+        else
+            Resource::SetupLocalNotification(Resource::NOTIFICATION_STICKERS, 345600, -1, false, "", -1);
+    }
+    Resource::SetupLocalNotification((Resource::NotificationMessageType)3, 432000, g_playerState.playerLevel + 2, true, GetLoc(116, Resource::GetLocale()), -1);
+}
+
+#define DELETE(pointer) \
+    if (pointer) {      \
+        delete pointer; \
+        pointer = 0;    \
+    }
+
+/** Ends everything, when the app is closed. */
+void Release() {
+    if (g_pCurrentScreen)
+        g_pCurrentScreen->Exit();
+    Shaders::ReleasePrograms();
+    AudioManager::g_audioManager.Release();
+    DELETE(g_pPrimBuffer)
+    DELETE(g_pPrimBufferCopy)
+    for (int i = 0; i < 29; i++)
+        DELETE(g_pFont[i])
+    DELETE(g_pParticle)
+    DELETE(g_pParticleTex)
+    Hud::DeleteAtlas(g_pHudTex0);
+    DELETE(g_pHudTex0)
+    DELETE(g_pFeTex)
+    DELETE(g_pRefractTex)
+    DELETE(g_pLoadingTex)
+    DELETE(g_pLoadingBackTex)
+    DELETE(g_pFrontEnd)
+    DELETE(g_pTether)
+    DELETE(g_pTetherTex)
+    DELETE(g_pPoppit)
+    Analytics* analytics = &g_analytics;
+    Resource::Close();
+    analytics->EndSession();
+}
+
+/** Everything that draws needs: the shaders, the buffers and the projection. */
+void InitGraphics() {
+    if (!g_bResourceReady)
+        return;
+    Shaders::CreatePrograms(g_paramTable);
+    DELETE(g_pPrimBuffer)
+    DELETE(g_pPrimBufferCopy)
+    g_pPrimBuffer = new PrimitiveBuffer(0x100000, 3);
+    g_pPrimBufferCopy = new PrimitiveBuffer(0x10000, 3);
+    g_world = Vectormath::Aos::Matrix4::Identity();
+    int screenWidth = Resource::GetScreenWidth();
+    int screenHeight = Resource::GetScreenHeight();
+    float width = screenWidth * g_resolutionScalar;
+    float height = g_resolutionScalar * screenHeight;
+    g_pPrimBuffer->SetCoordinateSpace(width, height, true, false);
+    g_pPrimBufferCopy->SetCoordinateSpace(1.0f, 1.0f, true, false);
+    g_pPrimBuffer->SetCoordinateSpaceUV(1.0f, -1.0f, 0.0f, 1.0f);
+    g_pPrimBufferCopy->SetCoordinateSpaceUV(1.0f, -1.0f, 0.0f, 1.0f);
+    g_proj = Vectormath::Aos::Perspective(g_fovY * (3.14159f / 180.0f), width / height, g_nearZ, g_farZ);
+    if (g_bReversed)
+        g_proj.rows[0] = -g_proj.rows[0];
+    g_shadowHalfX = 15.0f;
+    g_shadowHalfY = 10.0f;
+    SetLightDirection(FVec3(0.25f, 1.0f, 0.5f), FVec3(0.0f, 0.0f, 0.0f));
+    PostEffects::Init();
+if (DeviceSupportShadows()) { if (!g_pShadowBuffer) g_pShadowBuffer = new Texture(0x300, 0x300, true, -1, 0, 0, false);}    glBindFramebuffer(GL_FRAMEBUFFER, 0);
+    g_pFrameBuffer = 0;
+}
+
+/** What lies over the level: the glow, the white flash, the panel of the shop and the screen's own pictures. */
+void Render2D(bool renderScreen) {
+    if (!g_pPrimBuffer)
+        return;
+    float width = GetLogicalWidth();
+    float height = GetLogicalHeight();
+    g_pPrimBuffer->SetCoordinateSpace(width, height, true, false);
+    g_pPrimBuffer->SetCoordinateSpaceUV(1.0f, -1.0f, 0.0f, 1.0f);
+    if (GetEnableOffscreenRender())
+        PostEffects::RenderBloom(g_pCopyBuffer, false);
+    if (g_whiteOut > 0.0f && g_pPrimBuffer) {
+        float width = GetLogicalWidth();
+        float height = GetLogicalHeight();
+        float whiteOut = g_whiteOut;
+        g_pPrimBuffer->SetTexture(0);
+        g_pPrimBuffer->SetBlendMode(PrimitiveBuffer::BLEND_ADD);
+        u32 light = (u32)(whiteOut * 255.0f);
+        if (light > 255)
+            light = 255;
+        u32 colour = light | light << 8 | light << 16 | 0xff000000;
+        g_pPrimBuffer->AddQuad(FVec2(0.0f, 0.0f), FVec2(width, 0.0f), FVec2(width, height), FVec2(0.0f, height), colour,
+                               colour, colour, colour);
+    }
+    Menu::Poppit* poppit = GetPoppit();
+    if (poppit) {
+        poppit->Update(1.0f / 60.0f);
+        poppit->Render(g_pPrimBuffer);
+    }
+    if (renderScreen == true)
+        g_pCurrentScreen->RenderFrame2D(g_pPrimBuffer);
+}
+
 }  // namespace AppMain
