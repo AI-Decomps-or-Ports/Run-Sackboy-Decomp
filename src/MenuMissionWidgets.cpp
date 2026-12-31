@@ -647,14 +647,12 @@ int MissionWidgets::UpdateMissionComplete(float deltaTime, bool tapped, bool aut
     if (state == STATE_PIE) {
         float rotation = pie.widget->rotation;
         float fade = stateTime * 12.0f;
-        u16 alpha;
+        u16 alpha = (int)(fade * 255.0f);
         pie.scale = fade;
         if (fade > 1.0f) {
             pie.scale = sinf(rotation * 10.0f) * 0.1f + 1.0f;
             fade = 1.0f;
             alpha = 255;
-        } else {
-            alpha = (int)(fade * 255.0f);
         }
         pieBack.scale = pie.scale * 1.05f;
         percentText.scale = fade;

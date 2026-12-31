@@ -191,10 +191,8 @@ void MenuOptions::ToggleSetting(int setting) {
             if (AppMain::g_playerState.quality > 2)
                 AppMain::g_playerState.quality = 0;
             ShowQuality();
-            if (!((AppMain::g_playerState.quality < 2) & (AppMain::g_playerState.progress >> 28)))
-                AppMain::g_playerState.progress |= 1 << 28;
-            else
-                AppMain::g_playerState.progress -= 1 << 28;
+            u32 progress = AppMain::g_playerState.progress;
+            AppMain::g_playerState.progress = ((AppMain::g_playerState.quality < 2) & (progress >> 28)) ? progress - (1 << 28) : progress | (1 << 28);
             AppMain::g_playerState.dirty = true;
             break;
         }
