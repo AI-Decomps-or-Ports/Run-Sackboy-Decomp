@@ -5,6 +5,7 @@
 #include "Engine.h"
 #include "GameConfig.h"
 #include "Player.h"
+#include "PlayerState.h"
 #include "World.h"
 
 void Player::RestartNegativitron() {
@@ -14,7 +15,7 @@ void Player::RestartNegativitron() {
     data.negativitronGooTime = negativitron.gooTime;
     data.unknown17f0 = 0.0f;
     data.negativitronState = NEGATIVITRON_INTRO;
-    data.unknown17f4 = false;
+    data.roaring = false;
     data.unknown17f8 = 1.0f;
     data.world->ResetNegitivitronTutorial();
     negativitronAnim.from.clip = ANIM_CLIP_NEGATIVITRON_IDLE;
@@ -66,8 +67,197 @@ void Player::NegativitronRandomRoar(float deltaTime) {
         if (VeryRandom::Get() % 100 < (u32)negativitron.audioChance) {
             PlayNegativatronAudio((AudioFX::ID)(70 + (VeryRandom::Get() & 3)));
             negativitronAnim.SetClip(ANIM_CLIP_NEGATIVITRON_ROAR, false);
-            data.unknown17f4 = true;
+            data.roaring = true;
         }
+    }
+}
+
+/** From now on nobody explains any more how to shake him off. */
+static inline void SetNegativitronSeen() {
+    if (!(AppMain::GetPlayerState()->purchases & PURCHASE_NEGATIVITRON_SEEN)) {
+        AppMain::GetPlayerState()->purchases |= PURCHASE_NEGATIVITRON_SEEN;
+        AppMain::GetPlayerState()->dirty = true;
+    }
+}
+
+/** Sackboy got away from him. */
+static inline void CountEscape() {
+    AppMain::GetGame()->AddStat(52, 1);
+    if ((u32)AppMain::GetPlayerState()->stats[52] >= 25) {
+        PlayerState* state = AppMain::GetPlayerState();
+        if (!(state->flags & FLAG_ESCAPED_25_TIMES)) {
+            state->flags |= FLAG_ESCAPED_25_TIMES;
+            state->dirty = true;
+            state->SaveState();
+        }
+    }
+}
+
+/** What the monster does. It comes when Sackboy is in goo and has nothing that protects him. A dash, a pickup or the
+ *  shield drives it away; gliding only leaves it behind for a while. */
+void Player::UpdateNegativitron(float deltaTime) {
+    bool dying = false;
+    if (data.unknownE0a || data.deathTicks != 0)
+        dying = true;
+    if (data.negativitronLoop) {
+        switch (data.negativitronState) {
+        case NEGATIVITRON_INTRO:
+        case NEGATIVITRON_GAME_START:
+        case NEGATIVITRON_COMING:
+        case NEGATIVITRON_OFF:
+            data.negativitronLoop->SetGain(0.0f);
+            break;
+        default:
+            data.negativitronLoop->SetGain((1.0f - data.negativitronPosition.x / negativitron.startPosition) * 1.2f);
+            break;
+        }
+    }
+    switch (data.negativitronState) {
+    case NEGATIVITRON_INTRO:
+        if (AppMain::GetGame()->gameStart) {
+            negativitronAnim.SetClip(70, false);
+            data.negativitronState = NEGATIVITRON_GAME_START;
+        } else {
+            data.suckTime = negativitron.deathTime;
+            data.negativitronPosition.x = negativitron.startPosition;
+            if (!dying) {
+                if (data.inGoo) {
+                    if (data.dashTicks == 0 && data.pickupCount == 0 && !(data.shieldTime > 0.0f)) {
+                        data.negativitronState = NEGATIVITRON_COMING;
+                        data.negativitronGooTime = negativitron.gooTime;
+                        PlayNegativatronAudio((AudioFX::ID)70);
+                    }
+                } else {
+                    data.negativitronPosition.y = data.position.y;
+                }
+            }
+        }
+        break;
+    case NEGATIVITRON_GAME_START:
+        if (!AppMain::GetGame()->gameStart) {
+            if (!AppMain::GetGame()->HasHeadStartToUse())
+                data.negativitronState = NEGATIVITRON_INTRO;
+        }
+        break;
+    case NEGATIVITRON_COMING:
+        if (dying == true) {
+            data.negativitronState = NEGATIVITRON_OFF;
+        } else {
+            negativitronAnim.SetClip(ANIM_CLIP_NEGATIVITRON_IDLE, false);
+            data.negativitronPosition.x += negativitron.introTime * deltaTime;
+            data.negativitronPosition.y = data.position.y;
+            if (data.negativitronPosition.x >= negativitron.endPosition)
+                data.negativitronState = NEGATIVITRON_CHASING;
+        }
+        break;
+    case NEGATIVITRON_CHASING: {
+        if (data.roaring) {
+            if (negativitronAnim.finished)
+                data.roaring = false;
+        } else {
+            negativitronAnim.SetClip(72, false);
+        }
+        if (dying == true) {
+            data.negativitronState = NEGATIVITRON_OFF;
+            break;
+        }
+        if (!(AppMain::GetPlayerState()->purchases & PURCHASE_NEGATIVITRON_SEEN))
+            data.world->RenderNegitivitronTutorial(deltaTime);
+        if (data.negativitronGooTime > 0.0f)
+            data.negativitronGooTime -= deltaTime;
+        if (data.inGoo && data.negativitronGooTime > 0.0f)
+            data.negativitronPosition.x += negativitron.negSpeed * deltaTime * negativitron.gooRate;
+        else
+            data.negativitronPosition.x += negativitron.negSpeed * deltaTime;
+        NegativitronRandomRoar(deltaTime);
+        if (data.negativitronPosition.x >= negativitron.deathDistance) {
+            data.negativitronState = NEGATIVITRON_SUCKING;
+            PlayNegativatronAudio((AudioFX::ID)76);
+            negativitronAnim.SetClip(77, false);
+        }
+        if (data.dashTicks != 0) {
+            VeryRandom::Get();
+            PlayNegativatronAudio((AudioFX::ID)75);
+            data.negativitronState = NEGATIVITRON_OFF;
+            SetNegativitronSeen();
+            negativitronAnim.SetClip(76, false);
+            if (data.world->tutorialActive & !AppMain::GetCreditsActive())
+                data.world->TutorialTrigger();
+            break;
+        }
+        if (data.gliding) {
+            data.negativitronPosition.x -= data.velocity.x * deltaTime * negativitron.glideMultiplier;
+            if (data.negativitronPosition.x < negativitron.startPosition)
+                data.negativitronPosition.x = negativitron.startPosition;
+            data.negativitronPosition.y += (data.position.y - data.negativitronPosition.y) * negativitron.normalYLerp;
+        } else {
+            data.negativitronPosition.y += (data.position.y - data.negativitronPosition.y) * negativitron.fastYLerp;
+        }
+        if (data.unknownE0a || data.deathTicks != 0)
+            data.negativitronState = NEGATIVITRON_OFF;
+        if ((data.pickupCount != 0 || data.shieldTime > 0.0f) && !data.gliding) {
+            VeryRandom::Get();
+            PlayNegativatronAudio((AudioFX::ID)75);
+            data.negativitronState = NEGATIVITRON_OFF;
+            SetNegativitronSeen();
+            negativitronAnim.SetClip(76, false);
+        }
+        break;
+    }
+    case NEGATIVITRON_SUCKING:
+        // Faster and faster towards Sackboy.
+        data.negativitronPosition.x += (1.0 - data.suckTime / negativitron.deathTime) * deltaTime *
+                                       (-negativitron.deathDistance - negativitron.deathPoint);
+        negativitronAnim.SetClip(77, false);
+        if (dying == true)
+            data.negativitronState = NEGATIVITRON_OFF;
+        data.suckTime -= deltaTime;
+        data.negativitronPosition.y += (data.position.y - data.negativitronPosition.y) * negativitron.fastYLerp;
+        if (data.dashTicks != 0 || data.gliding || data.pickupCount != 0 || data.shieldTime > 0.0f) {
+            data.suckTime = negativitron.deathTime;
+            data.negativitronState = NEGATIVITRON_CHASING;
+            if (data.dashTicks != 0 || data.shieldTime > 0.0f)
+                CountEscape();
+        }
+        if (!(AppMain::GetPlayerState()->purchases & PURCHASE_NEGATIVITRON_SEEN))
+            data.world->RenderNegitivitronTutorial(deltaTime);
+        if (data.negativitronPosition.x >= negativitron.deathPoint)
+            data.negativitronState = NEGATIVITRON_CATCHING;
+        if (data.unknownE0a || data.deathTicks != 0) {
+            PlayNegativatronAudio((AudioFX::ID)70);
+            data.negativitronState = NEGATIVITRON_OFF;
+            negativitronAnim.SetClip(76, false);
+        }
+        break;
+    case NEGATIVITRON_OFF:
+        negativitronAnim.SetClip(76, false);
+        data.negativitronPosition.x += negativitron.startPosition * deltaTime * negativitron.resetSpeed;
+        if (data.negativitronPosition.x <= negativitron.startPosition)
+            data.negativitronState = NEGATIVITRON_INTRO;
+        break;
+    case NEGATIVITRON_CATCHING:
+        negativitronAnim.SetClip(74, false);
+        DeadlyTouch(DEATH_NEGATIVITRON);
+        PlayNegativatronAudio((AudioFX::ID)69);
+        data.negativitronState = NEGATIVITRON_CAUGHT;
+        break;
+    case NEGATIVITRON_CAUGHT:
+        if (data.deathTicks == 0) {
+            data.negativitronState = NEGATIVITRON_OFF;
+            if (AppMain::GetPlayerState()->purchases & PURCHASE_NEGATIVITRON_SEEN) {
+                AppMain::GetPlayerState()->purchases -= PURCHASE_NEGATIVITRON_SEEN;
+                AppMain::GetPlayerState()->dirty = true;
+            }
+        }
+        if (data.shieldTime > 0.0f) {
+            CountEscape();
+            VeryRandom::Get();
+            PlayNegativatronAudio((AudioFX::ID)75);
+            data.negativitronState = NEGATIVITRON_OFF;
+            negativitronAnim.SetClip(76, false);
+            SetNegativitronSeen();
+        }
+        break;
     }
 }
 

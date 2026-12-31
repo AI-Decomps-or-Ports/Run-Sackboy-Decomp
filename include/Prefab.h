@@ -1,4 +1,5 @@
 #pragma once
+#include "BoxIntersection.h"
 #include "Engine.h"
 #include "Pak.h"
 #include "types.h"
@@ -7,8 +8,10 @@ class GenericModel;
 class IndexBuffer;
 class Texture;
 class VertexBuffer;
-struct BoxIntersection;
 struct Prefab;
+
+/** The pictures on the ground that do something. */
+enum { SURFACE_ELECTRIC = 1, SURFACE_GOO = 43 };
 
 /** The models of the props, each loaded once however many prefabs use it. */
 struct PropManager {
@@ -101,7 +104,7 @@ enum PropFlag {
     PROP_FLAG_ACTIVATE = 1 << 1,
     PROP_FLAG_DEADLY = 1 << 2,         /* probably */
     PROP_FLAG_COLLECT = 1 << 3,        /* gone when Sackboy touches it, with what belongs to it */
-    PROP_FLAG_UNTOUCHABLE = 1 << 4,
+    PROP_FLAG_SOLID = 1 << 4,          /* Sackboy cannot go through it */
     PROP_FLAG_BOUNCE_FROM_TOP = 1 << 5,  /* a bounce pad that first puts Sackboy on top of it, probably */
     PROP_FLAG_ENEMY = 1 << 6,          /* probably: counts for the missions when popped */
     PROP_FLAG_ROLLS = 1 << 7,          /* rolls along the ground */
@@ -113,7 +116,9 @@ enum PropFlag {
     PROP_FLAG_DEADLY_TOUCH = 1 << 14,  /* probably */
     PROP_FLAG_LOOSENS = 1 << 12,       /* comes off its parent when switched on */
     PROP_FLAG_HIDDEN = 1 << 15,        /* never drawn */
-    PROP_FLAG_STICKY = 1 << 19,        /* probably: Sackboy holds on to it */
+    PROP_FLAG_STICKY = 1 << 18,        /* Sackboy slows down on it and holds on to it */
+    PROP_FLAG_LETS_GO = 1 << 19,       /* touching it, or its coming to rest, makes him let go */
+    PROP_FLAG_NO_JUMP = 1 << 22,       /* he cannot jump off it while he holds on */
     PROP_FLAG_ROPE = 1 << 21,          /* a piece of rope: drawn from here to its first child */
     PROP_FLAG_TUTORIAL = 1 << 27,      /* only there for the tutorial */
     PROP_FLAG_ONLY_GLIDING = 1 << 30,  /* only touched with the glider */
@@ -223,6 +228,7 @@ enum PropTouched {
     TOUCHED_HEART = 1 << 4,
     TOUCHED_GLIDER = 1 << 5,
     TOUCHED_MAGNET = 1 << 6,
+    TOUCHED_ZAPPER = 1 << 7,           /* probably; nothing sets it */
     TOUCHED_JETPACK = 1 << 8,
     TOUCHED_STICKER = 1 << 9,
     TOUCHED_FREEBIE = 1 << 10,
