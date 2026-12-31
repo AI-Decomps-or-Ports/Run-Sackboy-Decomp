@@ -2,6 +2,7 @@
 #include "GameConfig.h"
 #include "Hud.h"
 
+#include <GLES2/gl2.h>
 #include <math.h>
 #include <stdio.h>
 #include <string.h>
@@ -84,7 +85,8 @@ void Player::CollectShieldWithAutoShield() {
 
 void Player::DumpPickup(CostumePickup pickup) {
     data.pickupCount--;
-    data.world->AddVehicleExplode(50, FVec3(data.position.x, data.position.y, 0.0f), FVec3(0.0f, 0.0f, 0.0f));
+    FVec2 position = data.position;
+    data.world->AddVehicleExplode(50, FVec3(position.x, position.y, 0.0f), FVec3(0.0f, 0.0f, 0.0f));
     data.pickupTime[pickup] = 0.0f;
     AppMain::GetGame()->DumpPickup(pickup, data.pickupCount == 0);
 }
@@ -177,8 +179,7 @@ void Player::UpdateAutoShieldFairy(float deltaTime) {
     data.fairyPhase += deltaTime * 2.0f;
     data.fairyOffset.y = sinf(data.fairyPhase) * 0.2f + 1.25f;
     
-    data.fairyPosition = FVec2(data.position.x, data.position.y) + FVec2(data.fairyOffset.x, data.fairyOffset.y);
-
+    data.fairyPosition = data.position + data.fairyOffset;
 }
 
 void Player::CollectPickup(CostumePickup pickup) {
@@ -222,21 +223,22 @@ void Player::UseContinue(bool free) {
     data.unknownE0a = false;
     data.stuck = false;
     data.unknownE26 = false;
-    data.unknownE0d = false;
+    data.gliding = false;
     data.unknownE0e = false;
-    data.unknownE08 = false;
-    memset(data.unknownE03, 0, sizeof(data.unknownE03));
-    data.unknownE05 = false;
-    data.unknownE3a = false;
+    data.bounced = false;
+    data.jumping = false;
+    data.jumpUsed = false;
+    data.jumpFinished = false;
+    data.inGoo = false;
     data.unknownE3b = false;
     data.dashTicks = 0;
     data.deathTicks = 0;
-    data.unknownE0c = true;
+    data.onGround = true;
     data.pickupCount = 0;
     data.shieldTime = 0.0f;
     for (int i = 0; i < 4; i++)
         data.pickupTime[i] = 0.0f;
-    data.unknownE0b = false;
+    data.touchHeld = false;
     data.caught = false;
     data.electrocuted = false;
     data.exploded = false;
@@ -288,8 +290,8 @@ void Player::BouncePad(Prop* prop) {
     up = up * pad->bounceSpeed;
     data.velocity.x = up.x + data.velocity.x;
     data.velocity.y = up.y + data.velocity.y;
-    data.unknownE08 = true;
-    data.unknownE0d = false;
+    data.bounced = true;
+    data.gliding = false;
     data.unknownE0e = false;
     data.unknownE09 = false;
     data.dashTicks = 0;
@@ -663,11 +665,11 @@ Player::Player(World* newWorld) {
         int shieldLevel = state->upgradeLevel[4];
         char path[256];
         sprintf(path, "Models/Misc/Jetpack_%d/model", jetpackLevel + 1);
-        data.jetpackModel = Resource::LoadModel(path, false, true, AppMain::GetEnableOffscreenRender(), AsyncFile::PRIORITY_0);
+        data.pickupModels[PICKUP_JETPACK] = Resource::LoadModel(path, false, true, AppMain::GetEnableOffscreenRender(), AsyncFile::PRIORITY_0);
         sprintf(path, "Models/Misc/Glider_%d/model", gliderLevel + 1);
-        data.gliderModel = Resource::LoadModel(path, false, true, AppMain::GetEnableOffscreenRender(), AsyncFile::PRIORITY_0);
+        data.pickupModels[PICKUP_GLIDER] = Resource::LoadModel(path, false, true, AppMain::GetEnableOffscreenRender(), AsyncFile::PRIORITY_0);
         sprintf(path, "Models/Misc/Magnet_%d/model", magnetLevel + 1);
-        data.magnetModel = Resource::LoadModel(path, false, true, AppMain::GetEnableOffscreenRender(), AsyncFile::PRIORITY_0);
+        data.pickupModels[PICKUP_MAGNET] = Resource::LoadModel(path, false, true, AppMain::GetEnableOffscreenRender(), AsyncFile::PRIORITY_0);
         sprintf(path, "Models/Misc/MagnetRing_%d/model", magnetLevel + 1);
         data.magnetRingModel = Resource::LoadModel(path, false, true, AppMain::GetEnableOffscreenRender(), AsyncFile::PRIORITY_0);
         data.magnetRingLayer2Model = Resource::LoadModel("Models/Misc/MagnetRing_Layer2/model", false, true,
@@ -784,9 +786,9 @@ Player::~Player() {
             SafeDelete(data.fairyWandTextures[i]);
         SafeDelete(data.starTexture);
         SafeDelete(data.twinkleTexture);
-        SafeDelete(data.gliderModel);
-        SafeDelete(data.jetpackModel);
-        SafeDelete(data.magnetModel);
+        SafeDelete(data.pickupModels[PICKUP_GLIDER]);
+        SafeDelete(data.pickupModels[PICKUP_JETPACK]);
+        SafeDelete(data.pickupModels[PICKUP_MAGNET]);
         SafeDelete(data.ribbons[0]);
         SafeDelete(data.ribbons[1]);
         SafeDelete(data.contrailTexture);
@@ -870,4 +872,1129 @@ void Player::UpdateTether(float deltaTime) {
     FVec4 colour = tetherColour;
     colour.w = alpha;
     data.tether->SetRgba(colour);
+}
+
+/** Ends what the player does with a jump: Sackboy stands on something again. */
+static inline void Land(Player::Data& data) {
+    data.jumping = false;
+    data.jumpFinished = false;
+    data.onGround = true;
+    data.unknownE0e = false;
+    data.airTicks = 0;
+    data.unknownE01 = false;
+}
+
+static inline FVec3 Raise(FVec2 position, float z) { return FVec3(position.x, position.y, z); }
+
+/** Whether touching a prop hurts. */
+static inline bool IsDeadly(const Prop* prop) {
+    return (prop->flags & PROP_FLAG_DEADLY) && (!(prop->flags & PROP_FLAG_APPEARS) || prop->active);
+}
+
+static inline bool IsBouncePad(const Prop* prop) {
+    return prop->behaviour && prop->behaviour->kind == BEHAVIOUR_BOUNCE_PAD;
+}
+
+/** Starts a sound that goes on until it is stopped, unless it plays already. */
+static inline void StartLoop(AudioSource*& sound, int id) {
+    if (!sound)
+        sound = AudioFX::Play((AudioFX::ID)id, 1.0f, 1.0f, true, false);
+}
+
+static inline void StopLoop(AudioSource*& sound) {
+    if (sound) {
+        sound->Stop();
+        sound = 0;
+    }
+}
+
+/** A step of Sackboy's run: what the player does, how he moves, and what he runs into. */
+void Player::Update(float deltaTime) {
+    Game* game = AppMain::GetGame();
+    PlayerState* state = AppMain::GetPlayerState();
+    u32 bubbles = 0;
+    u32 touched = 0;
+    if (game->postRaceScreenActive)
+        data.world->StopPropAudio();
+    else
+        data.world->UpdateProps(deltaTime, data.position.x, data.position.y + sackboy.halfHeight, 0.3f,
+                                sackboy.halfHeight, bubbles, touched);
+
+    if (game->introScreenActive) {
+        SetTargetClip(4, false);
+        data.world->cameraHeightTarget = data.position.y + 1.5f;
+        AdvanceAnimation(deltaTime);
+        data.starting = false;
+        return;
+    }
+
+    static bool resultShown = false;
+    if (game->postRaceScreenActive) {
+        // He stands next to the results, and is glad about them or not.
+        data.position.x = 1.0f;
+        data.position.y = 0.15f;
+        if (!resultShown) {
+            resultShown = true;
+            u32 best = state->bestStats[STAT_SCORE].i;
+            if ((u32)game->score < best) {
+                if ((u32)game->score < (u32)((float)best * 0.1f))
+                    SetTargetClip(2, false);
+                else
+                    SetTargetClip(0, false);
+            } else {
+                SetTargetClip(3, false);
+            }
+            game->AddStat(70, 1);
+            if (state->stats[70] <= 20)
+                game->AddStat(17, state->RunStatFloat(0));
+        }
+        data.world->cameraHeightTarget = data.position.y + 1.5f;
+        UpdateNegativitron(deltaTime);
+        AdvanceAnimation(deltaTime);
+        return;
+    }
+
+    data.position.x = 0.0f;
+    if (game->gameStart || ((game->specialActive[2] | game->specialActive[3]) && !game->unknown35 && data.runTime < 3.0f)) {
+        // The run begins: the camera flies to Sackboy.
+        if (AppMain::GetCreditsActive() == true) {
+            AppMain::SetGameStart(false);
+            data.world->UpdateCamera(1.0f);
+            AudioFX::Play((AudioFX::ID)28, 1.0f, 1.0f, false, false);
+            AudioBeginMusic("credits", true);
+        } else if (!data.starting) {
+            SetTargetClip(5, false);
+            data.startTicks = (float)(m_costumeData[0].anim.clips[5].frameCount * 4);
+            data.starting = true;
+            anim40.SetClip(84, false);
+            AudioFX::Play((AudioFX::ID)78, 1.0f, 1.0f, false, false);
+            AudioBeginMusic("gardens", true);
+            AppMain::GetGame()->AddStat(69, 1);
+        } else {
+            if (data.startTicks > 0.0f)
+                data.startTicks -= 1.0f;
+            else
+                AppMain::SetGameStart(false);
+            UpdateNegativitron(deltaTime);
+            AdvanceAnimation(deltaTime);
+            anim40.Advance(data.bodyData, deltaTime);
+            FVec3 camera = anim40.GetCurrentTrans(data.bodyData, data.cameraBone);
+            FVec3 focus = anim40.GetCurrentTrans(data.bodyData, data.aimBone);
+            data.world->SetGameStartCamera(camera * 0.05f, focus * 0.05f);
+            data.velocity.x = 0.0f;
+            if (data.deathTicks >= 1) {
+                AppMain::SetGameStart(false);
+                data.world->UpdateCamera(1.0f);
+            }
+        }
+        if (data.deathTicks >= 1) {
+            data.velocity.x = 0.0f;
+            data.deathTicks--;
+            if (data.deathTicks == 0) {
+                data.unknownE0a = true;
+                data.velocity.x = 0.0f;
+            }
+        }
+        return;
+    }
+
+    if (!data.unknownE0a && data.deathTicks <= 0 && !AppMain::GetGame()->specialActive[1] && data.runTime < 3.0f &&
+        !AppMain::GetCreditsActive() && !AppMain::GetTutorialActive() && (state->purchases & PURCHASE_AUTO_SHIELD))
+        AppMain::GetGame()->SetSpecialActive(1, true);
+
+    // Cheats for testing.
+    if (AppMain::GetMaxSpeed() == true)
+        data.speedMax = sackboy.maxIncreasingSpeed;
+    if (AppMain::GetHalfSpeed() == true)
+        data.speedMax = sackboy.maxIncreasingSpeed * 0.5f;
+    if (AppMain::GetBoostUp() == true)
+        data.position.y = sackboy.boostY;
+
+    if (AppMain::GetSpecialActive(1) == true)
+        UpdateAutoShieldFairy(deltaTime);
+    resultShown = false;
+    if (data.spawnTime > 0.0f) {
+        data.spawnTime -= deltaTime;
+        AdvanceAnimation(deltaTime);
+        return;
+    }
+    if (data.unknownE0a) {
+        AdvanceAnimation(deltaTime);
+        UpdateNegativitron(deltaTime);
+        return;
+    }
+    if (data.world->unknown188)
+        return;
+
+    // The shield is drawn weaker in its last second.
+    if (data.shieldTime > 1.0f) {
+        data.shieldTime -= deltaTime;
+        if (data.shieldTime <= 0.0f)
+            DumpShield();
+        if (data.shieldFlash < 1.0f)
+            data.shieldFlash += deltaTime * 3.0f;
+        if (data.shieldFlash > 1.0f)
+            data.shieldFlash = 1.0f;
+    } else if (data.shieldTime != 0.0f) {
+        data.shieldTime -= deltaTime;
+        if (data.shieldTime <= 0.0f) {
+            DumpShield();
+        } else {
+            if (data.shieldFlash > 0.0f)
+                data.shieldFlash -= deltaTime;
+            if (data.shieldFlash < 0.0f)
+                data.shieldFlash = 0.0f;
+        }
+    }
+
+    for (int i = 0; i < 4; i++) {
+        if (data.pickupTime[i] > 0.0f) {
+            float before = data.pickupTime[i];
+            data.pickupTime[i] -= deltaTime;
+            if (before > 4.0f && data.pickupTime[i] <= 4.0f)
+                pickupSound = AudioFX::Play((AudioFX::ID)42, 1.0f, 1.0f, false, false);
+            if (data.pickupTime[i] <= 0.0f) {
+                data.pickupTime[i] = 0.0f;
+                DumpPickup((CostumePickup)i);
+                if (i == PICKUP_JETPACK)
+                    data.jetpackOn = true;
+            }
+        }
+    }
+
+    if (AppMain::TransitionFinished() == true)
+        game->ShowMissionOverlay();
+
+    // What the player does. Holding a finger on the screen jumps, longer for a higher jump, and glides with the
+    // glider or flies with the jetpack; a swipe to the right dashes.
+    bool thrusted = false;
+    if (data.deathTicks == 0) {
+        bool wasGliding = data.gliding;
+        data.touchHeld = false;
+        data.gliding = false;
+        data.thrusting = false;
+        float width = AppMain::GetLogicalWidth();
+        float height = AppMain::GetLogicalHeight();
+        if (data.dashTicks >= 1)
+            data.dashTicks--;
+        if (!data.onGround)
+            data.airTicks++;
+        bool allowed = true;
+        if (data.runTime > 3.0f)
+            allowed = !game->unknown38;
+        if (!game->gameStart) {
+            if (AppMain::GetTutorialActive() == true) {
+                data.unknownE00 = false;
+                allowed = true;
+            }
+        }
+        if ((game->world->sequence.names.size() != 0 || allowed) && !game->introScreenActive &&
+            !(game->postRaceScreenActive || game->creditsActive)) {
+            AppMain::DisableIAPChecking();
+            if (AppMain::TouchTestRect(FVec2(0.0f, 0.0f), FVec2(width, height), 0, true) == true) {
+                if (!data.unknownE00 && data.touchTicks >= 2) {
+                    data.unknownE02 = true;
+                    FVec2 drag = AppMain::TouchGetDragDelta(true);
+                    if (AppMain::GetReversed() == true)
+                        drag.x = -drag.x;
+                    if (drag.x > 40.0f && !HasPickup(PICKUP_JETPACK) && !data.inGoo &&
+                        (AppMain::GetTutorialActive() != true || AppMain::GetTutorialDashAllowed() == true)) {
+                        if (data.dashTicks == 0 && !data.bounced && !data.unknownE26) {
+                            int level = state->upgradeLevel[6];
+                            data.dashTicks =
+                                game->config.dashTicks + level * game->config.dashTicksPerLevel;
+                            data.velocity.y = 0.0f;
+                            data.unknownE01 = true;
+                            game->AddStat(64, 1);
+                            AudioFX::Play((AudioFX::ID)91, 1.0f, 1.0f, false, false);
+                            if (GetNegState() == 4)
+                                data.unknownE48 = 0;
+                        }
+                    } else {
+                        data.touchHeld = true;
+                        if (HasPickup(PICKUP_JETPACK)) {
+                            data.jumping = false;
+                            data.jumpUsed = false;
+                            data.gliding = false;
+                            data.unknownE09 = false;
+                            data.onGround = false;
+                            data.bounced = false;
+                            data.jumpFinished = false;
+                            if (data.position.y < jetpack.maxThrustHeight) {
+                                data.velocity.y += jetpack.flyThrustAccel;
+                                data.world->AddJetpackSmoke(
+                                    FVec3(data.position.x - 0.2f, data.position.y + 0.3f, 4.0f),
+                                    FVec3(-1.1f, -1.5f, 0.0f));
+                                StartLoop(data.soundDdc, 66);
+                                if (data.soundDdc) {
+                                    data.unknownDe0 += 0.01f;
+                                    data.soundDdc->SetPitch(data.unknownDe0);
+                                }
+                                if (!data.soundDd8) {
+                                    AudioFX::Play((AudioFX::ID)63, 1.0f, 1.0f, false, false);
+                                    data.soundDd8 = AudioFX::Play((AudioFX::ID)65, 1.0f, 1.0f, true, false);
+                                }
+                                thrusted = true;
+                                data.thrusting = true;
+                            } else {
+                                data.unknownDe0 = 1.0f;
+                            }
+                        } else {
+                            if (!data.bounced && !data.unknownE01 && !data.jumping && !data.inGoo && !data.jumpUsed &&
+                                data.airTicks <= 14 && !(data.stuck && data.unknownE25)) {
+                                game->AddStat(28, 1);
+                                data.gliding = false;
+                                data.unknownE0e = false;
+                                data.jumping = true;
+                                data.jumpUsed = true;
+                                data.jumpFinished = false;
+                                data.onGround = false;
+                                data.velocity.y =
+                                    sackboy.jumpVel + game->config.jumpVelocityPerLevel * (float)(int)state->upgradeLevel[5];
+                                data.position.y += data.velocity.y;
+                                data.jumpTicks = 0;
+                                AudioFX::Play((AudioFX::ID)(47 + VeryRandom::Get() % 5), 1.0f, 1.0f, false, false);
+                                wasGliding = false;
+                            }
+                            if (wasGliding || data.velocity.y < 0.0f) {
+                                if (HasPickup(PICKUP_GLIDER)) {
+                                    data.gliding = true;
+                                    data.unknownE0e = true;
+                                    data.bounced = false;
+                                    data.jumping = false;
+                                }
+                            }
+                        }
+                    }
+                }
+                data.touchTicks++;
+            } else {
+                if (data.unknownE00) {
+                    if (data.touchTicks >= 1)
+                        data.unknownE00 = false;
+                }
+                data.touchTicks = 0;
+                data.unknownE01 = false;
+                data.unknownE02 = false;
+                data.jumpUsed = false;
+                if (HasPickup(PICKUP_JETPACK)) {
+                    if (data.soundDdc) {
+                        data.unknownDe0 = 1.0f;
+                        data.soundDdc->Stop();
+                        data.soundDdc = 0;
+                    }
+                    if (!data.soundDd8) {
+                        AudioFX::Play((AudioFX::ID)63, 1.0f, 1.0f, false, false);
+                        data.soundDd8 = AudioFX::Play((AudioFX::ID)65, 1.0f, 1.0f, true, false);
+                    }
+                }
+            }
+        }
+    }
+
+    if (HasPickup(PICKUP_JETPACK)) {
+        // The jetpack stays above the ground by itself.
+        if (data.position.y < 1.0f && !thrusted) {
+            data.velocity.y += jetpack.flyThrustAccel * 0.75f;
+            data.world->AddJetpackSmoke(FVec3(data.position.x - 0.2f, data.position.y + 0.3f, 4.0f),
+                                        FVec3(-1.1f, -1.5f, 0.0f));
+            StartLoop(data.soundDdc, 66);
+            if (data.soundDdc) {
+                data.unknownDe0 += 0.01f;
+                data.soundDdc->SetPitch(data.unknownDe0);
+            }
+            if (!data.soundDd8) {
+                AudioFX::Play((AudioFX::ID)63, 1.0f, 1.0f, false, false);
+                data.soundDd8 = AudioFX::Play((AudioFX::ID)65, 1.0f, 1.0f, true, false);
+            }
+            data.thrusting = true;
+        }
+        // The arrow points to the path of bubbles.
+        if (data.bubbleHeightCount >= 1) {
+            float bubbleHeight = data.bubbleHeightSum / (float)data.bubbleHeightCount;
+            float range = AppMain::GetGame()->config.guideArrowSafeRange;
+            float middle = data.position.y + sackboy.halfHeight;
+            if (bubbleHeight > middle + range) {
+                game->showsGuideArrow = true;
+                game->guideArrowUp = true;
+            } else if (bubbleHeight < middle - range) {
+                game->showsGuideArrow = true;
+                game->guideArrowUp = false;
+            } else {
+                game->showsGuideArrow = false;
+            }
+        } else {
+            game->showsGuideArrow = false;
+        }
+        data.bubbleHeightSum = 0.0f;
+        data.bubbleHeightCount = 0;
+    } else {
+        StopLoop(data.soundDdc);
+        if (data.soundDd8) {
+            AudioFX::Play((AudioFX::ID)64, 1.0f, 1.0f, false, false);
+            data.soundDd8->Stop();
+            data.soundDd8 = 0;
+        }
+        game->showsGuideArrow = false;
+    }
+
+    if (data.jumping) {
+        if (data.touchHeld) {
+            data.jumpTicks++;
+            if (data.jumpTicks < sackboy.jumpVelTick) {
+                data.velocity.y += sackboy.jumpVelExtend;
+            } else if (data.jumpTicks == sackboy.jumpVelTick) {
+                game->AddStat(29, 1);
+                if (data.pickupTime[PICKUP_GLIDER] <= 0.0f)
+                    data.jumpFinished = true;
+            }
+        } else if (!data.unknownE01) {
+            data.unknownE01 = true;
+        }
+    } else {
+        data.jumpFinished = false;
+    }
+
+    AdvanceAnimation(deltaTime);
+
+    if (data.deathTicks >= 1) {
+        data.velocity.x = 0.0f;
+        data.deathTicks--;
+        if (data.deathTicks == 0) {
+            if (data.electrocuted) {
+                AudioFX::Play((AudioFX::ID)41, 1.0f, 1.0f, false, false);
+                AppMain::GetParticleSystem()->Add(23, Raise(data.position, 0.0f), FVec3(0.0f, 0.0f, 0.0f), 50);
+            }
+            data.unknownE0a = true;
+            data.velocity.x = 0.0f;
+        }
+    } else if (!data.unknownE0a && !data.unknownE30) {
+        data.position.y += data.velocity.y;
+        if (HasPickup(PICKUP_JETPACK)) {
+            data.velocity.x += jetpack.speedAccelX;
+            if (data.velocity.x < jetpack.speedMinX)
+                data.velocity.x += jetpack.speedAccelStartX;
+            data.velocity.y += jetpack.gravity;
+        } else {
+            if (!data.bounced) {
+                data.velocity.x += sackboy.speedAccelX;
+                if (data.velocity.x < sackboy.speedMinX)
+                    data.velocity.x += sackboy.speedAccelStartX;
+            }
+            data.velocity.y += sackboy.gravity;
+            if (data.gliding) {
+                data.swoop += sackboy.gliderSwoopRate * deltaTime;
+                if (data.swoop > 1.0f)
+                    data.swoop = 0.0f;
+                if (data.swoop < 1.0f)
+                    data.velocity.y = sinf((data.swoop - 0.5f) * 2.0f * 3.14159f) * sackboy.gliderSwoopAmount -
+                                      sackboy.gliderFallVelocity;
+                float angle = atan2f(data.velocity.y * 0.5f, data.velocity.x) * 57.295826f - sackboy.gliderRotate;
+                data.glideAngle += (angle - data.glideAngle) * 0.1f;
+            } else {
+                data.swoop = 0.0f;
+                data.glideAngle += (0.0f - data.glideAngle) * 0.01f;
+            }
+        }
+    }
+
+    data.onGround = false;
+    if (HasPickup(PICKUP_JETPACK)) {
+        if (data.velocity.y > jetpack.speedMaxY)
+            data.velocity.y = jetpack.speedMaxY;
+        if (data.velocity.y < jetpack.speedMaxNY)
+            data.velocity.y = jetpack.speedMaxNY;
+        if (data.velocity.x > jetpack.maxIncreasingSpeed)
+            data.velocity.x = jetpack.maxIncreasingSpeed;
+    } else {
+        if (!data.bounced) {
+            if (data.velocity.y > sackboy.speedMaxY)
+                data.velocity.y = sackboy.speedMaxY;
+            if (data.velocity.y < sackboy.speedMaxNY)
+                data.velocity.y = sackboy.speedMaxNY;
+            if (HasPickup(PICKUP_GLIDER)) {
+                if (data.velocity.x > sackboy.gliderSpeedMax)
+                    data.velocity.x = sackboy.gliderSpeedMax;
+            }
+        }
+        // The run gets faster and faster, except in the tutorial.
+        bool tutorial = game->world->tutorialActive;
+        bool credits = AppMain::GetCreditsActive();
+        if (!(tutorial & !credits))
+            data.speedMax += sackboy.accelIncreasingSpeed;
+        if (data.speedMax > sackboy.maxIncreasingSpeed)
+            data.speedMax = sackboy.maxIncreasingSpeed;
+        float speed = data.speedMax * data.warmUp;
+        if (data.velocity.x > speed && !data.bounced)
+            data.velocity.x = speed;
+        data.warmUp += sackboy.warmUpAccel;
+        if (data.warmUp > 1.0f)
+            data.warmUp = 1.0f;
+    }
+    if (data.dashTicks >= 1) {
+        // ORIGINAL BEHAVIOR: the strength does not depend on the level of the upgrade, only how long it lasts.
+        int level = state->upgradeLevel[6];
+        float part = (float)data.dashTicks /
+                     (float)(game->config.dashTicks + game->config.dashTicksPerLevel * level);
+        data.velocity.x +=
+            data.velocity.x * (part * (game->config.dashVelocityScalar + game->config.dashVelocityScalarPerLevel));
+    }
+
+    if (data.stuck) {
+        // Sackboy slows down, and is then carried along by the prop.
+        data.velocity.x += sackboy.stickyX * -2.0f;
+        if (data.velocity.x < 0.0f)
+            data.velocity.x = 0.0f;
+        if (!data.unknownE26) {
+            if (data.velocity.x < 0.01f) {
+                data.standingOnX = data.standingOn->GetPosWorldSpace().x;
+                data.unknownE26 = true;
+            }
+        }
+        if (data.unknownE26)
+            data.world->Nudge(data.standingOn->GetPosWorldSpace().x - data.standingOnX);
+        if (data.standingOn->unknown87)
+            Unsticky(data.standingOn);
+    }
+    if (data.inGoo) {
+        data.velocity.x *= sackboy.gooX;
+        if (data.velocity.x < 0.0f)
+            data.velocity.x = 0.0f;
+    }
+    if (data.position.y <= 0.0f) {
+        data.position.y = 0.0f;
+        data.velocity.y = 0.0f;
+        data.jumping = false;
+        data.jumpFinished = false;
+        data.bounced = false;
+        data.onGround = true;
+        data.unknownE0e = false;
+        data.airTicks = 0;
+        data.unknownE01 = false;
+    }
+
+    if (!data.unknownE0a && data.deathTicks == 0 && !HasPickup(PICKUP_JETPACK)) {
+        // The ground and the props over and under him.
+        int surfaceAbove = -1, surfaceBelow = -1, surfaceDeep = -1, surfaceAhead = -1;
+        float slopeAbove = 0.0f, slopeBelow = 0.0f, slopeDeep = 0.0f;
+        Prop *propAbove = 0, *propBelow = 0, *propAhead = 0, *propInWay = 0;
+        bool hurt = false;
+        {
+            float y = data.position.y + sackboy.halfHeight;
+            float above = data.world->CollideVertical(data.position.x, y, y + sackboy.halfHeight, surfaceAbove, slopeAbove);
+            float below = data.world->CollideVertical(data.position.x, y, y - sackboy.halfHeight, surfaceBelow, slopeBelow);
+            float deep =
+                data.world->CollideVertical(data.position.x, y, y + sackboy.halfHeight * -1.5f, surfaceDeep, slopeDeep);
+            FVec2 middle(data.position.x, y);
+            FVec2 up(0.0f, sackboy.halfHeight);
+            BoxIntersection sideAbove = BOX_NONE, sideBelow = BOX_NONE;
+            float aboveProp =
+                y + data.world->CollideProps(middle, middle + up, propAbove, &sideAbove, true, 16);
+            float belowProp =
+                y - data.world->CollideProps(middle, middle - up, propBelow, &sideBelow, true, 16);
+            if (propAbove && surfaceAbove == -1)
+                above = aboveProp;
+            if (propBelow && surfaceBelow == -1)
+                below = belowProp;
+            if (propAbove && aboveProp < above)
+                above = aboveProp;
+            if (propBelow && belowProp > below)
+                below = belowProp;
+            if (data.inGoo && surfaceDeep == SURFACE_GOO) {
+                if (deep > -10000.0f) {
+                    below = deep;
+                    surfaceBelow = SURFACE_GOO;
+                    data.position.y = deep;
+                }
+            }
+            if (below >= 0.0f) {
+                data.bounced = false;
+                if (propBelow && propBelow != propInWay) {
+                    if (IsDeadly(propBelow)) {
+                        propBelow->ResolveCollision();
+                        hurt = true;
+                    }
+                    if (propBelow->flags & PROP_FLAG_STICKY) {
+                        if (data.standingOn != propBelow) {
+                            data.standingOn = propBelow;
+                            data.stuck = true;
+                            data.unknownE25 = (propBelow->flags & PROP_FLAG_NO_JUMP) != 0;
+                        }
+                    } else if (propBelow->flags & PROP_FLAG_LETS_GO) {
+                        Unsticky(propBelow);
+                    }
+                    if (!data.stuck && IsBouncePad(propBelow) && sideBelow == BOX_TOP)
+                        BouncePad(propBelow);
+                }
+                data.position.y = below;
+                if (!data.bounced) {
+                    float upwards = 0.0f;
+                    if (data.velocity.x > 0.0f && slopeBelow < 0.0f) {
+                        float slope = data.velocity.y / data.velocity.x;
+                        if (slope < slopeBelow)
+                            slope = slopeBelow;
+                        upwards = data.velocity.x * slope;
+                    }
+                    if (propBelow)
+                        upwards = propBelow->velocity.y;
+                    if (data.velocity.y < upwards)
+                        data.velocity.y = upwards;
+                }
+                Land(data);
+            } else if (above >= 0.0f) {
+                if (propAbove && propAbove != propInWay) {
+                    if (IsDeadly(propAbove)) {
+                        propAbove->ResolveCollision();
+                        hurt = true;
+                    }
+                    if (!data.stuck && IsBouncePad(propAbove) && sideAbove == BOX_TOP)
+                        BouncePad(propAbove);
+                }
+                if (!hurt)
+                    data.position.y = above + sackboy.halfHeight * -2.0f;
+                if (!data.bounced) {
+                    float upwards = propAbove ? propAbove->velocity.y : 0.0f;
+                    if (data.velocity.y > upwards)
+                        data.velocity.y = upwards;
+                }
+            }
+        }
+
+        // What is in front of him: walls push him back, together with the level.
+        {
+            float y = data.position.y + sackboy.halfHeight;
+            float ahead = data.world->CollideHorizontal(data.position.x, data.position.x + (data.velocity.x > sackboy.halfWidth ? data.velocity.x : sackboy.halfWidth), y, surfaceAhead);
+            FVec2 forward(sackboy.halfWidth, 0.0f);
+            FVec2 middle(data.position.x, y);
+            BoxIntersection sideAhead = BOX_NONE, sideInWay = BOX_NONE;
+            float aheadProp = data.world->CollideProps(middle, middle + forward, propAhead,
+                                                       &sideAhead, true, 16);
+            data.world->CollideProps(middle, middle + data.velocity, propInWay, &sideInWay,
+                                     true, 16);
+            if (propAhead && surfaceAhead == -1)
+                ahead = aheadProp;
+            if (propAhead && aheadProp < ahead)
+                ahead = aheadProp;
+            if (ahead > -10000.0f) {
+                data.velocity.x = 0.0f;
+                data.world->Nudge(ahead - sackboy.halfWidth - data.position.x);
+            }
+            if (propInWay) {
+                if (IsDeadly(propInWay)) {
+                    propInWay->ResolveCollision();
+                    hurt = true;
+                }
+                if (propInWay->flags & PROP_FLAG_STICKY) {
+                    if (data.standingOn != propInWay) {
+                        data.standingOn = propInWay;
+                        data.stuck = true;
+                        // ORIGINAL BEHAVIOR: asks the prop below him, which may not be there.
+                        data.unknownE25 = (propBelow->flags & PROP_FLAG_NO_JUMP) != 0;
+                    }
+                } else if (propInWay->flags & PROP_FLAG_LETS_GO) {
+                    Unsticky(propInWay);
+                }
+                if (!data.stuck && IsBouncePad(propInWay) && sideInWay == BOX_TOP)
+                    BouncePad(propInWay);
+            } else if (propAhead) {
+                if (IsDeadly(propAhead)) {
+                    propAhead->ResolveCollision();
+                    hurt = true;
+                }
+                if (!data.stuck && IsBouncePad(propAhead) && sideAhead == BOX_TOP)
+                    BouncePad(propAhead);
+            }
+        }
+
+        // Over and under him once more, from where he is now.
+        {
+            // ORIGINAL BEHAVIOR: the surfaces that are found here are never looked at, only those from before.
+            int newSurfaceAbove = -1, newSurfaceBelow = -1, newSurfaceDeep = -1;
+            float y = data.position.y + sackboy.halfHeight;
+            float above =
+                data.world->CollideVertical(data.position.x, y, y + sackboy.halfHeight, newSurfaceAbove, slopeAbove);
+            float below =
+                data.world->CollideVertical(data.position.x, y, y - sackboy.halfHeight, newSurfaceBelow, slopeBelow);
+            float deep = data.world->CollideVertical(data.position.x, y, y + sackboy.halfHeight * -1.5f, newSurfaceDeep,
+                                                     slopeDeep);
+            FVec2 middle(data.position.x, y);
+            FVec2 up(0.0f, sackboy.halfHeight);
+            BoxIntersection sideAbove = BOX_NONE, sideBelow = BOX_NONE;
+            float aboveProp =
+                y + data.world->CollideProps(middle, middle + up, propAbove, &sideAbove, true, 16);
+            float belowProp =
+                y - data.world->CollideProps(middle, middle - up, propBelow, &sideBelow, true, 16);
+            if (propAbove && surfaceAbove == -1)
+                above = aboveProp;
+            if (propBelow && surfaceBelow == -1)
+                below = belowProp;
+            if (propAbove && aboveProp < above)
+                above = aboveProp;
+            if (propBelow && belowProp > below)
+                below = belowProp;
+            if (data.inGoo && surfaceDeep == SURFACE_GOO) {
+                if (deep > -10000.0f) {
+                    below = deep;
+                    data.position.y = deep;
+                }
+            }
+            if (below >= 0.0f) {
+                data.position.y = below;
+                if (!data.bounced) {
+                    float upwards = 0.0f;
+                    if (data.velocity.x > 0.0f && slopeBelow < 0.0f) {
+                        float slope = data.velocity.y / data.velocity.x;
+                        if (slope < slopeBelow)
+                            slope = slopeBelow;
+                        upwards = data.velocity.x * slope;
+                    }
+                    if (propBelow)
+                        upwards = propBelow->velocity.y;
+                    if (data.velocity.y < upwards)
+                        data.velocity.y = upwards;
+                }
+                Land(data);
+            } else if (above >= 0.0f) {
+                if (propAbove && propAbove != propInWay) {
+                    if (IsDeadly(propAbove)) {
+                        propAbove->ResolveCollision();
+                        hurt = true;
+                    }
+                    if (!data.stuck && IsBouncePad(propAbove) && sideAbove == BOX_TOP)
+                        BouncePad(propAbove);
+                }
+                if (!hurt)
+                    data.position.y = above + sackboy.halfHeight * -2.0f;
+                if (!data.bounced) {
+                    float upwards = propAbove ? propAbove->velocity.y : 0.0f;
+                    if (data.velocity.y > upwards)
+                        data.velocity.y = upwards;
+                }
+            }
+        }
+
+        if (surfaceAbove == SURFACE_ELECTRIC || surfaceBelow == SURFACE_ELECTRIC || surfaceAhead == SURFACE_ELECTRIC) {
+            if (!data.world->IsElectricDisabled())
+                DeadlyTouch(DEATH_ELECTROCUTED);
+        } else if (hurt == true) {
+            DeadlyTouch(DEATH_GENERIC);
+        }
+
+        // Goo makes him slow, and takes the pickups away.
+        if (surfaceBelow == SURFACE_GOO && data.shieldTime <= 0.0f) {
+            data.inGoo = true;
+            data.dashTicks = 0;
+            for (int i = 0; i < 4; i++) {
+                if (data.pickupTime[i] > 0.0f) {
+                    if (pickupSound)
+                        pickupSound->Stop();
+                    AudioFX::Play((AudioFX::ID)43, 1.0f, 1.0f, false, false);
+                    AudioFX::Play((AudioFX::ID)41, 1.0f, 1.0f, false, false);
+                    DumpPickup((CostumePickup)i);
+                }
+            }
+        } else {
+            data.inGoo = false;
+        }
+
+        // Steps, on the two frames of the animation on which a foot comes down.
+        if (data.onGround) {
+            u32 frame = anim.to.ticks >> anim.subFrameShift;
+            if (data.inGoo) {
+                if (frame == 0 || frame == 6)
+                    AudioFX::Play((AudioFX::ID)(57 + rand() % 2), 1.0f, 1.0f, false, false);
+            } else if (frame == 0 || frame == 3) {
+                int step = 52 + rand() % 5;
+                if (!data.unknownE10)
+                    AudioFX::Play((AudioFX::ID)step, 1.0f, sackboy.footFallGain, false, false);
+            }
+        }
+
+        if (touched & TOUCHED_GLIDER)
+            CollectPickup(PICKUP_GLIDER);
+        if (touched & TOUCHED_MAGNET)
+            CollectPickup(PICKUP_MAGNET);
+        if (touched & TOUCHED_ZAPPER)
+            CollectPickup(PICKUP_ZAPPER);
+        if (touched & TOUCHED_JETPACK) {
+            CollectPickup(PICKUP_JETPACK);
+            if (HasPickup(PICKUP_GLIDER))
+                DumpPickup(PICKUP_GLIDER);
+        }
+        if (touched & TOUCHED_HEART) {
+            AudioFX::Play((AudioFX::ID)7, 1.0f, 1.0f, false, false);
+            data.tetherTime = 0.0f;
+            data.tetherProp = 311;
+            data.tetherPropState = -1;
+            state->hearts++;
+            state->dirty = true;
+            game->AddStat(49, 1);
+        }
+        if (touched & (TOUCHED_STICKER | TOUCHED_FREEBIE))
+            AudioFX::Play((AudioFX::ID)37, 1.0f, 1.0f, false, false);
+        if (touched & TOUCHED_SPECIAL_STICKER)
+            AudioFX::Play((AudioFX::ID)38, 1.0f, 1.0f, false, false);
+        if (touched & TOUCHED_DEADLY)
+            DeadlyTouch(DEATH_GENERIC);
+        else if (touched & TOUCHED_ELECTRIC)
+            DeadlyTouch(DEATH_ELECTROCUTED);
+        else if (touched & TOUCHED_EXPLOSIVE)
+            DeadlyTouch(DEATH_EXPLOSION);
+        else if (touched & TOUCHED_SPIKES)
+            DeadlyTouch(DEATH_SPIKED);
+
+        if (!game->paused) {
+            if (data.onGround)
+                data.unknownFc0 = data.velocity.x;
+            data.unknownFbc += data.unknownFc0;
+            if (data.unknownFbc > 3.14159f * 2.0f)
+                data.unknownFbc -= 3.14159f * 2.0f;
+        }
+    }
+
+    data.world->cameraHeightTarget = data.position.y + 1.0f;
+    UpdateNegativitron(deltaTime);
+    if (data.gliding)
+        StartLoop(data.soundDe4, 92);
+    else
+        StopLoop(data.soundDe4);
+    if (HasPickup(PICKUP_MAGNET))
+        StartLoop(data.soundDec, 93);
+    else
+        StopLoop(data.soundDec);
+    if (data.shieldTime > 0.0f && data.shieldFlash >= 1.0f)
+        StartLoop(data.soundDe8, 94);
+    else
+        StopLoop(data.soundDe8);
+}
+
+/** Draws Sackboy and what he wears into the shadow map. */
+void Player::RenderShadow() {
+    float angle = 0.0f;
+    if (data.gliding)
+        angle = data.glideAngle * 0.01745328f;
+    u32 flags = 1 | 1 << faceLayer;
+    float x = data.position.x;
+    if (data.unknownE0a || data.deathTicks >= 1)
+        x += data.unknownE14;
+    Matrix44 matrix = Matrix44::Translation(FVec3(x, data.position.y, 0.0f));
+    Matrix44 rotation = Matrix44::RotationZ(angle);
+    AppMain::SetModelMatrix(rotation * matrix, 0.05f);
+    for (int part = 0; part < COSTUME_PART_COUNT; part++) {
+        if (m_costumeData[part].model)
+            anim.Render(m_costumeData[part].model, m_costumeData[part].anim, 1, flags);
+    }
+    for (int i = 0; i < 4; i++) {
+        if (data.pickupTime[i] > 0.0f) {
+            if (data.pickupTime[i] < 2.0f && (data.pickupBlink[i] & 4))
+                continue;
+            AppMain::SetModelMatrix(data.pickupMatrices[i], 0.05f);
+            data.pickupModels[i]->RenderSolid(PROGRAM_OF_MESH);
+        }
+    }
+}
+
+/** Draws Sackboy and everything around him that is solid: the pod he comes out of, what he wears, the shield and the
+ *  string. It also chooses his animation, and moves the ribbons behind the glider. */
+void Player::Render(float deltaTime) {
+    Game* game = AppMain::GetGame();
+    if (data.world) {
+        if (data.unknownE0a && !(data.world->unknown2574 >= 1.0f))
+            return;
+        if (data.world->unknown188)
+            return;
+    }
+    if (!game->paused) {
+        data.runTime -= data.velocity.x;
+        data.ribbons[0]->Translate(FVec3(-data.velocity.x, 0.0f, 0.0f));
+        data.ribbons[1]->Translate(FVec3(-data.velocity.x, 0.0f, 0.0f));
+    }
+
+    if (data.usedContinue || game->canHeadStart) {
+        // The pod. With a head start he goes back into it, and comes out in another place.
+        AppMain::SetModelMatrix(Matrix44::Translation(FVec3(data.runTime, 0.0f, 0.0f)), 0.05f);
+        spawnAnim.Render(data.spawnModel, data.spawnData, 255, 0xffffffff);
+        if (data.runTime <= 3.0f && game->HasHeadStartToUse()) {
+            if (!data.leaving)
+                AudioFX::Play((AudioFX::ID)28, 1.0f, 1.0f, false, false);
+            data.leaving = true;
+        } else if (data.leaving && anim.to.clip == 36 && anim.finished) {
+            data.leaving = false;
+            float distance = 0.0f;
+            float speed = 0.0f;
+            if (game->specialActive[2]) {
+                data.world->InitHeadStart(1);
+                distance = game->config.headStartDistanceAvalonia;
+                speed = game->config.headStartSpeedAvalonia;
+                game->bonusScore = game->config.headStartScoreAvalonia;
+            }
+            if (game->specialActive[3]) {
+                data.world->InitHeadStart(2);
+                distance = game->config.headStartDistanceCanyons;
+                speed = game->config.headStartSpeedCanyons;
+                game->bonusScore = game->config.headStartScoreCanyons;
+            }
+            data.world->UseContinue(true);
+            game->AddDistance(distance);
+            data.speedMax = speed;
+            data.warmUp = sackboy.warmUpScalar;
+        }
+        if (data.runTime < 0.0f)
+            data.unknownE00 = false;
+        if (data.runTime < -6.0f) {
+            data.usedContinue = false;
+            game->canHeadStart = false;
+            data.runTime = 0.0f;
+        }
+    }
+    if (game->gameStart) {
+        AppMain::SetModelMatrix(Matrix44::Identity(), 0.05f);
+        anim40.Render(data.stickersModel, data.bodyData, 255, 0xffffffff);
+    }
+
+    float x = data.position.x;
+    if ((data.unknownE0a || data.deathTicks >= 1) && !game->postRaceScreenActive)
+        x += data.unknownE14;
+    FVec3 position(x, data.position.y, 0.0f);
+    anim.reversed = false;
+    float angle = 0.0f;
+    if (data.gliding)
+        angle = data.glideAngle * 0.01745328f;
+
+    if (!(data.world->pickupPauseTime > 0.0f)) {
+        if (game->introScreenActive) {
+            anim.SetClip(4, false);
+        } else if (game->gameStart) {
+            anim.SetClip(5, false);
+        } else if (data.world->unknown2574 >= 1.0f) {
+            // At the results: from time to time he does something else for once.
+            static float idleTime = 0.0f;
+            if (idleTime < 0.0f) {
+                if (anim.to.clip == 0) {
+                    VeryRandom::Get();
+                    anim.SetClip(1, false);
+                } else if (anim.finished) {
+                    idleTime = VeryRandom::GetRange(0.0f, 4.25f);
+                    anim.SetClip(0, false);
+                }
+            } else {
+                idleTime -= deltaTime;
+            }
+        } else if (data.deathTicks >= 1) {
+            if (data.electrocuted)
+                anim.SetClip(30, false);
+            else if (data.exploded)
+                anim.SetClip(31, false);
+            else if (data.spiked)
+                anim.SetClip(33, false);
+            else if (data.died)
+                anim.SetClip(33, false);
+            else if (data.caught)
+                anim.SetClip(34, false);
+        } else if (data.jetpackOn) {
+            if (HasPickup(PICKUP_JETPACK)) {
+                if (anim.to.clip != 19)
+                    anim.SetClip(19, false);
+                if (anim.finished) {
+                    anim.SetClip(16, false);
+                    data.jetpackOn = false;
+                }
+            } else {
+                if (anim.to.clip != 18)
+                    anim.SetClip(18, false);
+                if (anim.finished)
+                    data.jetpackOn = false;
+            }
+        } else if (HasPickup(PICKUP_JETPACK)) {
+            if (data.thrusting)
+                anim.SetClip(17, false);
+            else
+                anim.SetClip(16, false);
+        } else if (data.gliding) {
+            anim.SetClip(13, false);
+        } else if (data.dashTicks >= 1) {
+            if (HasPickup(PICKUP_GLIDER)) {
+                anim.SetClip(12, false);
+            } else if (anim.to.clip != 10 && anim.to.clip != 11) {
+                if (data.airTicks >= 3)
+                    anim.SetClip(11, false);
+                else
+                    anim.SetClip(10, false);
+            }
+        } else if (data.jumpFinished) {
+            if (anim.to.clip != 15)
+                anim.SetClip(23, false);
+            if (anim.finished)
+                anim.SetClip(15, false);
+        } else if (data.jumping) {
+            if (anim.to.clip != 15)
+                anim.SetClip(14, false);
+            if (anim.finished)
+                anim.SetClip(15, false);
+        } else if (data.stuck) {
+            anim.SetClip(25, false);
+        } else if (data.spawnTime > 0.0f) {
+            anim.SetClip(35, false);
+        } else if (data.leaving && data.runTime <= 3.0f) {
+            anim.SetClip(36, false);
+        } else if (data.bounced) {
+            anim.SetClip(data.jumpClip, false);
+        } else if (anim.to.clip == 23 && anim.to.ticks >> anim.subFrameShift < 6) {
+        } else if (data.unknownE0e && !data.onGround) {
+            anim.SetClip(15, false);
+        } else if (data.inGoo) {
+            anim.SetClip(9, false);
+        } else {
+            // Running, at three speeds. ORIGINAL BEHAVIOR: this looks at the time in the animation, where the number
+            // of the animation was probably meant, so changing speed mostly starts the new animation from its start.
+            if (anim.to.ticks == 6 || anim.to.ticks == 7)
+                SetTargetClipSync(ANIM_CLIP_RUN + data.runClip, false);
+            else
+                anim.SetClip(ANIM_CLIP_RUN + data.runClip, false);
+            data.runClip = 0;
+            if (data.velocity.x > sackboy.runClipSpeed1)
+                data.runClip = 1;
+            if (data.velocity.x > sackboy.runClipSpeed2)
+                data.runClip = 2;
+        }
+    }
+
+    u32 mask = 1 | 1 << faceLayer;
+    Matrix44 translation = Matrix44::Translation(position);
+    Matrix44 rotation = Matrix44::RotationZ(angle);
+    AppMain::SetModelMatrix(rotation * translation, 0.05f);
+    for (int part = 0; part < COSTUME_PART_COUNT; part++) {
+        if (m_costumeData[part].model)
+            anim.Render(m_costumeData[part].model, m_costumeData[part].anim, 1, mask);
+    }
+    for (int part = 0; part < COSTUME_PART_COUNT; part++) {
+        if (m_costumeData[part].model)
+            anim.Render(m_costumeData[part].model, m_costumeData[part].anim, 0xfe, mask);
+    }
+
+    for (int i = 0; i < 4; i++) {
+        Matrix44 matrix = anim.GetCurrentMatrix(m_costumeData[COSTUME_BODY].anim, Data::m_pickupTransform[i]);
+        data.pickupMatrices[i].Row(0) = matrix.Row(0);
+        data.pickupMatrices[i].Row(1) = matrix.Row(1);
+        data.pickupMatrices[i].Row(2) = matrix.Row(2);
+        data.pickupMatrices[i].Row(3) = matrix.Row(3);
+        FVec3& place = *(FVec3*)data.pickupMatrices[i].m[3];
+        place = place * 0.05f + FVec3(data.position.x, data.position.y, 0.0f);
+        if (data.pickupTime[i] > 0.0f) {
+            if (data.pickupTime[i] < 2.0f) {
+                if (!game->paused)
+                    data.pickupBlink[i]++;
+                if (data.pickupBlink[i] & 4)
+                    continue;
+            }
+            AppMain::SetModelMatrix(data.pickupMatrices[i], 0.05f);
+            data.pickupModels[i]->RenderAll(PROGRAM_OF_MESH);
+        }
+    }
+
+    if (!game->paused) {
+        // The ribbons get lighter and darker, and turn around now and then at random.
+        static int ribbonShade = 0;
+        static int ribbonShadeStep = 8;
+        Vectormath::Aos::Matrix4 glider(data.pickupMatrices[PICKUP_GLIDER]);
+        Vectormath::Aos::Vector4 left0 = TransformPoint(glider, FVec3(-0.9f, 0.4f, -0.3f));
+        Vectormath::Aos::Vector4 left1 = TransformPoint(glider, FVec3(-0.3f, 0.25f, -0.3f));
+        Vectormath::Aos::Vector4 right0 = TransformPoint(glider, FVec3(0.9f, 0.4f, -0.3f));
+        Vectormath::Aos::Vector4 right1 = TransformPoint(glider, FVec3(0.3f, 0.25f, -0.3f));
+        FVec3 up(0.0f, 0.01f, 0.0f);
+        FVec3 down(0.0f, -0.01f, 0.0f);
+        ribbonShade += ribbonShadeStep;
+        if (ribbonShade > 255) {
+            ribbonShade = 255;
+            ribbonShadeStep = -8;
+        } else if (ribbonShade < 31) {
+            ribbonShade = 31;
+            ribbonShadeStep = 8;
+        }
+        if ((VeryRandom::Get() & 15) == 1)
+            ribbonShadeStep = -ribbonShadeStep;
+        u32 colour = 0;
+        if (data.gliding)
+            colour = ribbonShade | ribbonShade << 8 | ribbonShade << 16;
+        data.ribbons[0]->AddSection(left0.GetXYZ(), left1.GetXYZ(), up, down, colour);
+        data.ribbons[1]->AddSection(right0.GetXYZ(), right1.GetXYZ(), up, down, colour);
+    }
+
+    if (data.shieldFlash > 0.0f) {
+        static int shieldBlink = 0;
+        bool blinkedOff = false;
+        if (!AppMain::GetGame()->paused && data.shieldTime < 2.0f) {
+            shieldBlink++;
+            blinkedOff = (shieldBlink & 4) != 0;
+        }
+        if (!blinkedOff) {
+            FVec3 body = anim.GetCurrentTrans(m_costumeData[COSTUME_BODY].anim, Data::m_pickupTransform[PICKUP_JETPACK]);
+            static FVec2 scroll;
+            if (!game->paused) {
+                scroll.x += 0.02f;
+                scroll.y += 0.02f;
+            }
+            if (scroll.x > 10.0f)
+                scroll.x = 0.0f;
+            ParamTable* parameters = Shaders::GetProgram(Shaders::GENERIC_VERTEX_TEX_SIMPLE_ELECTRIC)->paramTable;
+            parameters->Set(ParamTable::kTranslateUV, &scroll);
+            parameters->Set(ParamTable::kTex1, shieldUvTexture);
+            parameters->Set(ParamTable::kTex2, shieldFxTexture);
+            // It grows a little too big first, and then to its size.
+            float part = data.shieldFlash * -1.5f + 1.0f;
+            float scale = (1.0f - Abs(part * (part * part))) * 1.1428f * 1.25f;
+            float shieldX = data.position.x;
+            if (data.deathTicks >= 1)
+                shieldX += data.unknownE14;
+            FVec3 centre(shieldX + game->config.shieldOffset.x,
+                         data.position.y + game->config.shieldOffset.y + sackboy.halfHeight,
+                         game->config.shieldOffset.z + body.z * 0.05f);
+            Matrix44 shieldTranslation = Matrix44::Translation(centre);
+            Matrix44 shieldRotation = Matrix44::RotationZ(-data.unknownFbc);
+            glDepthMask(GL_FALSE);
+            AppMain::SetModelMatrix(shieldRotation * shieldTranslation, scale * 1.2f);
+            data.shieldModel->RenderBlended(PROGRAM_OF_MESH);
+            AppMain::SetModelMatrix(shieldTranslation, scale * 1.2f);
+            data.shieldHighlightModel->RenderBlended(PROGRAM_OF_MESH);
+            glDepthMask(GL_TRUE);
+        }
+    }
+
+    if (data.tether && !AppMain::GetGame()->postRaceScreenActive) {
+        AppMain::SetModelMatrix(Matrix44::Identity(), 1.0f);
+        data.tether->Render(AppMain::GetTetherTex());
+    }
+
+    if (HasPickup(PICKUP_MAGNET) && !AppMain::GetGame()->paused) {
+        // The rings of the magnet turn faster while it pulls at something.
+        float accel = game->config.magnetRotateAccel;
+        float speed0, speed1;
+        if (data.unknownE0f) {
+            speed0 = game->config.magnetRotateActive;
+            speed1 = game->config.magnetRotateActive2;
+        } else {
+            speed0 = game->config.magnetRotateIdle;
+            speed1 = game->config.magnetRotateIdle2;
+        }
+        if (data.magnetRingSpeeds[0] < speed0)
+            data.magnetRingSpeeds[0] += accel;
+        if (data.magnetRingSpeeds[0] > speed0)
+            data.magnetRingSpeeds[0] -= accel;
+        if (data.magnetRingSpeeds[1] < speed1)
+            data.magnetRingSpeeds[1] += accel;
+        if (data.magnetRingSpeeds[1] > speed1)
+            data.magnetRingSpeeds[1] -= accel;
+        data.magnetRingAngles[0] += data.magnetRingSpeeds[0];
+        if (data.magnetRingAngles[0] > 6.28318f)
+            data.magnetRingAngles[0] -= 6.28318f;
+        data.magnetRingAngles[1] += data.magnetRingSpeeds[0];
+        if (data.magnetRingAngles[1] > 6.28318f)
+            data.magnetRingAngles[1] -= 6.28318f;
+        data.magnetRingAngles[2] += data.magnetRingSpeeds[1];
+        if (data.magnetRingAngles[2] > 6.28318f)
+            data.magnetRingAngles[2] -= 6.28318f;
+        data.magnetRingAngles[3] += data.magnetRingSpeeds[1];
+        if (data.magnetRingAngles[3] > 6.28318f)
+            data.magnetRingAngles[3] -= 6.28318f;
+    }
 }

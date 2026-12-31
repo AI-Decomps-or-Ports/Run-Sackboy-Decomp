@@ -1,4 +1,5 @@
 #include "MenuNagPage.h"
+#include "AppMainInline.h"
 #include "Texture.h"
 #include <math.h>
 

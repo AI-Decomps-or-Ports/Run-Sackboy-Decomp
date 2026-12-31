@@ -150,6 +150,16 @@ public:
 
     Command* GetCommand() { return (Command*)&vertices[command]; }
 
+    void AddLine(const FVec2& from, const FVec2& to, u32 colour) {
+        SetPrimType(PRIM_LINES);
+        Vertex* vertex = &vertices[vertexCount];
+        Command* current = GetCommand();
+        vertex[0].Set(from.x, from.y, 0.0f, 0.0f, colour);
+        vertex[1].Set(to.x, to.y, 0.0f, 0.0f, colour);
+        current->vertexCount += 2;
+        vertexCount += 2;
+    }
+
     EMIT void AddTriangle(const FVec2& p0, const FVec2& p1, const FVec2& p2, u32 colour0, u32 colour1, u32 colour2) {
         SetPrimType(PRIM_TRIANGLES);
         Vertex* vertex = &vertices[vertexCount];

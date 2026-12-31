@@ -1,5 +1,5 @@
 #pragma once
-#include "MenuPages.h"
+#include "MenuStickerBook.h"
 #include "Screen.h"
 
 /** The screen with the sticker book. All that is on it is in the menu page. */

@@ -1,3 +1,4 @@
+#include "AppMainInline.h"
 #include "MenuParts.h"
 #include <math.h>
 

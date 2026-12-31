@@ -114,4 +114,12 @@ struct MissionOverlay : Page {
     virtual void OnRelease(Widget* widget);
 };
 
+inline MissionOverlay::MissionOverlay() {
+    float centreX = AppMain::GetLogicalWidth() * 0.5f;
+    float centreY = AppMain::GetLogicalHeight() * 0.5f;
+    missions.Init(this, centreX - 320.0f, centreY * 0.5f - 150.0f, false, TRANSITION_WHOLE_SCREEN | TRANSITION_FROM_TOP, 0);
+    timeLeft = 0;
+    strcpy(name, "");
+}
+
 }

@@ -3,6 +3,7 @@
 #include <vector>
 
 #include "AnimBlend.h"
+#include "BoxIntersection.h"
 #include "types.h"
 
 class AudioSource;
@@ -13,7 +14,6 @@ class Player;
 class Prop;
 class PrimitiveBuffer;
 class Texture;
-struct BoxIntersection;
 struct Game;
 struct Prefab;
 
@@ -356,6 +356,8 @@ struct World {
     float CollideProps(const FVec2& from, const FVec2& to, Prop*& outProp, BoxIntersection* outIntersection, bool unknown,
                        u32 flags);
     void StopPropAudio();
+    /** Moves the level, and with it Sackboy, who is always in the same place. */
+    void Nudge(float distance) { nudge += distance; }
     void StartBubbleSequence(int bubbles);
     void CleanUpBubbleSequence();
     void CheckParallaxTextures();
@@ -382,7 +384,7 @@ struct World {
     void RenderAfterCopy(float deltaTime);
     void RenderBubbleSequence();
     void RenderCredits(float deltaTime);
-    void RenderDebug(PrimitiveBuffer* buffer, bool unknown);
+    void RenderDebug(PrimitiveBuffer* buffer, bool all);
     void RenderNegitivitronTutorial(float deltaTime);
     void RenderNextLeaderboardScore(float x, float y);
     void RenderPickupEffect(float deltaTime);

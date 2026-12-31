@@ -1,4 +1,5 @@
 #include "MenuResults.h"
+#include "AppMainInline.h"
 #include "Player.h"
 #include "ToolTipManager.h"
 #include <math.h>
@@ -43,8 +44,9 @@ void Results::OnBeginEnter() {
     FVec2 from(0, 0);
     AppMain::Project(FVec3(AppMain::g_pGame->world->player->data.position.x, AppMain::g_pGame->world->player->data.position.y, 0), from);
     from.y += 150.0f;
-    AppMain::GetPoppit()->Place(from, FVec2(0, 0));
-    AppMain::GetPoppit()->MoveTo(FVec2(width - 439.0f + 4.0f, centreY - 110.0f), FVec2(423.0f, 416.0f));
+    Poppit* poppit = AppMain::GetPoppit();
+    poppit->Place(from, FVec2(0, 0));
+    poppit->MoveTo(FVec2(width - 439.0f + 4.0f, centreY - 110.0f), FVec2(423.0f, 416.0f));
     AppMain::g_pTether->Stabilise(200);
 
     frames = 0;

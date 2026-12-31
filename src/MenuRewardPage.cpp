@@ -1,4 +1,5 @@
 #include "MenuRewardPage.h"
+#include "AppMainInline.h"
 
 namespace Menu {
 

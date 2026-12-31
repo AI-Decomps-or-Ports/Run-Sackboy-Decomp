@@ -1,9 +1,12 @@
 #pragma once
-#define MENU_REAL_MAIN
 #include "MenuParts.h"
 
 namespace Menu {
 
+#ifdef MENU_REAL_SHOPPIT
+/* MenuShoppit.h needs the front end, which contains this page, and defines the real shop after it. */
+class ShoppitStorage { public: ShoppitStorage(); char unknown_0[0x3548]; };
+#else
 /** The shop. Its real layout is not known here. */
 struct Shoppit : Page {
     UNKNOWN(0x44, 0x3548);
@@ -13,10 +16,12 @@ struct Shoppit : Page {
     virtual int OnUpdate(float deltaTime);
     virtual void OnRelease(Widget* widget);
 };
+typedef Shoppit ShoppitStorage;
+#endif
 
 /** The main menu inside the pod. */
 struct Main : Page {
-    Shoppit shoppit;             /* 0x44 */
+    ShoppitStorage shoppit;      /* 0x44 */
     Widget* resetButton;         /* 0x358c: starts a new save game; hidden in the released game, probably */
     Widget* playButton;          /* 0x3590 */
     UNKNOWN(0x3594, 0x3598);

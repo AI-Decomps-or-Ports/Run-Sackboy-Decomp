@@ -40,7 +40,8 @@ enum PurchaseFlag {
     PURCHASE_AUTO_SHIELD = 1 << 3,
     PURCHASE_STICKER_AWARD_SEEN = 1 << 4,  /**< not bought: the sticker book has explained the first prize */
     PURCHASE_SANTA_COSTUME = 1 << 10,
-    PURCHASE_OWL_COSTUME = 1 << 11      /**< probably */
+    PURCHASE_OWL_COSTUME = 1 << 11,     /**< probably */
+    PURCHASE_NEGATIVITRON_SEEN = 1 << 14  /**< not a purchase: the player knows how to shake him off */
 };
 
 /** Bits of PlayerState::progress. */
@@ -70,7 +71,8 @@ enum PlayerFlag {
     FLAG_POPPED_1000_ENEMIES = 1 << 8,  /**< probably */
     FLAG_POPPED_WITH_SHIELD = 1 << 9,   /**< probably: an enemy with the shield on */
     FLAG_UPGRADE_COMPLETE = 1 << 10,    /**< an upgrade is at its highest level */
-    FLAG_USED_10_HEARTS = 1 << 11
+    FLAG_USED_10_HEARTS = 1 << 11,
+    FLAG_ESCAPED_25_TIMES = 1 << 12     /**< from the Negativitron */
 };
 
 /** Statistics that missions count. Most are kept twice: for the whole save game and for the current run. */
@@ -157,8 +159,8 @@ struct PlayerState {
     u8 missionsDone;             /* 0x5bc: a bit for each of the three missions, as the menu last saw them */
     UNKNOWN(0x5bd, 0x5c0);
     char vouchers[64][0x20];     /* 0x5c0: codes for the PlayStation Store, XXXX-XXXX-XXXX; real number unknown */
-    u8 upgradeLevel[5];          /* 0xdc0: by CostumePickup, then the shield, probably */
-    UNKNOWN(0xdc5, 0xe10);
+    u8 upgradeLevel[7];          /* 0xdc0: by CostumePickup, then the shield, the jump and the dash; real length unknown */
+    UNKNOWN(0xdc7, 0xe10);
     u32 randomId;                /* 0xe10 */
     char deviceId[0x80];         /* 0xe14: a save game only loads on the device it was made on */
     UNKNOWN(0xe94, 0xed4);

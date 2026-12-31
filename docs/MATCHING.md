@@ -35,6 +35,20 @@ What has been learned about how the original was written and compiled. Add to th
 - **Two copies of a destructor** (`D2` and `D0`) come from one virtual destructor.
 - **Local statics** without an exported name are reached as `GOTOFF`; several in one file are merged into one block, so
   all of the file's statics have to be declared, in the right order, before those functions match.
+- **`X::X()` called as `C2`** (`_ZN..C2Ev`) means that the constructor was inline and visible to the caller: the compiler then
+  replaces `C1` by `C2`. A call to `C1` means it is defined in another file.
+- **A value returned as a constant 0 or 1** by a function in the same file is known to its callers. If the original still
+  carries the value around, the function was in another file, or can return both.
+- **`x += (b - x) * t`** through an `operator+=` of a struct reads the old value a second time, `x = x + (b - x) * t` once. That
+  changes the order of the operands of the last addition.
+- **A template or inline function instead of a macro**: in `if (a) { DELETE(p) }` the compiler joins both conditions; if the
+  test and the delete come from an inline function, it does not.
+- **`FVec2` parameters by value or by reference** to an inline constructor: by value they can become pairs of integers, which
+  gives plain `str` and `stm`; a helper that then reads the members back gives one vector constant.
+- **`if (a) .. else if (b)` or `switch`**: the order of the blocks at the end follows the order of the tests. Turning round two
+  `else if` branches that exclude each other is worth a try before anything else.
+- **`while (cond) { if (i >= n) break; i++; }`** compares the old `i` in the loop's last test; `while (cond && i++ < n)` does so
+  too, but leaves `i` one further.
 - **The order of `a + b` and `a * b` for floats** is set by the compiler, not only by the source: what became known first goes
   to the left. Every load, call and division counts one further, every calculation is one more than its latest input. Only a
   tie keeps the source order. If operands are the wrong way round, a load is in the wrong place, or a value is stored and
@@ -75,6 +89,22 @@ What has been learned about how the original was written and compiled. Add to th
   `__attribute__((used)) inline`.
 - **`strlen` and `memcpy(length + 1)`** is the game's own copy function; `strcpy` stays a call.
 - **Loops over arrays** use `u32 i`; with `int` the compiler chooses other index registers.
+- **A clamp with a second result** (`fade > 1` also sets `alpha = 255`): the value is worked out first and overwritten in the
+  `if`. With an `else` the compiler moves everything that depends on it into the two branches.
+- **`(colour & 0xffffff) | (alpha << 24)`** comes out as `uxtb; strb` to the fourth byte. Writing the byte through a `u8*`
+  drops the `uxtb` and makes later fields load again.
+- **`u16 a = f * 255.0f`** needs no `uxth` when `a` is passed on, `u16 a = (int)(f * 255.0f)` does.
+- **A struct copied through integer registers next to one field that changes** (`FVec2 place(x, 38); place.x += 80; a = place`)
+  keeps the changing field in an `r` register over the loop.
+- **`c ? items[a].widget : items[b].widget`** picks between two addresses (`addne`), `items[c ? a : b]` calculates the index
+  (`mla`). `c ? F(a) : F(b)` has two loads and one call, `F(c ? a : b)` one load.
+- **A comparison used by every `case`** (`bool early = time < 1.0f;` before the `switch`) is done in each case, but its load
+  comes once, before the jump.
+- **Branches with the same start are merged at the top.** If the original repeats the first instructions in both, one side
+  starts with something else, often a float calculation that comes out later.
+- **The `inline` keyword** raises the limit for inlining (325 instead of 275); a definition inside the class doesn't. A big
+  constructor in a class without the keyword stays a call.
+- **An unused `this`** is still passed (`mov r0, r4`) to weak functions, not to those defined in the same file as strong ones.
 
 ## Source files of the original
 

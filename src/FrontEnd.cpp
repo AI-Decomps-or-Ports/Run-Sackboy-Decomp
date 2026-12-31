@@ -36,6 +36,11 @@ void PushPage(Page* page, int layer, bool immediately);
         pointer = 0;    \
     }
 
+/** What the camera of the main menu looks at. */
+enum FESceneFocus { SCENE_FOCUS_MAIN };
+FESceneFocus g_sceneFocus;
+void FrontendSetSceneFocus(FESceneFocus focus) { g_sceneFocus = focus; }
+
 void FrontEnd::RefreshCostume() { player->RefreshCostume(true); }
 void FrontEnd::BeginLoad() { AppMain::SetRender2d(true); }
 
@@ -278,12 +283,12 @@ void FrontEnd::Enter() {
     AudioBeginMusic("credits", true);
     AppMain::GetTether()->SetPhysics(-0.00002f, 0.3f, 0.075f, 0.91f);
     if (!Menu::RestoreState())
-        Menu::PushPage((Menu::Page*)&menu.unknown_0[0x44], 0, false);
+        Menu::PushPage(&menu.shoppit, 0, false);
     if (AppMain::GetPlayerState()->season == 1)
         AppMain::AddSnow(100, -3.5f, 1.0f);
 }
 
-void FrontEnd::EnterMainMenu() { Menu::PushPage((Menu::Page*)&menu.unknown_0[0x44], 0, false); }
+void FrontEnd::EnterMainMenu() { Menu::PushPage(&menu.shoppit, 0, false); }
 
 void FrontEnd::Exit() {
     AppMain::GetPlayerState()->SaveState();

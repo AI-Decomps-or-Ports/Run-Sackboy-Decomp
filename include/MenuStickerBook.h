@@ -1,5 +1,4 @@
 #pragma once
-#define MENU_REAL_STICKER_BOOK
 #include "MenuNagPage.h"
 #include "MenuPurchase.h"
 
@@ -176,5 +175,228 @@ struct StickerBook : Page {
     void SetAllButtonsEnabled(bool enabled);
     void AwardSticker(int set);
 };
+
+const u32 COLOUR_GREY = 0xff565557;
+/** Bits of SpecialStickerRow::SetLogos, for each set of special stickers. */
+const u32 VOUCHER_CONSOLES[StickerBook::SPECIAL_ROW_COUNT] = {14, 4, 4, 4};
+
+/** Inline because AppMain::InitialiseStep makes the sticker book and calls this as a function that it can see. */
+inline StickerBook::StickerBook() {
+    float width = AppMain::GetLogicalWidth();
+    float height = AppMain::GetLogicalHeight();
+    voucherRedeem.Init(this);
+
+    Widget* w = AddText(FVec2(12.0f, 30.0f), 1.0f, 0x14b, TRANSITION_FADE);
+    w->SetFont(1);
+    w->SetTextAlign(ALIGN_BOTTOM);
+    w->textColour = COLOUR_GREY;
+    titleText = w;
+
+    w = AddButton((Hud::Image)61, FVec2(width - 37.0f, 32.0f), -1, TRANSITION_FROM_RIGHT, (Hud::Image)62);
+    w->align = ALIGN_CENTRE;
+    w->textPlacement = TEXT_CENTRE;
+    w->SetFlag(WIDGET_BACK_BUTTON);
+    w->SetAnchor(ANCHOR_RIGHT);
+    w->sound = 2;
+    backButton = w;
+
+    w = AddButton((Hud::Image)59, FVec2(70.0f, height), -1, TRANSITION_FADE, (Hud::Image)60);
+    w->align = ALIGN_RIGHT | ALIGN_BOTTOM;
+    w->SetAnchor(ANCHOR_CENTRE_X);
+    w->SetFlag(WIDGET_TOUCH_BOX);
+    w->sound = 1;
+    w->SetScale(0.8f);
+    helpButton = w;
+
+    for (int i = 0; i < 2; i++)
+        edgeImages[i] = AddImage((Hud::Image)238, FVec2(width, 0), -1, TRANSITION_FADE);
+    edgeImages[0]->align = ALIGN_RIGHT;
+    edgeImages[1]->SetRotation(180.0f);
+    edgeImages[1]->SetPosition(FVec2(0, height));
+    edgeImages[1]->align = ALIGN_BOTTOM;
+
+    float left = width * 0.5f - 380.0f;
+    float centreY = height * 0.5f;
+    float bottom = height - 44.0f;
+    for (int i = 0; i < 2; i++) {
+        w = AddImage((Hud::Image)189, FVec2(width * 0.5f, i == 0 ? bottom + 18.0f : 26.0f), -1, TRANSITION_FADE);
+        w->align = ALIGN_CENTRE;
+        w->SetRotation(i * 180.0f);
+        w->colour = COLOUR_GREY;
+        arrows[i] = w;
+        arrowFades[i] = 0;
+    }
+
+    for (float x = 0; x < width; x += 364.0f) {
+        w = AddImage((Hud::Image)113, FVec2(x, 37.0f), -1, TRANSITION_FADE);
+        w->colour = COLOUR_GREY;
+        w->align = ALIGN_CENTRE_Y;
+        w = AddImage((Hud::Image)113, FVec2(x, bottom + 7.0f), -1, TRANSITION_FADE);
+        w->colour = COLOUR_GREY;
+        w->align = ALIGN_CENTRE_Y;
+    }
+    for (float x = 0; x < width; x += 213.0f) {
+        w = AddImage((Hud::Image)249, FVec2(x, 44.0f), -1, TRANSITION_FADE);
+        w->align = ALIGN_BOTTOM;
+    }
+    w = AddImage((Hud::Image)251, FVec2(0, 34.0f), -1, TRANSITION_FADE);
+    w->align = 0;
+    w->SetFlag(WIDGET_FIXED_SIZE);
+    w->SetSize(FVec2(width, 44.0f));
+    for (float x = -100.0f; x < width; x += 213.0f) {
+        w = AddImage((Hud::Image)249, FVec2(x, bottom), -1, TRANSITION_FADE);
+        w->align = 0;
+    }
+    w = AddImage((Hud::Image)252, FVec2(0, bottom + 10.0f), -1, TRANSITION_FADE);
+    w->align = ALIGN_BOTTOM;
+    w->SetFlag(WIDGET_FIXED_SIZE);
+    w->SetSize(FVec2(width, 44.0f));
+
+    w = AddSlider(FVec2(0, 42.0f), FVec2(width, bottom));
+    w->transition = 0;
+    w->SetAnchor(ANCHOR_STRETCH_X | ANCHOR_STRETCH_Y);
+    w->SetFlag(WIDGET_SCROLL_X, false);
+    w->SetFlag(WIDGET_SCROLL_Y);
+    w->SetFlag(WIDGET_SWIPER_X, false);
+    w->SetFlag(WIDGET_SWIPER_Y, false);
+    w->itemFarScale = 1.0f;
+    slider = w;
+
+    float y;
+    for (u32 i = 0; i < ROW_COUNT; i++) {
+        y = i * 190.0f + 44.0f;
+        rows[i].Init(this, left, y, i, 0, (Hud::Image)0x10e);
+        rows[i].AddItemsToSlider(slider);
+    }
+    for (u32 i = 0; i < ROW_COUNT; i++) {
+        for (float x = 0; x < width; x += 364.0f) {
+            w = AddImage((Hud::Image)113, FVec2(x, i * 190.0f + 44.0f - 76.0f), -1, TRANSITION_FADE);
+            w->textColour = COLOUR_GREY;
+            w->colour = COLOUR_GREY;
+            w->align = 0;
+            slider->AddSliderItem(w);
+        }
+    }
+
+    y += 156.0f;
+    w = AddText(FVec2(width * 0.5f, y + 20.0f), 1.0f, 0x1fc, TRANSITION_FADE);
+    w->SetFont(16);
+    w->SetTextAlign(ALIGN_CENTRE_X | ALIGN_BOTTOM);
+    w->textColour = COLOUR_WHITE;
+    specialTitleText = w;
+    slider->AddSliderItem(specialTitleText);
+    float titleWidth = specialTitleText->textSize.x + 80.0f;
+    w = AddImage((Hud::Image)0x163, FVec2((width - titleWidth) * 0.5f, y), -1, TRANSITION_FADE);
+    w->SetFlag(WIDGET_FIXED_SIZE);
+    w->colour = COLOUR_WHITE;
+    w->align = ALIGN_RIGHT | ALIGN_CENTRE_Y;
+    w->SetSize(FVec2(36.0f, 25.0f));
+    specialArrows[0] = w;
+    w = AddImage((Hud::Image)0x163, FVec2((width + titleWidth) * 0.5f, y), -1, TRANSITION_FADE);
+    w->SetFlag(WIDGET_FIXED_SIZE);
+    w->colour = COLOUR_WHITE;
+    w->align = ALIGN_CENTRE_Y;
+    w->SetSize(FVec2(36.0f, 25.0f));
+    specialArrows[1] = w;
+    slider->AddSliderItem(specialArrows[0]);
+    slider->AddSliderItem(specialArrows[1]);
+    w = AddImage(IMAGE_NONE, FVec2(width * 0.5f, y), -1, TRANSITION_FADE);
+    w->textColour = COLOUR_WHITE;
+    w->textPlacement = TEXT_CENTRE;
+    w->align = ALIGN_CENTRE_Y;
+    w->SetTextAlign(ALIGN_CENTRE_X | ALIGN_BOTTOM);
+    w->SetFont(16);
+    specialTitleImage = w;
+    slider->AddSliderItem(specialTitleImage);
+    for (float x = 0; x < width; x += 213.0f) {
+        w = AddImage((Hud::Image)250, FVec2(x, y), -1, TRANSITION_FADE);
+        w->align = ALIGN_CENTRE_Y;
+        slider->AddSliderItem(w);
+    }
+
+    y += 106.0f;
+    for (u32 i = 0; i < SPECIAL_ROW_COUNT; i++) {
+        SpecialStickerRow& row = specialRows[i];
+        row.Init(this, left, y + i * 232.0f, i, 1, (Hud::Image)0x14e);
+        Widget* list = slider;
+        row.AddItemsToSlider(list);
+        for (int logo = 1; logo < SpecialStickerRow::LOGO_COUNT; logo++) {
+            list->AddSliderItem(row.logos[logo]);
+            list->AddSliderItem(row.logoBackImages[logo]);
+        }
+        row.SetLogos(VOUCHER_CONSOLES[i]);
+    }
+    specialRows[0].titleText->SetText(0x1f7);
+    specialRows[1].titleText->SetText(0x233);
+    specialRows[2].titleText->SetText(0x2ae);
+    specialRows[3].titleText->SetText(0x2af);
+    y += 148.0f;
+    for (int i = 0; i < SPECIAL_ROW_COUNT; i++) {
+        for (float x = 0; x < width; x += 364.0f) {
+            w = AddImage((Hud::Image)113, FVec2(x, y + i * 232.0f), -1, TRANSITION_FADE);
+            w->textColour = COLOUR_GREY;
+            w->colour = COLOUR_GREY;
+            w->align = 0;
+            slider->AddSliderItem(w);
+        }
+    }
+
+    MoveToTop(edgeImages[1]);
+    w = AddImage((Hud::Image)240, FVec2(50.0f, height + 10.0f), -1, TRANSITION_FADE);
+    w->align = ALIGN_CENTRE_Y;
+    w->SetRotation(15.0f);
+    decorations[0] = w;
+    MoveToTop(w);
+    w = AddImage((Hud::Image)241, FVec2(width, 130.0f), -1, TRANSITION_FADE);
+    w->align = ALIGN_RIGHT | ALIGN_CENTRE_Y;
+    decorations[1] = w;
+    w = AddImage((Hud::Image)243, FVec2(width, height), -1, TRANSITION_FADE);
+    w->align = ALIGN_RIGHT | ALIGN_BOTTOM;
+    decorations[2] = w;
+    w = AddImage((Hud::Image)247, FVec2(0, 130.0f), -1, TRANSITION_FADE);
+    w->colour = 0x78ffe400;
+    w->align = ALIGN_CENTRE;
+    w->SetRotation(-5.0f);
+    decorations[3] = w;
+    w = AddImage((Hud::Image)247, FVec2(width - 12.0f, 130.0f), -1, TRANSITION_FADE);
+    w->colour = 0xdcffe400;
+    w->align = ALIGN_CENTRE;
+    decorations[4] = w;
+    w = AddImage((Hud::Image)248, FVec2(width - 20.0f, height + 30.0f), -1, TRANSITION_FADE);
+    w->colour = 0xdcffe400;
+    w->align = ALIGN_CENTRE;
+    decorations[6] = w;
+    w = AddImage((Hud::Image)248, FVec2(80.0f, height - 40.0f), -1, TRANSITION_FADE);
+    w->colour = 0xff00f6ff;
+    w->align = ALIGN_CENTRE_X;
+    bottomDecoration = w;
+    MoveToTop(w);
+
+    for (FVec2 tile(0, 0); tile.y < height;) {
+        AddImage((Hud::Image)244, tile, -1, TRANSITION_FADE)->align = 0;
+        tile.x += 213.0f;
+        if (tile.x > width) {
+            tile.x = 0;
+            tile.y += 213.0f;
+        }
+    }
+    specialArrowTime = 0;
+    MoveToTop(voucherRedeem.shadeImage);
+    MoveToTop(voucherRedeem.titleText);
+    MoveToTop(voucherRedeem.messageText);
+    MoveToTop(helpButton);
+
+    w = AddBox(FVec2(width * 0.5f, centreY), FVec2(width + 100.0f, height + 100.0f), 0, TRANSITION_FADE);
+    w->SetBorder((Hud::Image)12);
+    w->align = ALIGN_CENTRE;
+    w->SetVisible(false);
+    w->colour = 0;
+    shadeBox = w;
+    unknownD49 = false;
+    MoveToTop(shadeBox);
+    unknownEa9 = true;
+    backgroundHeight = 0;
+    strcpy(name, "stickerbook");
+}
 
 }
