@@ -225,7 +225,7 @@ public:
 struct PrefabMesh {
     // The first 20 bytes come from the file.
     int tile;                /* 0x0: number of the picture, Tiles/tile<n> */
-    int unknown4;
+    int seam;                /* 0x4: number of the picture of the second layer, Seams/seam<n> */
     int vertexCount;         /* 0x8 */
     int indexCount;          /* 0xc */
     int blendIndexCount;     /* 0x10: 0 if it has no second layer */
@@ -236,7 +236,7 @@ struct PrefabMesh {
     u16* rangeEnd;           /* 0x24: ...and the last, so that only what is on screen is drawn */
     u16* blendRangeStart;    /* 0x28 */
     u16* blendRangeEnd;      /* 0x2c */
-    u32 rangeCount;          /* 0x30 */
+    int rangeCount;          /* 0x30 */
     int texture;             /* 0x34: index in TileManager */
     int blendTexture;        /* 0x38 */
     u32 attributes;          /* 0x3c: where the shader wants position, texture coordinate and colour, 4 bits each */

@@ -1,5 +1,6 @@
 #include "Prefab.h"
 
+#include <GLES2/gl2.h>
 #include <math.h>
 #include <stdio.h>
 #include <string.h>
@@ -11,6 +12,9 @@
 Prefab* Prefab::g_pFirstPending;
 TileManager TileManager::g_tileManager;
 PropManager PropManager::g_propManager;
+
+/** Whether a picture is there; it may still be loading in the background. */
+inline bool IsLoaded(const Texture* texture) { return texture->id || texture->depthId; }
 
 /** Heights of a small wave that some props move with, and where it is now. */
 float g_propRipple[32];
@@ -78,12 +82,12 @@ void Prefab::RestorePropsFromBackup() {
 
 Texture* Prefab::GetElectricTexture() {
     Texture* texture = TileManager::g_tileManager.textures[electricTile];
-    return texture->IsLoaded() ? texture : 0;
+    return IsLoaded(texture) ? texture : 0;
 }
 
 Texture* Prefab::GetElectricTextureUV() {
     Texture* texture = TileManager::g_tileManager.textures[electricUvTile];
-    return texture->IsLoaded() ? texture : 0;
+    return IsLoaded(texture) ? texture : 0;
 }
 
 /** Reads a prop from a prefab file. */
@@ -669,4 +673,240 @@ int Prop::RayTest(const FVec2& from, const FVec2& to, FVec2& outHit) const {
         }
     }
     return 0;
+}
+
+/** Releases the pictures and the buffers. */
+PrefabMesh::~PrefabMesh() {
+    TileManager::g_tileManager.Release(texture);
+    if (blendIndexCount >= 1)
+        TileManager::g_tileManager.Release(blendTexture);
+    delete[] blendRangeStart;
+    delete[] blendRangeEnd;
+    delete[] rangeStart;
+    delete[] rangeEnd;
+    if (blendIndices) {
+        delete blendIndices;
+        blendIndices = 0;
+    }
+    if (vertices) {
+        delete vertices;
+        vertices = 0;
+    }
+    if (indices) {
+        delete indices;
+        indices = 0;
+    }
+}
+
+/** Reads the mesh. Every step along the prefab has a range of triangles, so that only those on screen are drawn. */
+void PrefabMesh::Init(Pak::File* file, int columns, bool alternative, bool async) {
+    file->Read(this, 20);
+    vertices = new VertexBuffer(vertexCount * 24, false, 0);
+    indices = new IndexBuffer(indexCount * sizeof(u16), false, 0);
+    blendIndices = 0;
+    file->Read(indices->Lock(), indexCount * sizeof(u16));
+    indices->Unlock();
+    blendRangeStart = 0;
+    blendRangeEnd = 0;
+    blendIndices = 0;
+    rangeStart = new u16[columns];
+    rangeEnd = new u16[columns];
+    rangeCount = columns;
+    file->Read(rangeStart, columns * sizeof(u16));
+    file->Read(rangeEnd, columns * sizeof(u16));
+    if (blendIndexCount >= 1) {
+        blendIndices = new IndexBuffer(blendIndexCount * sizeof(u16), false, 0);
+        file->Read(blendIndices->Lock(), blendIndexCount * sizeof(u16));
+        blendIndices->Unlock();
+        blendRangeStart = new u16[columns];
+        blendRangeEnd = new u16[columns];
+        file->Read(blendRangeStart, columns * sizeof(u16));
+        file->Read(blendRangeEnd, columns * sizeof(u16));
+    }
+    file->Read(vertices->Lock(), vertexCount * 24);
+    vertices->Unlock();
+    vertices->attributeCount = 3;
+    vertices->stride = 24;
+    vertices->format = VERTEX_FLOAT3 | VERTEX_FLOAT2 << 4 | VERTEX_UBYTE4N << 8;
+    Program* program = Shaders::GetProgram(Shaders::PREFAB_VERTEX_SIMPLE)->program;
+    int position = program->GetAttributeIndex("position");
+    int texcoord = program->GetAttributeIndex("texcoord");
+    int color = program->GetAttributeIndex("color");
+    attributes = (position & 15) | (texcoord & 15) << 4 | (color & 15) << 8;
+    char path[128];
+    if (alternative == true) {
+        sprintf(path, "TilesAlt/tile%d", tile);
+        texture = TileManager::g_tileManager.Add(path, async);
+        if (blendIndexCount >= 1) {
+            sprintf(path, "SeamsAlt/seam%d", seam);
+            blendTexture = TileManager::g_tileManager.Add(path, async);
+        }
+    } else {
+        sprintf(path, "Tiles/tile%d", tile);
+        texture = TileManager::g_tileManager.Add(path, async);
+        if (blendIndexCount >= 1) {
+            sprintf(path, "Seams/seam%d", seam);
+            blendTexture = TileManager::g_tileManager.Add(path, async);
+        }
+    }
+}
+
+/** Draws the ground between two steps, and the seams over it. Tile 1 is electric and tile 43 is goo. */
+void PrefabMesh::Render(int from, int to, bool electricDisabled) {
+    from = from & ~63;
+    if (from >= rangeCount)
+        return;
+    to = (to + 64) & ~63;
+    if (to < 1)
+        return;
+    ParamTable* table = Shaders::GetProgram(Shaders::PREFAB_VERTEX_SIMPLE)->paramTable;
+    Texture* picture = TileManager::g_tileManager.textures[texture];
+    if (!IsLoaded(picture))
+        return;
+    table->Set(ParamTable::kTex, picture);
+    int start = rangeStart[from];
+    int end = to > rangeCount ? indexCount : rangeEnd[to - 1] * 3;
+    int count = end - start * 3;
+    if (count > 0) {
+        Shaders::ProgramInfo* info;
+        if (tile == 1 && !electricDisabled)
+            info = Shaders::GetProgram(Shaders::PREFAB_VERTEX_ELECTRIC);
+        else if (tile == 43)
+            info = Shaders::GetProgram(Shaders::PREFAB_VERTEX_GOO);
+        else
+            info = Shaders::GetProgram(GetEnableShadowMap() == true ? Shaders::PREFAB_SHADOW_SIMPLE
+                                                                    : Shaders::PREFAB_VERTEX_SIMPLE);
+        info->program->Enable();
+        glDisable(GL_BLEND);
+        Shaders::SetProgramConstants(info);
+        vertices->Enable(0, attributes, 0);
+        indices->Enable();
+        glDrawElements(GL_TRIANGLES, count, GL_UNSIGNED_SHORT, (void*)(start * 3 * sizeof(u16)));
+        GenericMesh::m_metricsIndexCount += count;
+        GenericMesh::m_metricsMeshCount++;
+    }
+    if (blendIndexCount >= 1) {
+        Texture* blendPicture = TileManager::g_tileManager.textures[blendTexture];
+        if (!IsLoaded(blendPicture))
+            return;
+        table->Set(ParamTable::kTex, blendPicture);
+        int blendStart = blendRangeStart[from];
+        int blendEnd = to > rangeCount ? blendIndexCount : blendRangeEnd[to - 1] * 3;
+        int blendCount = blendEnd - blendStart * 3;
+        if (blendCount > 0) {
+            Shaders::ProgramInfo* info = Shaders::GetProgram(
+                GetEnableShadowMap() == true ? Shaders::PREFAB_SHADOW_SIMPLE : Shaders::PREFAB_VERTEX_SIMPLE);
+            info->program->Enable();
+            glEnable(GL_BLEND);
+            glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+            Shaders::SetProgramConstants(info);
+            vertices->Enable(0, attributes, 0);
+            blendIndices->Enable();
+            glDrawElements(GL_TRIANGLES, blendCount, GL_UNSIGNED_SHORT, (void*)(blendStart * 3 * sizeof(u16)));
+            GenericMesh::m_metricsIndexCount += blendCount;
+            GenericMesh::m_metricsMeshCount++;
+        }
+    }
+}
+
+/** ORIGINAL BEHAVIOR: one that is still loading only stops loading. */
+Prefab::~Prefab() {
+    if (pending) {
+        AsyncFile::Cancel(request);
+        RemovePending();
+        return;
+    }
+    delete[] meshes;
+    delete[] surfaces;
+    delete[] props;
+    delete[] propsBackup;
+    delete[] activates;
+    delete[] propOrder;
+    delete[] behaviours;
+    TileManager::g_tileManager.Release(gooTile);
+    TileManager::g_tileManager.Release(electricTile);
+    TileManager::g_tileManager.Release(electricUvTile);
+}
+
+/** Reads a prefab file. */
+void Prefab::Init(Pak::File* file, float startX, bool useAlternative, bool async, bool backup) {
+    alternative = useAlternative;
+    keepBackup = backup;
+    unknown8c = 0;
+    meshCount = 0;
+    x = 1000000000.0f;
+    file->Read(&header, sizeof(header));
+    behaviours = 0;
+    props = 0;
+    propsBackup = 0;
+    electricDisabled = false;
+    x = startX;
+    if (behaviourCount) {
+        u32 size = behaviourCount * sizeof(PrefabPropBehaviourData);
+        behaviours = (PrefabPropBehaviourData*)new char[size];
+        file->Read(behaviours, size);
+    }
+    if (activateCount) {
+        u32 size = activateCount * sizeof(PrefabPropActivateData);
+        activates = (PrefabPropActivateData*)new char[size];
+        file->Read(activates, size);
+    }
+    if (propCount) {
+        props = new Prop[propCount];
+        for (u32 i = 0; i < propCount; i++) {
+            props[i].InitState(file, behaviours, activates, this);
+            Prop& prop = props[i];
+            if (prop.parent >= 0) {
+                Prop& parent = props[prop.parent];
+                u32 flags = prop.flags;
+                // The file has every prop in place; from here on, children are relative to their parents.
+                if (!(flags & PROP_FLAG_OWN_ROTATION)) {
+                    prop.rotation = prop.baseRotation;
+                    prop.baseRotation -= parent.rotation;
+                }
+                if (!(flags & PROP_FLAG_OWN_POSITION)) {
+                    FVec3 offset = prop.basePosition - parent.position;
+                    FVec2 rotated = Rotate(FVec2(offset.x, offset.y), -parent.rotation);
+                    props[i].basePosition.x = rotated.x / parent.scale;
+                    props[i].basePosition.y = rotated.y / parent.scale;
+                    props[i].basePosition.z = offset.z / parent.scale;
+                }
+                if (!(flags & PROP_FLAG_OWN_SCALE)) {
+                    props[i].scale = props[i].baseScale;
+                    props[i].baseScale /= parent.scale;
+                }
+                if (parent.firstChild != -1)
+                    props[i].nextSibling = parent.firstChild;
+                parent.firstChild = i;
+                if ((flags & PROP_FLAG_BEHAVIOUR) && props[i].behaviour->kind == BEHAVIOUR_ROPE) {
+                    parent.flags |= PROP_FLAG_ROPE;
+                    FVec3 way = parent.position - props[i].position;
+                    props[i].behaviour->parentDistance = sqrtf(way.x * way.x + way.y * way.y + way.z * way.z);
+                    if (parent.parent != -1) {
+                        Prop& grandparent = props[parent.parent];
+                        grandparent.flags |= PROP_FLAG_ROPE;
+                        FVec3 way2 = grandparent.position - parent.position;
+                        props[i].behaviour->grandparentDistance = sqrtf(way2.x * way2.x + way2.y * way2.y + way2.z * way2.z);
+                    }
+                }
+            }
+        }
+        for (u32 i = 0; i < propCount; i++)
+            Prop::InitGeometry(&props[i], x, alternative, async);
+        if (backup == true) {
+            propsBackup = (Prop*)new char[propCount * sizeof(Prop)];
+            memcpy(propsBackup, props, propCount * sizeof(Prop));
+        }
+        propOrder = new u16[propCount];
+        file->Read(propOrder, propCount * sizeof(u16));
+    }
+    surfaces = new PrefabSurface[surfaceCount];
+    for (int i = 0; i < surfaceCount; i++)
+        file->Read(&surfaces[i], sizeof(PrefabSurface));
+    meshes = new PrefabMesh[meshCount];
+    for (u32 i = 0; i < meshCount; i++)
+        meshes[i].Init(file, stepCount, useAlternative, async);
+    gooTile = TileManager::g_tileManager.Add("Textures/goo_fx", true);
+    electricTile = TileManager::g_tileManager.Add("Textures/electric_fx", true);
+    electricUvTile = TileManager::g_tileManager.Add("Textures/electric_uv", true);
 }

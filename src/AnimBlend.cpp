@@ -44,10 +44,10 @@ void AnimBlend::Render(GenericModel* model, const AnimData& data, u32 flags, u32
     toFrame += toClip.firstFrame;
     toNext += toClip.firstFrame;
     if (blend < 1.0f)
-        model->RenderModelBlend2Way(Shaders::PROGRAM_MODEL_BLEND, flags, 0, fromFrame, fromNext,
+        model->RenderModelBlend2Way(PROGRAM_OF_MESH, flags, 0, fromFrame, fromNext,
                                     (float)(from.ticks & subFrameMask) * subFrameScale, toFrame, toNext,
                                     (float)(to.ticks & subFrameMask) * subFrameScale, blend, meshMask);
     else
-        model->RenderModelBlend(Shaders::PROGRAM_MODEL_BLEND, flags, 0, toFrame, toNext,
+        model->RenderModelBlend(PROGRAM_OF_MESH, flags, 0, toFrame, toNext,
                                 (float)(to.ticks & subFrameMask) * subFrameScale, meshMask);
 }

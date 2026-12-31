@@ -484,7 +484,7 @@ void World::RenderConfetti() {
             int frame = confettiFrames[i] >> 2;
             if (frame < frameCount && frame + 1 < frameCount) {
                 AppMain::SetModelMatrix(Matrix44::Translation(confettiPositions[i]), 1.0f / 16.0f);
-                confettiModel->RenderModelBlend(Shaders::PROGRAM_MODEL_BLEND, 0xff, 0, frame, frame + 1,
+                confettiModel->RenderModelBlend(PROGRAM_OF_MESH, 0xff, 0, frame, frame + 1,
                                                 (float)(confettiFrames[i] & 3) * 0.25f, 0xffffffff);
             }
         }
