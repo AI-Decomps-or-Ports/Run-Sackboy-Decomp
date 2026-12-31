@@ -66,29 +66,25 @@ struct PopAnim {
     PopAnim() : scale(0), speed(2.4f), phase(GROW) {}
     /** Returns whether it has finished. */
     bool Update(float deltaTime) {
-        switch (phase) {
-            case GROW:
-                scale += speed * deltaTime;
-                if (!(scale > 1.0f))
-                    break;
+        if (phase == GROW) {
+            scale += speed * deltaTime;
+            if (scale > 1.0f)
                 phase = BOUNCE;
-                /* fallthrough */
-            case BOUNCE:
-                scale += speed * deltaTime;
-                speed -= deltaTime * 18.0f;
-                if (scale < 1.0f) {
-                    scale = 1.0f;
-                    speed = 2.4f;
-                    phase = DONE;
-                }
-                break;
-            case SHRINK:
-                scale -= speed * deltaTime;
-                if (scale <= 0.05f) {
-                    scale = 0.05f;
-                    phase = DONE;
-                }
-                break;
+        }
+        if (phase == BOUNCE) {
+            scale += speed * deltaTime;
+            speed -= deltaTime * 18.0f;
+            if (scale < 1.0f) {
+                scale = 1.0f;
+                speed = 2.4f;
+                phase = DONE;
+            }
+        } else if (phase == SHRINK) {
+            scale -= speed * deltaTime;
+            if (scale <= 0.05f) {
+                scale = 0.05f;
+                phase = DONE;
+            }
         }
         return phase == DONE;
     }
