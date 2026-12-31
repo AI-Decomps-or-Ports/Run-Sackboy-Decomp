@@ -256,6 +256,7 @@ struct World {
     bool PropExistsInQueue(int type, bool visibleOnly);
     void SetElectricDisabled(bool disabled);
     bool IsElectricDisabled();
+    PrefabSlot& GetCurrentSlot() { return slots[currentSlot]; }
     void DisableDangers();
 
     float Update(float deltaTime);

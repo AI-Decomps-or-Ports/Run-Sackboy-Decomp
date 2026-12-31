@@ -24,8 +24,8 @@ enum PurchaseFlag {
 /** Bits of PlayerState::boostPurchases. */
 enum {
     PURCHASE_DOUBLE_BUBBLE = 1 << 1,
-    GROUP_STARTED_1 = 1 << 29,       /* set while there is nothing to say about a new group of special stickers, probably */
-    GROUP_COMPLETED_1 = 1 << 30
+    PROGRESS_SPECIAL_SET_STARTED = 1 << 29,    /* cleared by the first special sticker of a set, probably so that the game tells about it */
+    PROGRESS_SPECIAL_SET_COMPLETED = 1 << 30   /* the same for the last one */
 };
 
 /** Bits of PlayerState::flags. */
@@ -54,7 +54,9 @@ struct PlayerState {
     int stats[99];               /* 0x5c, by stat number; one below 0 does not count. Real length unknown */
     UNKNOWN(0x1e8, 0x434);
     int hearts;                  /* 0x434: Save-Me Hearts */
-    UNKNOWN(0x438, 0x484);
+    UNKNOWN(0x438, 0x440);
+    u8 costumeWorn[3];           /* 0x440, by CostumePart */
+    UNKNOWN(0x443, 0x484);
     bool costumeBragged[1];      /* 0x484, by costume; length unknown */
     UNKNOWN(0x485, 0x4c4);
     u32 stickers[18];            /* 0x4c4: a bit for each */
@@ -80,9 +82,16 @@ struct PlayerState {
         int word = set >> 3;
         return ((stickers[word] >> ((set - (word << 3)) * 4)) & 0xf) == 0xf;
     }
-    bool HasSpecialStickerSet(int set) const {
+    u32 GetSpecialStickerSet(int set) const {
         int word = set >> 3;
-        return ((specialStickers[word] >> ((set - (word << 3)) * 4)) & 0xf) == 0xf;
+        return (specialStickers[word] >> ((set - (word << 3)) * 4)) & 0xf;
+    }
+    bool HasSpecialStickerSet(int set) const { return GetSpecialStickerSet(set) == 0xf; }
+    void ClearProgress(u32 flag) {
+        if (boostPurchases & flag) {
+            boostPurchases -= flag;
+            dirty = true;
+        }
     }
 
     /** Counts something in all three places: the run, the total and the missions. */

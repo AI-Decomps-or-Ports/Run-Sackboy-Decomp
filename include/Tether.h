@@ -39,6 +39,7 @@ public:
     BezierMesh* mesh;    /* 0x1bc */
 
     ~Tether();
+    void Update(float speed);
     void SetRgba(const FVec4& value);
     const FVec4& GetRgba() const;
     void SetStartPos(const FVec3& position);

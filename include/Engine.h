@@ -1,5 +1,6 @@
 #pragma once
 /* The parts of the engine that the gameplay code uses. */
+#include "Analytics.h"
 #include "AsyncFile.h"
 #include "Game.h"
 #include "BufferObject.h"
@@ -43,12 +44,15 @@ public:
     std::string name;        /* 0x288, probably */
     UNKNOWN(0x28c, 0x290);
     int unknown290;          /* 0x290 */
-    UNKNOWN(0x294, 0x2dc);
+    UNKNOWN(0x294, 0x298);
+    u8 layer;                /* 0x298: which bit of a layer mask draws it */
+    UNKNOWN(0x299, 0x2dc);
     Texture* texture;        /* 0x2dc */
 
     static int m_metricsIndexCount;
     static int m_metricsMeshCount;
 
+    bool NameContains(const char* text);
     ~GenericMesh() {
         unknown18[0] = 0;
         unknown18[1] = 0;
@@ -101,6 +105,14 @@ public:
         }
     }
 
+    /** Chooses the layer of every mesh that has a text in its name. */
+    void SetLayer(const char* text, int layer) {
+        for (int i = 0; i < (int)meshCount; i++) {
+            GenericMesh& mesh = meshes[i];
+            if (mesh.NameContains(text) == true)
+                mesh.layer = layer;
+        }
+    }
     void RenderModelBlend(Shaders::ProgramName program, u32 flags, const FrustumClip* clip, int fromFrame, int toFrame,
                           float blend, u32 meshMask);
     void RenderModelBlend2Way(Shaders::ProgramName program, u32 flags, const FrustumClip* clip, int fromFrame, int toFrame,
@@ -146,7 +158,8 @@ inline float GetRange(float low, float high) { return (float)(Get() & 0x7fff) * 
 int GetEnableShadowMap();
 u32 StringCrc32(const char* text);
 const char* FindString(u32 hash);
-void LoadAnimClip(AnimData& data, const char* path, AsyncFile::Priority priority);
+void InitAnimClip(AnimData& data, const char* file);
+int LoadAnimClip(AnimData& data, const char* path, AsyncFile::Priority priority);
 
 const char* GetLoc(int stringId, int locale);
 
@@ -218,6 +231,10 @@ bool GetEnableOffscreenRender();
 bool GetCreditsActive();
 bool GetTutorialActive();
 bool GetGameRunning();
+bool GetGodModeEnabled();
+bool GetSpecialActive(int special);
+int GetUpdateHandler();
+Analytics* GetAnalytics();
 void SetModelMatrix(const Matrix44& matrix, float scale);
 void SetDefaultLights();
 }

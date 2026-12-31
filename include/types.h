@@ -51,6 +51,8 @@ inline float Max(float a, float b) {
     return b;
 }
 inline float Min(float a, float b) { return a < b ? a : b; }
+inline float Abs(float value) { return value < 0.0f ? -value : value; }
+
 inline FVec2 Rotate(const FVec2& v, float angle) {
     float s = sinf(angle);
     float c = cosf(angle);

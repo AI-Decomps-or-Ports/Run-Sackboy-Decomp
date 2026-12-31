@@ -8,9 +8,14 @@ struct AnimClip {
     int firstFrame;      /* 0x0 */
     int frameCount;      /* 0x4 */
     float unknown8;      /* 0x8, starts at 0.01 */
-    int unknownC;        /* 0xc */
+    bool loops;          /* 0xc */
+    bool unknownD;       /* 0xd */
+    bool unknownE;       /* 0xe */
+    bool unknownF;       /* 0xf */
 
-    AnimClip() : firstFrame(0), frameCount(0), unknown8(0.01f), unknownC(0) {}
+    AnimClip()
+        : firstFrame(0), frameCount(0), unknown8(0.01f), loops(false), unknownD(false), unknownE(false),
+          unknownF(false) {}
 };
 
 /** Where a bone is in one frame. */
@@ -109,9 +114,36 @@ public:
 
     /** Sets how many ticks a frame takes, as a power of two. */
     void SetSubFrames(int shift) {
-        subFrameScale = 1.0f / (float)(1 << shift);
         subFrameShift = shift;
         subFrameMask = (1 << shift) - 1;
+        subFrameScale = 1.0f / (float)(1 << shift);
+    }
+
+    /** One frame further. At its end an animation starts again if it loops, or else stays there. */
+    void Advance(const AnimData& data, float deltaTime) {
+        if (from.clip != ANIM_CLIP_NONE) {
+            const AnimClip& clip = data.clips[from.clip];
+            int frameCount = clip.frameCount;
+            int shift = subFrameShift;
+            if (clip.loops)
+                from.ticks = (from.ticks + 1) % (frameCount << shift);
+            else if (from.ticks < (u32)((frameCount - 1) << shift))
+                from.ticks++;
+        }
+        if (to.clip != ANIM_CLIP_NONE) {
+            const AnimClip& clip = data.clips[to.clip];
+            int frameCount = clip.frameCount;
+            int shift = subFrameShift;
+            if (clip.loops)
+                to.ticks = (to.ticks + 1) % (frameCount << shift);
+            else if (to.ticks < (u32)((frameCount - 1) << shift))
+                to.ticks++;
+            else
+                finished = true;
+        }
+        blend += blendRate * deltaTime;
+        if (blend > 1.0f)
+            blend = 1.0f;
     }
 
     /** Blends into an animation from its start. If it is playing already, that needs restart. */
