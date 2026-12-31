@@ -30,8 +30,9 @@ struct CostumePartBoost {
 };
 
 struct CostumeBoostInfo {
-    u8 kinds[4];         /* 0x0, CostumeBoost */
-    u8 amounts[4];       /* 0x4 */
+    CostumePartBoost parts[3];  /* 0x0 */
+    u8 kinds[4];         /* 0x18, CostumeBoost: of the whole costume */
+    u8 amounts[4];       /* 0x1c */
 
     /** How much a costume adds to the score multiplier. */
     int GetMultiplier() const {

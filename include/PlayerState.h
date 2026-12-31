@@ -36,13 +36,15 @@ enum PurchaseFlag {
     PURCHASE_MORE_GOODIES = 1 << 0,
     PURCHASE_FREE_BOOSTS = 1 << 2,
     PURCHASE_AUTO_SHIELD = 1 << 3,
-    PURCHASE_SANTA_COSTUME = 1 << 10
+    PURCHASE_SANTA_COSTUME = 1 << 10,
+    PURCHASE_OWL_COSTUME = 1 << 11      /**< probably */
 };
 
 /** Bits of PlayerState::progress. */
 enum ProgressFlag {
     PROGRESS_DOUBLE_BUBBLE = 1 << 1,   /**< bought */
     PROGRESS_TUTORIAL_DONE = 1 << 2,
+    PROGRESS_COSTUMES_SEEN = 1 << 8,     /**< the shop has explained the costumes */
     PROGRESS_UPGRADES_SEEN = 1 << 9,     /**< the shop has explained the upgrades */
     PROGRESS_GROUP_STARTED = 1 << 29,    /**< set while there is nothing to say about a new group of special stickers, probably */
     PROGRESS_GROUP_COMPLETED = 1 << 30
@@ -52,6 +54,7 @@ enum ProgressFlag {
 enum PlayerFlag {
     FLAG_COLLECTED_10000_BUBBLES = 1 << 3,
     FLAG_COLLECTED_1000000_BUBBLES = 1 << 4,
+    FLAG_TEN_COSTUMES = 1 << 5,         /**< probably: ten costumes bought */
     FLAG_RAN_100000 = 1 << 7,
     FLAG_POPPED_1000_ENEMIES = 1 << 8,  /**< probably */
     FLAG_POPPED_WITH_SHIELD = 1 << 9,   /**< probably: an enemy with the shield on */

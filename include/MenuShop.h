@@ -526,6 +526,32 @@ void ShopItems<COUNT, UNKNOWN_CHOICE, PAGES>::InitChestStrings() {
     }
 }
 
+static const int BUBBLE_PACK_SIZES[6] = {10000, 30000, 50000, 100000, 250000, 500000};
+static const u32 HEART_PACK_SIZES[6] = {10, 30, 50, 100, 250, 500};
+
+/** The hearts in a pack while a sale adds some. */
+static inline u32 GetPromoHearts(u32 hearts) {
+    float multiplier = AppMain::g_pGame->commerce.promoHeartsMultiplier;
+    return multiplier <= 1.0f ? hearts : (u32)(multiplier * hearts);
+}
+
+/** The picture of the comma, the dot or the space in the number of bubbles in a pack. */
+static inline int GetSeparatorImage() {
+    int mark = GetCachedLocalesFormatDecMark();
+    int image = 0x59;
+    if (mark == MARK_DOT)
+        image = 0x58;
+    if (mark == MARK_SPACE)
+        image = 0x57;
+    if (mark == MARK_SPACE_FROM_10000)
+        image = 0x57;
+    if (mark == MARK_COMMA_FROM_10000)
+        image = 0x59;
+    if (mark == MARK_DOT_FROM_10000)
+        image = 0x58;
+    return image;
+}
+
 /** The shop for bubbles, upgrades, lucky chests and super powers. */
 struct ShopBubbles : ShopItems<23, true, 5> {
     /** Numbers of the items. */
@@ -620,15 +646,6 @@ struct ShopBubbles : ShopItems<23, true, 5> {
             AppMain::g_pNagPage->Setup(4, 39, 40, 0, false, -1, (Hud::Image)0, 185, (Hud::Image)0, 0);
             PushPage(AppMain::g_pNagPage, 1, true);
         }
-    }
-    /** Shows a price of the store, which is a text, on the page that asks. */
-    void SetConfirmPrice(const char* price) {
-        confirmPage.cost = 0;
-        snprintf(confirmPage.costString, sizeof confirmPage.costString, "%d", 0);
-        confirmPage.costImage->SetVisible(false);
-        confirmPage.costText->SetText(confirmPage.costString);
-        snprintf(confirmPage.costString, sizeof confirmPage.costString, "%s", price);
-        confirmPage.costText->SetText(confirmPage.costString);
     }
     /** Shows moving dots where the price will be. */
     void ShowDots(int item, const char* dots) {

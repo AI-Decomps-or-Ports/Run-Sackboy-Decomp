@@ -48,7 +48,8 @@ struct MenuColours {
     u32 values54[17];            /* 0x54 */
     int loadingFrame;            /* 0x98, of the spinning loading picture */
     FVec4 tether;                /* 0x9c */
-    UNKNOWN(0xac, 0xf0);
+    UNKNOWN(0xac, 0xbc);
+    u32 costumes[13];            /* 0xbc: of "yeah!" on a costume, by its place in the shop */
     char cantAffordText[0x100];  /* 0xf0: written by AppMain::GetCantAffordNeedBubblesString */
     MenuColours();
 };

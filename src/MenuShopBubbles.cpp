@@ -9,32 +9,6 @@ namespace Menu {
 
 template struct ShopItems<23, true, 5>;
 
-static const int BUBBLE_PACK_SIZES[6] = {10000, 30000, 50000, 100000, 250000, 500000};
-static const u32 HEART_PACK_SIZES[6] = {10, 30, 50, 100, 250, 500};
-
-/** The hearts in a pack while a sale adds some. */
-static inline u32 GetPromoHearts(u32 hearts) {
-    float multiplier = AppMain::g_pGame->commerce.promoHeartsMultiplier;
-    return multiplier <= 1.0f ? hearts : (u32)(multiplier * hearts);
-}
-
-/** The picture of the comma, the dot or the space in the number of bubbles in a pack. */
-static inline int GetSeparatorImage() {
-    int mark = GetCachedLocalesFormatDecMark();
-    int image = 0x59;
-    if (mark == MARK_DOT)
-        image = 0x58;
-    if (mark == MARK_SPACE)
-        image = 0x57;
-    if (mark == MARK_SPACE_FROM_10000)
-        image = 0x57;
-    if (mark == MARK_COMMA_FROM_10000)
-        image = 0x59;
-    if (mark == MARK_DOT_FROM_10000)
-        image = 0x58;
-    return image;
-}
-
 inline ShopBubbles::ShopBubbles() : ShopItems<23, true, 5>((Hud::Image)115) {
     float screenHeight = AppMain::GetLogicalHeight();
     for (u32 i = 0; i < 5; i++)
@@ -627,7 +601,7 @@ void ShopBubbles::PressedSuperPowers(u32 item) {
     confirmPage.questionText->SetText(questionString);
     confirmPage.titleText->SetText(titleId);
     confirmPage.previewImage->SetImage((Hud::Image)image);
-    SetConfirmPrice(price);
+    confirmPage.SetCostString(price);
     PushPage(&confirmPage, 0, true);
     SaveScroll();
 }
@@ -886,7 +860,7 @@ void ShopBubbles::OnRelease(Widget* widget) {
                 confirmPage.questionText->SetText(questionString);
                 confirmPage.titleText->SetText(confirmString);
                 confirmPage.previewImage->SetImage((Hud::Image)image);
-                SetConfirmPrice(price);
+                confirmPage.SetCostString(price);
                 PushPage(&confirmPage, 0, true);
             } else {
                 ShowStoreError();
@@ -973,7 +947,7 @@ void ShopBubbles::OnRelease(Widget* widget) {
                     purchasePage.special = -1;
                     purchasePage.spinnerImage->SetImage((Hud::Image)image);
                     confirmPage.previewImage->SetImage((Hud::Image)image);
-                    SetConfirmPrice(price);
+                    confirmPage.SetCostString(price);
                     confirmPage.oldHearts = oldHearts;
                     confirmPage.newHearts = hearts;
                     PushPage(&confirmPage, 0, true);
