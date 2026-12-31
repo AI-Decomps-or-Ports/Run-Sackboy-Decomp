@@ -1,6 +1,6 @@
 #pragma once
 #include "MenuParts.h"
-#include "MenuReward.h"
+#include "MenuRewardPage.h"
 
 namespace Menu {
 
@@ -21,8 +21,8 @@ struct DailyPrizePage : Page {
     Widget* chestRightImage;     /* 0xa0 */
     Widget* chestLeftImage;      /* 0xa4 */
     Widget* chestExtraImage;     /* 0xa8: comes up behind the big chest on day 5 */
-    UNKNOWN(0xac, 0xb0);
-    GlowAnim glows[5];           /* 0xb0 */
+    AttachedWidget glows[5];     /* 0xac: a picture of two frames behind the prize of today */
+    Widget* shadeImage;          /* 0x124: darkens the page behind the box */
     Widget* box;                 /* 0x128 */
     Widget* screenBox;           /* 0x12c: darkens the whole screen */
     Widget* leftEdge;            /* 0x130: the gold frame around the box */
@@ -75,8 +75,8 @@ struct DailyPrizePageInfo : Page {
     Widget* chestFrontImage;     /* 0x80 */
     Widget* chestRightImage;     /* 0x84 */
     Widget* chestLeftImage;      /* 0x88 */
-    UNKNOWN(0x8c, 0x90);
-    GlowAnim glow;               /* 0x90 */
+    AttachedWidget glow;         /* 0x8c */
+    Widget* shadeImage;          /* 0xa4: darkens the page behind the box */
     Widget* box;                 /* 0xa8 */
     Widget* screenBox;           /* 0xac: darkens the whole screen */
     Widget* leftEdge;            /* 0xb0: the gold frame around the box */
@@ -381,7 +381,7 @@ inline DailyPrizePage::DailyPrizePage() {
     corners[3] = w;
     w = AddImage((Hud::Image)19, FVec2(centreX, centreY), -1, TRANSITION_FADE);
     w->colour = 0x3cffffff;
-    glows[4].shadeImage = w;
+    shadeImage = w;
     w = AddBox(boxPosition, boxSize, 0, TRANSITION_FADE);
     w->SetBorder((Hud::Image)12);
     w->align = ALIGN_CENTRE;
@@ -514,7 +514,7 @@ inline DailyPrizePageInfo::DailyPrizePageInfo() {
     corners[3] = w;
     w = AddImage((Hud::Image)19, FVec2(centreX, centreY), -1, TRANSITION_FADE);
     w->colour = 0x3cffffff;
-    glow.shadeImage = w;
+    shadeImage = w;
     w = AddBox(boxPosition, boxSize, 0, TRANSITION_FADE);
     w->SetBorder((Hud::Image)12);
     w->align = ALIGN_CENTRE;

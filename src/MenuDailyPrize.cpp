@@ -25,8 +25,8 @@ void DailyPrizePage::OnBeginEnter() {
     lineText->SetScale(pop.scale);
     box->SetVisible(true);
     box->SetScale(pop.scale);
-    glows[4].shadeImage->SetVisible(true);
-    glows[4].shadeImage->SetScale(pop.scale);
+    shadeImage->SetVisible(true);
+    shadeImage->SetScale(pop.scale);
     Widget* w = takeButtons[0];
     w->SetScale(pop.scale);
     w->SetVisible(true);
@@ -274,8 +274,8 @@ int DailyPrizePage::OnUpdate(float deltaTime) {
                 glows[0].widget->SetScale(pop.scale);
                 if (glowTime > 0.16f) {
                     glowTime = 0;
-                    glows[0].frame++;
-                    glows[0].widget->SetImage(images[glows[0].frame & 1]);
+                    glows[0].ticks++;
+                    glows[0].widget->SetImage(images[glows[0].ticks & 1]);
                 }
                 break;
             }
@@ -285,8 +285,8 @@ int DailyPrizePage::OnUpdate(float deltaTime) {
                 glows[1].widget->SetScale(pop.scale);
                 if (glowTime > 0.16f) {
                     glowTime = 0;
-                    glows[1].frame++;
-                    glows[1].widget->SetImage(images[glows[1].frame & 1]);
+                    glows[1].ticks++;
+                    glows[1].widget->SetImage(images[glows[1].ticks & 1]);
                 }
                 break;
             }
@@ -296,8 +296,8 @@ int DailyPrizePage::OnUpdate(float deltaTime) {
                 glows[2].widget->SetScale(pop.scale);
                 if (glowTime > 0.16f) {
                     glowTime = 0;
-                    glows[2].frame++;
-                    glows[2].widget->SetImage(images[glows[2].frame & 1]);
+                    glows[2].ticks++;
+                    glows[2].widget->SetImage(images[glows[2].ticks & 1]);
                 }
                 break;
             }
@@ -307,8 +307,8 @@ int DailyPrizePage::OnUpdate(float deltaTime) {
                 glows[3].widget->SetScale(pop.scale);
                 if (glowTime > 0.16f) {
                     glowTime = 0;
-                    glows[3].frame++;
-                    glows[3].widget->SetImage(images[glows[3].frame & 1]);
+                    glows[3].ticks++;
+                    glows[3].widget->SetImage(images[glows[3].ticks & 1]);
                 }
                 break;
             }
@@ -317,8 +317,8 @@ int DailyPrizePage::OnUpdate(float deltaTime) {
                 glows[4].widget->SetScale(pop.scale);
                 if (glowTime > 0.16f) {
                     glowTime = 0;
-                    glows[4].frame++;
-                    glows[4].widget->SetImage(images[glows[4].frame & 1]);
+                    glows[4].ticks++;
+                    glows[4].widget->SetImage(images[glows[4].ticks & 1]);
                 }
                 break;
             }
@@ -338,7 +338,7 @@ int DailyPrizePage::OnUpdate(float deltaTime) {
         titleText->SetScale(pop.scale);
         lineText->SetScale(pop.scale);
         box->SetScale(pop.scale);
-        glows[4].shadeImage->SetScale(pop.scale * 40.0f);
+        shadeImage->SetScale(pop.scale * 40.0f);
         upperLine->SetScale(pop.scale);
         lowerLine->SetScale(pop.scale);
         takeButtons[0]->SetScale(pop.scale);
@@ -399,23 +399,23 @@ int DailyPrizePage::OnUpdate(float deltaTime) {
 /** Takes the prize of the day. The chests are opened in the shop. */
 void DailyPrizePage::OnRelease(Widget* widget) {
     Flush(false, 1);
-    reward.unknown24c = 0;
+    reward.banner = 0;
     if (takeButtons[0] == widget) {
         AppMain::g_playerState.AddBubbles(100);
-        reward.unknownC8 = 0;
-        reward.bubbles = 100;
+        reward.reward = RewardPage::REWARD_BUBBLES;
+        reward.amount = 100;
         PushPage(&reward, 1, true);
         PlaySound(0x57);
     } else if (takeButtons[1] == widget) {
         AppMain::g_playerState.AddBubbles(200);
-        reward.unknownC8 = 0;
-        reward.bubbles = 200;
+        reward.reward = RewardPage::REWARD_BUBBLES;
+        reward.amount = 200;
         PushPage(&reward, 1, true);
         PlaySound(0x57);
     } else if (takeButtons[2] == widget) {
         AppMain::g_playerState.AddBubbles(300);
-        reward.unknownC8 = 0;
-        reward.bubbles = 300;
+        reward.reward = RewardPage::REWARD_BUBBLES;
+        reward.amount = 300;
         PushPage(&reward, 1, true);
         PlaySound(0x57);
     } else if (takeButtons[3] == widget) {
@@ -452,8 +452,8 @@ void DailyPrizePageInfo::OnBeginEnter() {
     lineText2->SetScale(pop.scale);
     box->SetVisible(true);
     box->SetScale(pop.scale);
-    glow.shadeImage->SetVisible(true);
-    glow.shadeImage->SetScale(pop.scale);
+    shadeImage->SetVisible(true);
+    shadeImage->SetScale(pop.scale);
     netNeededText->SetScale(pop.scale);
     wrongTimeText->SetScale(pop.scale);
     Widget* w = chestImage;
@@ -512,7 +512,7 @@ int DailyPrizePageInfo::OnUpdate(float deltaTime) {
         lineText1->SetScale(pop.scale);
         lineText2->SetScale(pop.scale);
         box->SetScale(pop.scale);
-        glow.shadeImage->SetScale(pop.scale * 40.0f);
+        shadeImage->SetScale(pop.scale * 40.0f);
         timeText->SetScale(pop.scale);
         clockImage->SetScale(pop.scale);
         timeText->SetText(DailyPlayTime::GetCurrentTimeAsHHMMSS());
