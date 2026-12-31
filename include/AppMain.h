@@ -37,6 +37,7 @@ struct FrontEnd {
 struct AudioManager {
     static AudioManager g_audioManager;
     void Pause();
+    void Resume();
     void Stop();
 };
 

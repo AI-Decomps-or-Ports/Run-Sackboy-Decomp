@@ -171,9 +171,93 @@ struct Widget {
     FVec2 GetPosition() { return position; }
     FVec2 GetSize() { return size; }
 
-    void SetFlag(u32 flag) {
+    void SetFlag(u32 flag, bool on = true) {
         flags |= flag;
+        if (!on)
+            flags -= flag;
         UpdateBounds();
+    }
+    void SetVisible(bool visible) { SetFlag(WIDGET_VISIBLE, visible); }
+    void SetEnabled(bool enabled) { SetFlag(WIDGET_ENABLED, enabled); }
+    void SetScale(float newScale) {
+        scale = newScale;
+        UpdateBounds();
+    }
+    void SetRotation(float degrees) {
+        rotation = degrees;
+        UpdateBounds();
+    }
+    void SetPosition(const FVec2& newPosition) {
+        position = newPosition;
+        UpdateAnchors();
+        UpdateBounds();
+    }
+    void SetX(float x) {
+        position.x = x;
+        UpdateAnchors();
+        UpdateBounds();
+    }
+    void SetY(float y) {
+        position.y = y;
+        UpdateAnchors();
+        UpdateBounds();
+    }
+    void SetSize(const FVec2& newSize) {
+        size = newSize;
+        UpdateAnchors();
+        UpdateBounds();
+    }
+    void SetWidth(float width) {
+        size.x = width;
+        UpdateAnchors();
+        UpdateBounds();
+    }
+    void SetFont(int style) {
+        flags |= WIDGET_DIRTY;
+        fontStyle = style;
+    }
+    void SetTextAlign(int newAlign) {
+        flags |= WIDGET_DIRTY;
+        textAlign = newAlign;
+    }
+    void SetText(const char* newText) {
+        flags |= WIDGET_DIRTY;
+        text = newText;
+        stringId = -1;
+        UpdateBounds();
+    }
+    void SetText(int newStringId) {
+        flags |= WIDGET_DIRTY;
+        text = 0;
+        stringId = newStringId;
+        UpdateBounds();
+    }
+    void SetTextScale(float newScale) {
+        textScale = newScale;
+        UpdateBounds();
+    }
+    /** Shrinks the text if it is wider than this. */
+    void FitText(float width) {
+        if (textScale != 1.0f)
+            SetTextScale(1.0f);
+        float ratio = textSize.x / width;
+        if (ratio > 1.0f)
+            SetTextScale(1.0f / ratio);
+    }
+    /** Changes the normal (0) or pressed (1) picture and takes over its size. */
+    void SetImage(Hud::Image image, int state = 0) {
+        size = MakeVec2(Hud::GetImageWidth(image), Hud::GetImageHeight(image));
+        images[state] = image;
+        textures[state] = 0;
+        UpdateBounds();
+    }
+    void SetBorder(Hud::Image image) {
+        borderImage = image;
+        borderSize = Hud::GetImageWidth(image) * 0.25f;
+    }
+    void SetBorder(Hud::Image image, float size) {
+        SetBorder(image);
+        borderSize = size;
     }
 };
 
@@ -192,10 +276,23 @@ struct Page {
     bool entering;              /* 0x20 */
     bool exiting;               /* 0x21 */
     bool visible;               /* 0x22 */
+    char name[33];              /* 0x23, only some pages have one; real length unknown */
 
-    Page() : time(0), scrolling(false), touchStarted(false), canScrollX(true), canScrollY(true), widgets(0),
-             pressedWidget(0), unknown14(1), unknown18(1), transitionTime(0), entering(false), exiting(false),
-             visible(true) {}
+    Page() {
+        widgets = 0;
+        pressedWidget = 0;
+        scrolling = false;
+        touchStarted = false;
+        unknown14 = 1.0f;
+        unknown18 = 1.0f;
+        transitionTime = 0;
+        entering = false;
+        exiting = false;
+        visible = true;
+        canScrollX = true;
+        canScrollY = true;
+        time = 0;
+    }
     virtual ~Page() {}
     virtual void OnBeginEnter() = 0;
     virtual void OnFinishEnter() {}

@@ -25,7 +25,8 @@ struct World {
 struct Game {
     UNKNOWN(0x0, 0x25);
     bool creditsActive;          /* 0x25 */
-    UNKNOWN(0x26, 0x2d);
+    bool paused;                 /* 0x26 */
+    UNKNOWN(0x27, 0x2d);
     bool specialActive[7];       /* 0x2d, boosts chosen for the next run; length probably 7 */
     bool canHeadStart;           /* 0x34 */
     UNKNOWN(0x35, 0x288);
@@ -37,6 +38,8 @@ struct Game {
     UNKNOWN(0x3b4, 0x3f4);
     int continuesUsed;           /* 0x3f4, a continue costs one Save-Me Heart more than this */
 
+    void SetPaused(bool pause, bool unknown);
+    void EndRun();
     void AddSpecialStatThroughImage(int image);
     void SetSpecialActive(int special, bool active);
     void AddToolTip(const char* text, int icon, AudioFX::ID sound);
