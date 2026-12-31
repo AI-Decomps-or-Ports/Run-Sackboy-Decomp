@@ -4,8 +4,9 @@
 
 first-start      --frames 4000 --touch player --first 330 --seed 2
 tutorial         --frames 3000 --touch player --first 330 --seed 20
-long-run         --frames 6000 --touch player --first 330 --seed 3 --poke "5:AppMain::g_playerState+0x3c=0x31c/4; 5:AppMain::g_bGodMode=1"
-fast-run         --frames 4000 --touch player --first 330 --seed 4 --poke "5:AppMain::g_playerState+0x3c=0x31c/4; 5:AppMain::g_bGodMode=1; 5:AppMain::g_bMaxSpeed=1"
+long-run         --frames 9000 --touch runner --first 330 --seed 3 --poke "5:AppMain::g_playerState+0x3c=0x31c/4; 5:AppMain::g_bGodMode=1"
+shop             --frames 6000 --touch player --first 330 --seed 3 --poke "5:AppMain::g_playerState+0x3c=0x31c/4; 5:AppMain::g_playerState+0x1c=300000/4; 5:AppMain::g_playerState+0x3f4=9/4; 5:AppMain::g_playerState+0x3f8=9/4"
+fast-run         --frames 10000 --touch runner --first 330 --seed 4 --poke "5:AppMain::g_playerState+0x3c=0x31c/4; 5:AppMain::g_bGodMode=1; 5:AppMain::g_bMaxSpeed=1"
 dying            --frames 5000 --touch player --first 330 --seed 5 --poke "5:AppMain::g_playerState+0x3c=0x31c/4; 5:AppMain::g_playerState+0x434=6/4"
 rich             --frames 6000 --touch player --first 330 --seed 6 --poke "5:AppMain::g_playerState+0x3c=0x31c/4; 5:AppMain::g_playerState+0x1c=9000000/4; 5:AppMain::g_playerState+0x434=60/4; 5:AppMain::g_playerState+0x3f4=20/4; 5:AppMain::g_playerState+0x3f8=20/4"
 stickers         --frames 5000 --touch player --first 330 --seed 7 --poke "5:AppMain::g_playerState+0x3c=0x31c/4; 5:AppMain::g_playerState+0x4c4=0xffffffff0fffffff/8; 5:AppMain::g_playerState+0x50c=0xf7ff/4; 5:AppMain::g_playerState+0x554=1"

@@ -173,6 +173,7 @@ class Phone:
         self.gl_names, self.shaders, self.programs = 0, {}, {}
         self.random = random.Random(1)
         self.threads, self.running, self.error, self.switch = [], None, None, False
+        self.drawn = True
         self.seen, self.busy, self.own_events, self.player = {}, 0, {}, random.Random(options.seed)
         self.load()
 
@@ -816,6 +817,9 @@ class Phone:
     def do_ALooper_pollAll(self):
         """One event after the other, and then -1: the game draws a frame."""
         self.wait()
+        if not self.events and not self.drawn:               # it doesn't draw, for example in the background: time goes on
+            self.next_frame()
+        self.drawn = False
         if self.events:
             kind, value = self.events.pop(0)
             self.event = value
@@ -907,15 +911,24 @@ class Phone:
         return 1
 
     def do_eglSwapBuffers(self):
+        self.drawn = True
+        self.next_frame()
+        return 1
+
+    def next_frame(self):
         self.frame += 1
-        self.write("=== frame %d %s" % (self.frame, self.where()))
+        place = self.where()
+        self.write("=== frame %d %s" % (self.frame, place))
+        self.seen[place] = self.seen.get(place, 0) + 1
+        if place == "Game - -":
+            place = "running through theme %s" % self.theme()
+            self.seen[place] = self.seen.get(place, 0) + 1
         for place, size, value in self.options.pokes.get(self.frame, []):
             name, _, distance = place.partition("+")
             self.uc.mem_write(self.variables[name] + int(distance or "0", 0), value.to_bytes(size, "little"))
-        self.events = self.plan(self.frame)
+        self.events += self.plan(self.frame)                 # the game may draw while it still has events
         if self.options.progress and self.frame % 60 == 0:
             print("  frame %d, %d calls, %d MB" % (self.frame, self.calls, (self.heap - HEAP) >> 20), file=sys.stderr, flush=True)
-        return 1
 
     def where(self):
         """The screen and the page in each layer, by the names of their classes."""
@@ -925,8 +938,13 @@ class Phone:
             thing = self.word(pointer)
             name = str(self.name_of(self.word(thing))) if thing else "-"
             out.append(re.sub(r"^_ZTV(N4Menu)?\d+|E?\+8$", "", name))
-        self.seen[" ".join(out)] = self.seen.get(" ".join(out), 0) + 1
         return " ".join(out)
+
+    def theme(self):
+        """The theme that the player is running through, by its number in Config/PrefabQueue."""
+        game = self.word(self.symbols["_ZN7AppMain7g_pGameE"][0])
+        world = self.word(game + 0x3B0) if game else 0
+        return signed(self.word(world + 0xC8)) if world else "none"
 
     def buttons(self):
         """Where the things are that can be touched on the page in front. Offsets as in include/Menu.h."""
@@ -948,8 +966,16 @@ class Phone:
         return out
 
     def play(self, frame):
-        """--touch player: mostly touches something that can be touched, sometimes anything else."""
+        """--touch player: mostly touches something that can be touched, sometimes anything else.
+        --touch runner: the same until the run begins, and then it only jumps, dashes and ducks."""
         if frame < self.options.first or frame < self.busy:
+            return
+        if self.options.touch == "runner" and self.where() in ("Game - -", "Game MissionOverlay -", "Game InGameTutorial -"):
+            x, y = self.player.randrange(300, 900), self.options.height // 2
+            move = self.player.choice(((0, -250), (0, -250), (0, -250), (0, 250), (250, 0)))
+            self.busy = frame + self.player.choice((14, 25, 40))
+            for at, events in read_steps("%d:swipe %d,%d %d,%d" % (frame, x, y, x + move[0], y + move[1])).items():
+                self.own_events.setdefault(at, []).extend(events)
             return
         r, buttons = self.player, self.buttons()
         chance = r.random()
@@ -969,7 +995,7 @@ class Phone:
             self.own_events.setdefault(at, []).extend(events)
 
     def plan(self, frame):
-        if self.options.touch == "player":
+        if self.options.touch in ("player", "runner"):
             self.play(frame)
             return self.own_events.pop(frame, []) + self.options.events.get(frame, [])
         return list(self.options.events.get(frame, []))
@@ -1514,7 +1540,7 @@ def compare(options):
     options.pokes = read_pokes(options.poke)
     options.fast = fast_functions()
     options.width, options.height = (int(v) for v in options.size.split("x"))
-    options.events = read_steps(options.touch if options.touch != "player" else options.also)
+    options.events = read_steps(options.touch if options.touch not in ("player", "runner") else options.also)
     options.events.setdefault(options.frames, []).append(("quit", 0))
     phones, lists = {}, options.logs or tempfile.mkdtemp()
     os.makedirs(lists, exist_ok=True)
