@@ -1,4 +1,5 @@
 #pragma once
+#include "Advert.h"
 #include "MenuMissionWidgets.h"
 #include "MenuOptionsPage.h"
 #include "MenuPurchase.h"

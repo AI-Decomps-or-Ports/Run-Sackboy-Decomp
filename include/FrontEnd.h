@@ -1,6 +1,6 @@
 #pragma once
 #include "AnimBlend.h"
-#include "MenuPages.h"
+#include "MenuMain.h"
 #include "Screen.h"
 #include "SerialiseObject.h"
 #include "types.h"
@@ -40,7 +40,7 @@ public:
         Config();
     };
 
-    Menu::MainStorage menu;      /* 0x4 */
+    Menu::Main menu;      /* 0x4 */
     Parallax* parallax;          /* 0x35f8 */
     Player* player;              /* 0x35fc */
     /* Requests from the menu pages, handled by UpdateFrame. */

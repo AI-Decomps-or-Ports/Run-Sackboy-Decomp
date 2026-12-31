@@ -75,7 +75,8 @@ struct Results : Page {
     float facebookTimer;         /* 0xb74 */
     char unknownB78[0x48];       /* 0xb78, a text */
     bool unknownBc0;             /* 0xbc0: false if no mission was done, true after the finished missions were shown */
-    UNKNOWN(0xbc1, 0xbc8);
+    UNKNOWN(0xbc1, 0xbc4);
+    int score;                   /* 0xbc4: of the run; Game::UpdateFrame sets it */
     char scoreString[0x10];      /* 0xbc8 */
     int unknownBd8;              /* 0xbd8 */
     UNKNOWN(0xbdc, 0xbe0);

@@ -1,4 +1,5 @@
 #include "MenuPause.h"
+#include "AppMainInline.h"
 
 namespace Menu {
 

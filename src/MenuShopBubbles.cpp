@@ -1,4 +1,5 @@
 #include "MenuShop.h"
+#include "AppMainInline.h"
 
 #include <math.h>
 
@@ -174,8 +175,8 @@ void ShopBubbles::PressedLuckyChest(int chest) {
     else if (chest == 1)
         confirmPage.titleText->SetText(0x20a);
     confirmPage.action = 3;
-        char number[32];
-        int bubbles = 0;
+    char number[32];
+    int bubbles = 0;
     if (AppMain::g_playerState.bubbles < (u32)AppMain::g_pGame->commerce.luckyChestPrice[chest]) {
         confirmPage.kind = 1;
         AppMain::GetCantAffordNeedBubblesString(
@@ -184,7 +185,8 @@ void ShopBubbles::PressedLuckyChest(int chest) {
     } else {
         confirmPage.kind = 0;
         PrintNumber(AppMain::g_pGame->commerce.luckyChestPrice[chest], number);
-int locale = Resource::GetLocale();snprintf(confirmString, sizeof confirmString, GetLoc(chest == 0 ? 0x223 : 0x224, locale), number);
+        int locale = Resource::GetLocale();
+        snprintf(confirmString, sizeof confirmString, GetLoc(chest == 0 ? 0x223 : 0x224, locale), number);
     }
     confirmPage.previewImage->SetImage(items[chest + ITEM_CHEST].image->images[0]);
     confirmPage.questionText->SetText(confirmString);
@@ -199,18 +201,17 @@ int locale = Resource::GetLocale();snprintf(confirmString, sizeof confirmString,
 void ShopBubbles::RefreshUpgrades() {
     for (u32 i = 0; i < 3; i++) {
         u32 level = AppMain::g_playerState.upgradeLevel[UPGRADE_ORDER[i]];
-        ShopItem& item = items[i + ITEM_UPGRADE];
         int pips;
         if (level < 5) {
             SetItemCostString(i + ITEM_UPGRADE, upgradePriceStrings[level], true);
-            Widget* w = item.costText;
+            Widget* w = items[i + ITEM_UPGRADE].costText;
             w->align = ALIGN_RIGHT | ALIGN_BOTTOM;
             w->SetTextAlign(ALIGN_RIGHT | ALIGN_CENTRE_Y);
             w->SetFont(10);
             w->SetImage((Hud::Image)0);
             upgradeTexts[i]->textColour = COLOUR_WHITE;
             if (i == 2)
-                item.image->SetX(items[ITEM_UPGRADE + 1].image->GetPosition().x - 85.0f);
+                items[i + ITEM_UPGRADE].image->SetX(items[ITEM_UPGRADE + 1].image->GetPosition().x - 85.0f);
             pips = level;
         } else {
             if (!(AppMain::g_playerState.flags & FLAG_UPGRADE_COMPLETE)) {
@@ -218,23 +219,24 @@ void ShopBubbles::RefreshUpgrades() {
                 AppMain::g_playerState.dirty = true;
                 AppMain::g_playerState.SaveState();
             }
-            item.costText->SetVisible(true);
-            item.costText->SetText(0x165);
-            item.costText->SetFont(16);
-            item.costText->SetPosition(item.back->GetPosition() + FVec2(0.0f, item.back->GetSize().y * 0.45f));
-            Widget* w = item.costText;
+            items[i + ITEM_UPGRADE].costText->SetVisible(true);
+            items[i + ITEM_UPGRADE].costText->SetText(0x165);
+            items[i + ITEM_UPGRADE].costText->SetFont(16);
+            items[i + ITEM_UPGRADE].costText->SetPosition(items[i + ITEM_UPGRADE].back->GetPosition() + FVec2(0.0f, items[i + ITEM_UPGRADE].back->GetSize().y * 0.45f));
+            Widget* w = items[i + ITEM_UPGRADE].costText;
             w->align = ALIGN_CENTRE_X | ALIGN_BOTTOM;
             w->SetTextAlign(ALIGN_CENTRE_X | ALIGN_BOTTOM);
             w->SetImage((Hud::Image)0);
             pips = 5;
         }
-        item.soldImage->SetVisible(level >= 5);
-        item.costBox->SetVisible(level < 5);
-        item.back->colour = (Colour(COLOUR_ITEM) & 0xffffff) | ((level >= 5 ? 0 : 0xff) << 24);
-        item.back->SetEnabled(level < 5);
-        bubbleImages[i]->SetVisible(level < 5);
-        item.titleText->SetVisible(level < 5);
-        item.saleBox->SetVisible(level < 5);
+        bool available = level < 5;
+        items[i + ITEM_UPGRADE].soldImage->SetVisible(!available);
+        items[i + ITEM_UPGRADE].costBox->SetVisible(available);
+        items[i + ITEM_UPGRADE].back->colour = (Colour(COLOUR_ITEM) & 0xffffff) | ((available ? 0xff : 0) << 24);
+        items[i + ITEM_UPGRADE].back->SetEnabled(available);
+        bubbleImages[i]->SetVisible(available);
+        items[i + ITEM_UPGRADE].titleText->SetVisible(available);
+        items[i + ITEM_UPGRADE].saleBox->SetVisible(available);
         upgradeImages[i]->SetImage((Hud::Image)(pips + 0xe8));
         upgradeImages[i]->SetScale(0.9f);
     }
@@ -861,7 +863,13 @@ __attribute__((used)) inline int ShopBubbles::OnUpdate(float deltaTime) {
         return 0;
     }
 
-    if (page == PAGE_CHESTS) {
+    if (page != PAGE_CHESTS) {
+        if (page == PAGE_BUBBLES)
+            AppMain::g_playerState.stats[94] = 0;
+        advertImage->SetVisible(false);
+        advertButton->SetVisible(false);
+        advertText->SetVisible(false);
+    } else {
         advertCheckTime += deltaTime;
         if (advertCheckTime > 1.0f) {
             advertCheckTime = 0;
@@ -875,17 +883,17 @@ __attribute__((used)) inline int ShopBubbles::OnUpdate(float deltaTime) {
             advertImage->colour = stash.bubbleBox->colour;
             advertText->SetPosition(FVec2(30.0f, stash.heartImage->position.y + stash.heartImage->size.y + 80.0f));
             if (pressedWidget == advertButton)
-                advertButton->colour = stash.bubbleBox->colour & Colour(COLOUR_PINK);
+                advertButton->colour = Colour(COLOUR_PINK) & stash.bubbleBox->colour;
             else
-                advertButton->colour = stash.bubbleBox->colour & Colour(COLOUR_BLUE);
+                advertButton->colour = Colour(COLOUR_BLUE) & stash.bubbleBox->colour;
             float scale;
-            if (advertTime < 2.0f) {
-                scale = advertText->textScale;
-            } else {
+            if (advertTime >= 2.0f) {
                 advertTime += 10.0f;
                 scale = Abs(sinf((advertTime - 2.0f) * 0.01745328f)) * 0.2f + 1.0f;
                 if (advertTime > 362.0f)
                     advertTime = 0;
+            } else {
+                scale = advertText->textScale;
             }
             advertText->SetTextScale(scale);
             advertTime += deltaTime;
@@ -900,12 +908,6 @@ __attribute__((used)) inline int ShopBubbles::OnUpdate(float deltaTime) {
             AppMain::g_playerState.SaveState();
             RefreshChests();
         }
-    } else {
-        if (page == PAGE_BUBBLES)
-            AppMain::g_playerState.stats[94] = 0;
-        advertImage->SetVisible(false);
-        advertButton->SetVisible(false);
-        advertText->SetVisible(false);
     }
     AppMain::SetCustomScreenActive(false);
 
@@ -995,8 +997,8 @@ __attribute__((used)) inline int ShopBubbles::OnUpdate(float deltaTime) {
         }
     }
 
-    bool moreBelow = bottom < scroll.y - 1.0f;
     bool moreAbove = top > scroll.y + 1.0f;
+    bool moreBelow = bottom < scroll.y - 1.0f;
     for (u32 i = 0; i < 4; i++) {
         bool show = false;
         if (i == 0)
@@ -1004,7 +1006,9 @@ __attribute__((used)) inline int ShopBubbles::OnUpdate(float deltaTime) {
         else if (i == 1)
             show = (!scrolling || canScrollY) && moreBelow;
         /* The arrows to the left and right never come up. */
-        if (show && (i & ~1) != 2) {
+        if (i == 2 || i == 3)
+            show = false;
+        if (show) {
             arrowAlphas[i] += 0.075f;
             if (arrowAlphas[i] > 1.0f)
                 arrowAlphas[i] = 1.0f;

@@ -1246,16 +1246,16 @@ void Player::Update(float deltaTime) {
             float range = AppMain::GetGame()->config.guideArrowSafeRange;
             float middle = data.position.y + sackboy.halfHeight;
             if (bubbleHeight > middle + range) {
-                game->guideArrowOn = true;
+                game->showsGuideArrow = true;
                 game->guideArrowUp = true;
             } else if (bubbleHeight < middle - range) {
-                game->guideArrowOn = true;
+                game->showsGuideArrow = true;
                 game->guideArrowUp = false;
             } else {
-                game->guideArrowOn = false;
+                game->showsGuideArrow = false;
             }
         } else {
-            game->guideArrowOn = false;
+            game->showsGuideArrow = false;
         }
         data.bubbleHeightSum = 0.0f;
         data.bubbleHeightCount = 0;
@@ -1266,7 +1266,7 @@ void Player::Update(float deltaTime) {
             data.soundDd8->Stop();
             data.soundDd8 = 0;
         }
-        game->guideArrowOn = false;
+        game->showsGuideArrow = false;
     }
 
     if (data.jumping) {

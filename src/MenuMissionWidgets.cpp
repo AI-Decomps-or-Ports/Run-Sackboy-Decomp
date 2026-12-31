@@ -1,4 +1,5 @@
 #include "MenuMissionWidgets.h"
+#include "AppMainInline.h"
 #include <math.h>
 
 namespace Menu {
@@ -647,14 +648,12 @@ int MissionWidgets::UpdateMissionComplete(float deltaTime, bool tapped, bool aut
     if (state == STATE_PIE) {
         float rotation = pie.widget->rotation;
         float fade = stateTime * 12.0f;
-        u16 alpha;
+        u16 alpha = (int)(fade * 255.0f);
         pie.scale = fade;
         if (fade > 1.0f) {
             pie.scale = sinf(rotation * 10.0f) * 0.1f + 1.0f;
             fade = 1.0f;
             alpha = 255;
-        } else {
-            alpha = (int)(fade * 255.0f);
         }
         pieBack.scale = pie.scale * 1.05f;
         percentText.scale = fade;
@@ -759,11 +758,12 @@ void MissionWidgets::OnUpdate(float deltaTime) {
     float left = 10.0f - half.x;
     float right = half.x - 30.0f;
     float starX = right - 165.0f + starWidth * 2.0f;
+    float top = 70.0f - half.y;
     for (int i = 0; i < MISSIONS; i++) {
         ChallengeText& c = challenges[i];
-        MissionInfo* mission = _GetMission(showFinished ? missionId : AppMain::g_playerState.missions.slots[i].id, 0);
+        MissionInfo* mission = showFinished ? _GetMission(missionId, 0) : _GetMission(AppMain::g_playerState.missions.slots[i].id, 0);
         int stars = mission->stars;
-        float rowY = 70.0f - half.y + i * ROW_HEIGHT + 37.5f;
+        float rowY = top + 37.5f;
         c.skipButton.offset = FVec2(-24.0f - half.x, rowY - 8.0f);
         c.skipImage.offset = c.skipButton.offset + FVec2(7.0f, 0);
         c.doneStamp.offset = FVec2(half.x + 30.0f, rowY - 8.0f);
@@ -773,32 +773,29 @@ void MissionWidgets::OnUpdate(float deltaTime) {
         c.line.offset = FVec2(0, c.tick.offset.y + 37.5f + 2.0f);
         c.starPanel.offset = FVec2(starX, rowY - 10.0f);
         FVec2 star(starX, rowY - 10.0f);
-        switch (stars) {
-            case 1:
-                c.stars[0].offset = star;
-                c.starBacks[0].offset = star;
-                break;
-            case 2:
-                for (int j = 0; j < stars; j++) {
-                    star.x = starWidth * 0.5f + starX + j * starWidth - starWidth;
-                    c.stars[j].offset = star;
-                    c.starBacks[j].offset = star;
+        if (stars == 1) {
+            c.stars[0].offset = star;
+            c.starBacks[0].offset = star;
+        } else if (stars == 2) {
+            for (int j = 0; j < stars; j++) {
+                star.x = starWidth * 0.5f + starX + j * starWidth - starWidth;
+                c.stars[j].offset = star;
+                c.starBacks[j].offset = star;
+            }
+        } else if (stars == 3) {
+            star.y -= starWidth * 0.5f - 2.0f;
+            for (int j = 0; j < stars; j++) {
+                c.stars[j].offset = star;
+                c.starBacks[j].offset = star;
+                if (j == 0) {
+                    star.x += starWidth;
+                } else {
+                    star = star + FVec2(starWidth * 0, starWidth - 2.0f);
+                    star.x -= starWidth * 0.5f;
                 }
-                break;
-            case 3:
-                star.y -= starWidth * 0.5f - 2.0f;
-                for (int j = 0; j < stars; j++) {
-                    c.stars[j].offset = star;
-                    c.starBacks[j].offset = star;
-                    if (j == 0) {
-                        star.x += starWidth;
-                    } else {
-                        star = star + FVec2(starWidth * 0, starWidth - 2.0f);
-                        star.x -= starWidth * 0.5f;
-                    }
-                }
-                break;
+            }
         }
+        top += ROW_HEIGHT;
     }
 
     float fade = (background->scale - 0.25f) * 2.0f;
@@ -806,13 +803,22 @@ void MissionWidgets::OnUpdate(float deltaTime) {
         fade = 1.0f;
     else if (fade < 0)
         fade = 0;
-    u16 alpha = (int)(fade * 255.0f);
+    u16 alpha = (fade * 255.0f);
     u32 colour = (alpha << 24) | 0xffffff;
     background->colour = colour;
     const float FADE_STEP = 0.0375f;
     for (int i = 0; i < MISSIONS; i++) {
         ChallengeText& c = challenges[i];
-        if (c.skipButton.ticks == 1) {
+        if (c.skipButton.ticks == 0) {
+            if (i == 0 || challenges[i - 1].skipAlpha > 0.3f) {
+                c.skipAlpha += FADE_STEP;
+                if (c.skipAlpha >= 1.0f) {
+                    c.skipAlpha = 1.0f;
+                    if (i != 0 || (challenges[1].skipAlpha == 1.0f && challenges[2].skipAlpha == 1.0f))
+                        c.skipButton.ticks = 1;
+                }
+            }
+        } else if (c.skipButton.ticks == 1) {
             if (i == 0 || challenges[i - 1].skipAlpha < 0.7f) {
                 c.skipAlpha -= FADE_STEP;
                 if (c.skipAlpha <= 0) {
@@ -822,15 +828,6 @@ void MissionWidgets::OnUpdate(float deltaTime) {
                         c.skipButton.widget->SetText(c.skipCostString);
                     else
                         c.skipButton.widget->SetText(SKIP_TEXT);
-                }
-            }
-        } else if (c.skipButton.ticks == 0) {
-            if (i == 0 || challenges[i - 1].skipAlpha > 0.3f) {
-                c.skipAlpha += FADE_STEP;
-                if (c.skipAlpha >= 1.0f) {
-                    c.skipAlpha = 1.0f;
-                    if (i != 0 || (challenges[1].skipAlpha == 1.0f && challenges[2].skipAlpha == 1.0f))
-                        c.skipButton.ticks = 1;
                 }
             }
         }
