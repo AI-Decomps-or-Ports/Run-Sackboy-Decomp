@@ -14,6 +14,14 @@ struct FVec3 {
     float x, y, z;
     FVec3() : x(0.0f), y(0.0f), z(0.0f) {}
     FVec3(float newX, float newY, float newZ) : x(newX), y(newY), z(newZ) {}
+    FVec3 operator+(const FVec3& other) const { return FVec3(x + other.x, y + other.y, z + other.z); }
+    FVec3 operator-(const FVec3& other) const { return FVec3(x - other.x, y - other.y, z - other.z); }
+    FVec3 operator*(float scale) const { return FVec3(x * scale, y * scale, z * scale); }
+    FVec3 operator/(float divisor) const { return FVec3(x / divisor, y / divisor, z / divisor); }
+    FVec3& operator+=(const FVec3& other) { x += other.x; y += other.y; z += other.z; return *this; }
+    FVec3& operator-=(const FVec3& other) { x -= other.x; y -= other.y; z -= other.z; return *this; }
+    FVec3& operator*=(float scale) { x *= scale; y *= scale; z *= scale; return *this; }
+    FVec3& operator/=(float divisor) { x /= divisor; y /= divisor; z /= divisor; return *this; }
 };
 struct FVec4 {
     float x, y, z, w;
