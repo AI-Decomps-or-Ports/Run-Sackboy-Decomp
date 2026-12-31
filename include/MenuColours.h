@@ -66,8 +66,14 @@ struct MenuColours {
     char cantAffordText[0x100];  /* 0xf0: written by AppMain::GetCantAffordNeedBubblesString */
     MenuColours();
 };
-/* Weak and hidden: the linker keeps one of it for the whole program, and the files reach it like a static variable. */
-__attribute__((weak, visibility("hidden"))) MenuColours g_menuColours;
+/* The one member of a template exists once in the whole program, and as it is hidden, the files reach it like a static variable. */
+template <int block>
+struct SharedColours {
+    static MenuColours value __attribute__((visibility("hidden")));
+};
+template <int block>
+MenuColours SharedColours<block>::value;
+static MenuColours& g_menuColours = SharedColours<0>::value;
 inline MenuColours::MenuColours() : tether(TETHER_COLOUR_VALUES) {
 #define MENU_COLOUR(name, place, red, green, blue) values[place] = Colour(red, green, blue);
     MENU_COLOUR_LIST_1(MENU_COLOUR)
