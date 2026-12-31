@@ -11,6 +11,7 @@ thread runs only while the first one waits. The archives are not part of this re
 
 usage: tools/play.py folder [--frames 600] [--touch script | --touch player [--seed 1]] [--android43] [--language en] [--country US] [--size 1280x720]
                      [--friends] [--saves folder] [--poke changes] [--reached file] [--only original|ours] [--logs folder]
+       tools/play.py folder --script name    a run from tools/play-scripts.txt
        tools/play.py --reached file      which functions no run with this file has reached
   folder    holds main.25.com.playstation.runsackboyrun.obb and patch.42....obb
   --touch   what the player does, by frame: "300:tap 640,360; 400:swipe 600,400 600,100; 500:down 10,10; 510:up; 520:back;
@@ -18,20 +19,24 @@ usage: tools/play.py folder [--frames 600] [--touch script | --touch player [--s
 Build first with scripts/link.sh."""
 import argparse
 import calendar
+import ctypes
 import itertools
 import json
 import math
 import os
 import random
 import re
+import shlex
 import shutil
 import struct
+import subprocess
 import sys
 import tempfile
 import time
 import zlib
 
 from elftools.elf.elffile import ELFFile
+from unicorn.unicorn_py3.unicorn import uclib
 from unicorn import UC_ARCH_ARM, UC_HOOK_CODE, UC_MODE_ARM, Uc, UcError, arm_const as arm
 
 import build
@@ -45,7 +50,83 @@ STACK, STACK_SIZE = 0x68000000, 0x200000
 REGISTERS = [arm.UC_ARM_REG_R0, arm.UC_ARM_REG_R1, arm.UC_ARM_REG_R2, arm.UC_ARM_REG_R3]
 PC, LR, SP = arm.UC_ARM_REG_PC, arm.UC_ARM_REG_LR, arm.UC_ARM_REG_SP
 SAVED = [arm.UC_ARM_REG_R4 + i for i in range(8)] + [SP, LR] + [arm.UC_ARM_REG_D8 + i for i in range(8)]
-PACKAGE = "com.playstation.runsackboyrun"
+
+
+def quick_registers(uc):
+    """Reads and writes registers with less work than unicorn's own functions; every call of the game needs several."""
+    box = ctypes.c_uint64()
+    place, handle = ctypes.byref(box), uc._uch
+
+    def read(register):
+        box.value = 0
+        uclib.uc_reg_read(handle, register, place)
+        return box.value
+
+    def write(register, value):
+        box.value = value & 0xFFFFFFFFFFFFFFFF
+        uclib.uc_reg_write(handle, register, place)
+    uc.reg_read, uc.reg_write = read, write
+
+
+# The functions that are called most run inside the emulator, which is several times faster. OpenGL calls with nothing but numbers
+# go to a list in its memory, which Python reads now and then.
+FAST, FAST_LIST, FAST_ROOM = 0x58000000, 0x58100000, 0x100000
+FAST_SOURCE = """
+typedef unsigned int u32;
+typedef unsigned char u8;
+#define NEXT (*(u32**)0x58080000)
+#define CALL(name, id) u32 name(u32 a, u32 b, u32 c, u32 d, u32 e, u32 f) { \\
+    u32* p = NEXT; p[0] = id; p[1] = a; p[2] = b; p[3] = c; p[4] = d; p[5] = e; p[6] = f; NEXT = p + 8; \\
+    if (p + 8 >= (u32*)0x58200000) ((void (*)())0x60000000)(); return 0; }
+void* memcpy(void* to, const void* from, u32 size) {
+    u8* a = to; const u8* b = from;
+    if (!(((u32)a | (u32)b) & 3)) for (; size >= 4; size -= 4, a += 4, b += 4) *(volatile u32*)a = *(const u32*)b;
+    for (; size; size--) *(volatile u8*)a++ = *b++;
+    return to; }
+void __aeabi_memcpy(void* to, const void* from, u32 size) { memcpy(to, from, size); }
+void* memset(void* to, int value, u32 size) {
+    u8* a = to; u32 all = (value & 255) * 0x01010101u;
+    if (!((u32)a & 3)) for (; size >= 4; size -= 4, a += 4) *(volatile u32*)a = all;
+    for (; size; size--) *(volatile u8*)a++ = value;
+    return to; }
+void __aeabi_memset(void* to, u32 size, int value) { memset(to, value, size); }
+u32 strlen(const char* text) { u32 n = 0; while (((volatile const char*)text)[n]) n++; return n; }
+int strcmp(const char* a, const char* b) { while (*a && *a == *b) a++, b++; return (u8)*a < (u8)*b ? -1 : (u8)*a > (u8)*b; }
+int tolower(int c) { return c >= 65 && c <= 90 ? c + 32 : c; }
+float sqrtf(float x) { register float y __asm__("s0") = x; __asm__("vsqrt.f32 s0, s0" : "+w"(y)); return y; }
+static double wave(double x, int quarter) {
+    double turns = x * 0.63661977236758134308;
+    if (!(turns < 1e9 && turns > -1e9)) return x - x;
+    int n = (int)(turns < 0 ? turns - 0.5 : turns + 0.5);
+    double r = x - n * 1.57079632679489661923, q = r * r;
+    if ((n + quarter) & 1) r = 1 + q * (-1.0 / 2 + q * (1.0 / 24 + q * (-1.0 / 720 + q * (1.0 / 40320 + q * (-1.0 / 3628800 + q / 479001600)))));
+    else r = r * (1 + q * (-1.0 / 6 + q * (1.0 / 120 + q * (-1.0 / 5040 + q * (1.0 / 362880 + q * (-1.0 / 39916800))))));
+    return (n + quarter) & 2 ? -r : r; }
+float sinf(float x) { return wave(x, 0); }
+float cosf(float x) { return wave(x, 1); }
+u32 glGetError() { return 0; }
+"""
+
+
+def fast_functions():
+    """Compiles them; returns the code and where each function is."""
+    calls = sorted(n for n in GL if GL[n] <= 6)
+    source = FAST_SOURCE + "".join("CALL(%s, %d)\n" % (n, i) for i, n in enumerate(calls))
+    with tempfile.TemporaryDirectory() as folder:
+        path = os.path.join(folder, "fast")
+        open(path + ".c", "w").write(source)
+        env = dict(os.environ, LD_LIBRARY_PATH="toolchain/shim")
+        flags = "-target armv7-none-linux-androideabi -mfloat-abi=softfp -mfpu=neon -marm -O2 -fno-builtin -Wno-everything".split()
+        subprocess.run([build.CLANG[:-2], *flags, "-c", path + ".c", "-o", path + ".o"], check=True, env=env)
+        tools = build.NDK + "/toolchains/arm-linux-androideabi-4.8/prebuilt/linux-x86_64"
+        subprocess.run([tools + "/bin/arm-linux-androideabi-ld", "-Ttext=0x%x" % FAST, "-e", "0", path + ".o", "-o", path,
+                        tools + "/lib/gcc/arm-linux-androideabi/4.8/armv7-a/libgcc.a", "--unresolved-symbols=ignore-all"], check=True)
+        elf = ELFFile(open(path, "rb"))
+        pieces = [(x["sh_addr"], x.data()) for x in elf.iter_sections() if x["sh_flags"] & 2 and x["sh_type"] == "SHT_PROGBITS"]
+        places = {x.name: x["st_value"] for x in elf.get_section_by_name(".symtab").iter_symbols()
+                  if x["st_info"]["type"] == "STT_FUNC" and x["st_info"]["bind"] == "STB_GLOBAL" and "aeabi_" not in x.name
+                  or x.name in ("__aeabi_memcpy", "__aeabi_memset")}
+    return pieces, places, calls
 
 
 class Stop(Exception):
@@ -101,8 +182,13 @@ class Phone:
         uc, symbols = self.uc, list(self.elf.get_section_by_name(".dynsym").iter_symbols())
         top = max(s["p_vaddr"] + s["p_memsz"] for s in self.elf.iter_segments() if s["p_type"] == "PT_LOAD")
         self.top = BASE + top
-        for start, size in ((BASE, top + 0xFFFF), (IMPORTS, 0x10000), (HEAP, HEAP_SIZE), (STACK, 2 * STACK_SIZE), (END, 0x1000)):
+        pieces, self.fast, self.fast_calls = self.options.fast
+        self.stub("@flush")
+        for start, size in ((FAST, FAST_LIST + FAST_ROOM - FAST), (BASE, top + 0xFFFF), (IMPORTS, 0x10000), (HEAP, HEAP_SIZE), (STACK, 2 * STACK_SIZE), (END, 0x1000)):
             uc.mem_map(start, size & ~0xFFF)
+        for address, piece in pieces:
+            uc.mem_write(address, piece)
+        self.put(FAST + 0x80000, FAST_LIST)
         for s in self.elf.iter_segments():
             if s["p_type"] == "PT_LOAD":
                 uc.mem_write(BASE + s["p_vaddr"], s.data())
@@ -124,6 +210,7 @@ class Phone:
                 self.put(place, value)
         uc.reg_write(arm.UC_ARM_REG_C1_C0_2, uc.reg_read(arm.UC_ARM_REG_C1_C0_2) | 0xF << 20)
         uc.reg_write(arm.UC_ARM_REG_FPEXC, 1 << 30)
+        quick_registers(uc)
         uc.hook_add(UC_HOOK_CODE, self.enter, begin=IMPORTS, end=IMPORTS + 0xFFFF)
         self.reached, hooks = set(), {}
         if self.options.reached:
@@ -135,6 +222,8 @@ class Phone:
                 hooks[address] = uc.hook_add(UC_HOOK_CODE, arrive, begin=address, end=address)
 
     def stub(self, name):
+        if name in self.fast:
+            return self.fast[name]
         if name not in self.number:
             self.number[name] = len(self.imports)
             self.imports.append((name, getattr(self, "do_" + name, None)))
@@ -198,11 +287,30 @@ class Phone:
             return "library"
         if IMPORTS <= word < IMPORTS + 8 * len(self.imports):
             return self.imports[(word - IMPORTS) // 8][0]
+        if FAST <= word < FAST_LIST:
+            return next((n for n, place in self.fast.items() if place == word), "system")
         if STACK <= word < STACK + 2 * STACK_SIZE:
             return "stack"                                   # the compiler decides where on it
         return word
 
+    def flush(self):
+        """Takes over the calls that were written down inside the emulator."""
+        end = self.word(FAST + 0x80000)
+        if end > FAST_LIST:
+            lines = []
+            for call, *arguments, _ in struct.iter_unpack("<8I", self.read(FAST_LIST, end - FAST_LIST)):
+                name = self.fast_calls[call]
+                if name == "glVertexAttribPointer":
+                    index, size, kind, normalised, stride, place = arguments
+                    lines.append("%s %d %d %d %d %d %s\n" % (name, index, size, kind, normalised & 255, stride, self.name_of(place)))
+                else:
+                    lines.append(" ".join([name, *map(str, arguments[:GL[name]])]) + "\n")
+            self.calls += len(lines)
+            self.list.writelines(lines)
+            self.put(FAST + 0x80000, FAST_LIST)
+
     def write(self, *parts):
+        self.flush()
         self.calls += 1
         self.list.write(" ".join(str(p) for p in parts) + "\n")
 
@@ -222,6 +330,8 @@ class Phone:
         try:
             if function:
                 result = function()
+            elif name == "@flush":
+                result = self.flush()
             elif name.startswith("@java:"):
                 result = self.java_call(name[6:])
             elif name.startswith("@sound:"):
@@ -1037,10 +1147,6 @@ class Phone:
         self.write("glUniformMatrix4fv", signed(place), count, turned & 255,
                    *["%.9g" % x for x in struct.unpack("<%df" % (16 * count), self.read(values, 64 * count))])
 
-    def do_glVertexAttribPointer(self):
-        index, size, kind, normalised, stride, place = self.arguments(6)
-        self.write("glVertexAttribPointer", index, size, kind, normalised & 255, stride, self.name_of(place))
-
     # Sound: every object is a table of functions that write down their call
 
     def sound_object(self, kind):
@@ -1234,7 +1340,7 @@ GL = {"glActiveTexture": 1, "glBindBuffer": 2, "glBindFramebuffer": 2, "glBindTe
       "glDeleteShader": 1, "glDepthFunc": 1, "glDepthMask": 1, "glDisable": 1, "glDisableVertexAttribArray": 1, "glDrawArrays": 3,
       "glDrawElements": 4, "glEnable": 1, "glEnableVertexAttribArray": 1, "glFramebufferRenderbuffer": 4,
       "glFramebufferTexture2D": 5, "glStencilMask": 1, "glTexParameteri": 3, "glTexParameterf": 3, "glUniform1f": 2,
-      "glUniform1i": 2, "glUniform3f": 4, "glUniform4f": 5, "glUseProgram": 1, "glViewport": 4}
+      "glUniform1i": 2, "glUniform3f": 4, "glUniform4f": 5, "glUseProgram": 1, "glVertexAttribPointer": 6, "glViewport": 4}
 SOUND_INTERFACES = {"SL_IID_ENGINE": "engine", "SL_IID_ENGINECAPABILITIES": "capabilities", "SL_IID_PLAY": "play",
                     "SL_IID_BUFFERQUEUE": "queue", "SL_IID_VOLUME": "volume", "SL_IID_PLAYBACKRATE": "rate",
                     "SL_IID_EFFECTSEND": "effect"}
@@ -1383,10 +1489,30 @@ def main():
     parser.add_argument("--only", choices=list(LIBRARIES))
     parser.add_argument("--logs", help="where to put the two lists of calls (outside the repository)")
     parser.add_argument("--progress", action="store_true")
+    parser.add_argument("--script", help="a run from tools/play-scripts.txt, or all of them, one after the other")
     options = parser.parse_args()
+    if options.script:
+        return scripts(parser, options)
+    return compare(options)
+
+
+def scripts(parser, options):
+    """Runs from the list. Options from the command line that aren't in the list still count."""
+    result = 0
+    for line in open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "play-scripts.txt")):
+        words = shlex.split(line, comments=True)
+        if words and options.script in (words[0], "all"):
+            print("--- " + words[0], flush=True)
+            run = parser.parse_args([options.folder] + words[1:], argparse.Namespace(**dict(vars(options), script=None)))
+            result |= compare(run)
+    return result
+
+
+def compare(options):
     if not options.folder:
         return unreached(options.reached)
     options.pokes = read_pokes(options.poke)
+    options.fast = fast_functions()
     options.width, options.height = (int(v) for v in options.size.split("x"))
     options.events = read_steps(options.touch if options.touch != "player" else options.also)
     options.events.setdefault(options.frames, []).append(("quit", 0))
