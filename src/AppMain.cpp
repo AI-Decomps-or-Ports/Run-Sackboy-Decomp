@@ -746,7 +746,7 @@ bool GetEnableOffscreenRender() {
 
 /** The app goes to the background: pauses the run, or as soon as that is possible after a Save-Me Heart, probably. */
 void EnterBackgroundState() {
-    if (GetPlayer() && GetPlayer()->data.unknownE34 > 0.0f)
+    if (GetPlayer() && GetPlayer()->data.spawnTime > 0.0f)
         g_bAttemptPause = true;
     SetPaused(true);
 }

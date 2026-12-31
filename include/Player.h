@@ -10,8 +10,9 @@ class Ribbon;
 struct Prefab;
 struct World;
 
-enum CostumePart { COSTUME_PART_0, COSTUME_PART_COUNT = 3 };
-enum AnimSet { ANIM_SET_0 };
+enum CostumePart { COSTUME_HEAD, COSTUME_BODY, COSTUME_LEGS, COSTUME_PART_COUNT };
+/** Which animations are loaded with a costume. */
+enum AnimSet { ANIM_SET_0, ANIM_SET_GAMEPLAY = 1, ANIM_SET_FRONTEND = 2 };
 enum DeathType { DEATH_0 };
 
 /** States of the Negativitron, the monster that chases the player. */
@@ -20,12 +21,20 @@ enum NegativitronState {
     NEGATIVITRON_OFF = 7
 };
 
-/** One of the three parts of the costume (probably head, body and legs), and its animations. */
+/** What the fairy of the auto shield does. */
+enum FairyState {
+    FAIRY_COMING = 0,
+    FAIRY_HERE = 1,
+    FAIRY_SHIELD_GIVEN = 2,
+    FAIRY_LEAVING = 3
+};
+
+/** One of the three parts of the costume (head, body and legs), and its animations. */
 struct CostumeData {
     GenericModel* model;     /* 0x0 */
     AnimData anim;           /* 0x4 */
-    int unknown660;          /* 0x660 */
-    int unknown664;          /* 0x664, starts at -1 */
+    int animSet;             /* 0x660, AnimSet */
+    int costume;             /* 0x664, -1 if none */
     int request;             /* 0x668: AsyncFile request, or -1 */
 
     CostumeData() { Clear(); }
@@ -34,8 +43,8 @@ struct CostumeData {
         AnimData empty;
         model = 0;
         anim = empty;
-        unknown660 = 0;
-        unknown664 = -1;
+        animSet = 0;
+        costume = -1;
         request = -1;
     }
 };
@@ -81,37 +90,61 @@ public:
         World* world;                /* 0xdd4 */
         UNKNOWN(0xdd8, 0xe00);
         bool unknownE00;             /* 0xe00 */
-        UNKNOWN(0xe01, 0xe08);
+        UNKNOWN(0xe01, 0xe03);
+        bool unknownE03[2];          /* 0xe03 */
+        bool unknownE05;             /* 0xe05 */
+        bool jetpackOn;              /* 0xe06, probably */
+        UNKNOWN(0xe07, 0xe08);
         bool unknownE08;             /* 0xe08: the level stands still while set */
-        UNKNOWN(0xe09, 0xe0a);
-        bool unknownE0a;             /* 0xe0a: set once the run is over for him, probably */
-        UNKNOWN(0xe0b, 0xe0f);
+        bool unknownE09;             /* 0xe09 */
+        bool unknownE0a;             /* 0xe0a: nothing can hurt him while set */
+        bool unknownE0b;             /* 0xe0b */
+        bool unknownE0c;             /* 0xe0c */
+        bool unknownE0d;             /* 0xe0d */
+        bool unknownE0e;             /* 0xe0e */
         bool unknownE0f;             /* 0xe0f */
         bool unknownE10;             /* 0xe10: the level stands still while set */
-        UNKNOWN(0xe11, 0xe24);
+        UNKNOWN(0xe11, 0xe14);
+        float unknownE14;            /* 0xe14 */
+        float runTime;               /* 0xe18, probably: the auto shield is only offered in the first 3 seconds */
+        UNKNOWN(0xe1c, 0xe24);
         bool stuck;                  /* 0xe24: holds on to a sticky prop */
         bool unknownE25;             /* 0xe25 */
         bool unknownE26;             /* 0xe26 */
         UNKNOWN(0xe27, 0xe2c);
         Prop* standingOn;            /* 0xe2c, probably */
         bool unknownE30;             /* 0xe30: the level stands still while set */
-        float unknownE34;            /* 0xe34 */
+        float spawnTime;             /* 0xe34: seconds until he can run after coming back */
         bool usedContinue;           /* 0xe38 */
-        UNKNOWN(0xe39, 0xe40);
+        UNKNOWN(0xe39, 0xe3a);
+        bool unknownE3a;             /* 0xe3a */
+        bool unknownE3b;             /* 0xe3b */
+        int dashTicks;               /* 0xe3c, probably: frames that the dash still lasts */
         int deathTicks;              /* 0xe40, probably: above 0 while dying */
-        UNKNOWN(0xe44, 0xe78);
+        UNKNOWN(0xe44, 0xe4c);
+        int unknownE4c;              /* 0xe4c */
+        bool unknownE50;             /* 0xe50 */
+        UNKNOWN(0xe51, 0xe5c);
+        int jumpClip;                /* 0xe5c, AnimClipID, probably: chosen at random */
+        UNKNOWN(0xe60, 0xe78);
         float shieldFlash;           /* 0xe78, probably */
         UNKNOWN(0xe7c, 0xe84);
         float speedMax;              /* 0xe84 */
         float warmUp;                /* 0xe88: part of the full speed, after a head start or losing a pickup */
         int pickupCount;             /* 0xe8c */
-        UNKNOWN(0xe90, 0xe94);
+        int lastPickup;              /* 0xe90, CostumePickup */
         float pickupTime[4];         /* 0xe94: seconds left of the glider, the magnet, the zapper (probably) and the jetpack */
         UNKNOWN(0xea4, 0xfb4);
         float shieldTime;            /* 0xfb4: seconds left */
         UNKNOWN(0xfb8, 0xfc4);
-        int autoShieldState;         /* 0xfc4, probably: what the fairy of the auto shield does */
-        UNKNOWN(0xfc8, 0x1144);
+        int autoShieldState;         /* 0xfc4, FairyState */
+        UNKNOWN(0xfc8, 0xfcc);
+        float fairyOffsetX;          /* 0xfcc: from Sackboy; she flies in from the left, and out again */
+        float fairyOffsetY;          /* 0xfd0 */
+        float fairyPhase;            /* 0xfd4: of her bobbing up and down */
+        UNKNOWN(0xfd8, 0xfe0);
+        FVec2 fairyPosition;         /* 0xfe0 */
+        UNKNOWN(0xfe8, 0x1144);
         FVec2 position;              /* 0x1144 */
         FVec2 velocity;              /* 0x114c, per frame */
         GenericModel* negativitronModel;  /* 0x1154 */
@@ -177,7 +210,7 @@ public:
     void Unsticky(Prop* prop);
     void UnloadPrefab(Prefab* prefab);
     void DeadlyTouch(DeathType death);
-    void UseContinue(bool unused);
+    void UseContinue(bool free);
     void CollectPickup(CostumePickup pickup);
     void DumpPickup(CostumePickup pickup);
     void DumpAllPickups();

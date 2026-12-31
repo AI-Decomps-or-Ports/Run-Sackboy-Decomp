@@ -1,4 +1,5 @@
 #pragma once
+#include <string>
 #include <vector>
 
 #include "AnimBlend.h"
@@ -74,6 +75,21 @@ struct Credits {
     u32* file;              /* 0x0: starts with the number of lines */
     CreditsLine* lines;     /* 0x4 */
     void* afterLines;       /* 0x8, probably the text */
+};
+
+/** A fixed list of prefabs to play instead of the queue, probably for testing. Empty in the finished game. */
+struct PrefabSequence {
+    int theme;                       /* 0x0 */
+    int current;                     /* 0x4 */
+    std::vector<std::string> names;  /* 0x8 */
+
+    bool Load(const char* path);
+    void Next() {
+        if (names.size() != 0) {
+            current++;
+            current %= (int)names.size();
+        }
+    }
 };
 
 /** One of the four pieces of level that are loaded at a time; they are used in turn. */
@@ -201,9 +217,8 @@ struct World {
     int creditsLineCount;        /* 0x2698 */
     UNKNOWN(0x269c, 0x26a4);
     LeaderboardManager* leaderboards;  /* 0x26a4 */
-    UNKNOWN(0x26a8, 0x26d4);
-    int testPrefab;              /* 0x26d4: next one of testPrefabs */
-    std::vector<const char*> testPrefabs;  /* 0x26d8: a fixed list to play instead of the queue, probably for testing */
+    UNKNOWN(0x26a8, 0x26d0);
+    PrefabSequence sequence;     /* 0x26d0 */
 
     static PrefabQueue* g_pPrefabQueue;
     static PrefabQueueData g_prefabQueueData;
@@ -253,10 +268,6 @@ struct World {
     float CollideProps(const FVec2& from, const FVec2& to, Prop*& outProp, BoxIntersection* outIntersection, bool unknown,
                        u32 flags);
     void StopPropAudio();
-    void NextTestPrefab() {
-        if (testPrefabs.size() != 0)
-            testPrefab = (testPrefab + 1) % (int)testPrefabs.size();
-    }
     void StartBubbleSequence(int bubbles);
     void CleanUpBubbleSequence();
     void CheckParallaxTextures();

@@ -2,9 +2,11 @@
 /* The parts of the engine that the gameplay code uses. */
 #include "AsyncFile.h"
 #include "Game.h"
+#include "BufferObject.h"
 #include "Pak.h"
-#include "Texture.h"
 #include "SerialiseObject.h"
+#include "Shaders.h"
+#include "Texture.h"
 #include "types.h"
 
 class Player;
@@ -12,7 +14,9 @@ class SerialiseObject;
 struct FrustumClip;
 struct AnimData;
 struct PlayerState;
-namespace Shaders { enum ProgramName { PROGRAM_TILE = 31, PROGRAM_MODEL_BLEND = 38 }; }
+
+/** Each mesh is drawn with the shader for its material, probably. */
+const Shaders::ProgramName PROGRAM_OF_MESH = (Shaders::ProgramName)38;
 
 namespace AsyncFile {
 bool IsReady(int request);
@@ -26,28 +30,6 @@ namespace Resource {
 int RequestFile(const char* path, const char* extension, AsyncFile::Priority priority);
 Pak::File* OpenFile(const char* path);
 }
-
-/** Data that the graphics chip keeps. */
-class BufferObject {
-public:
-    virtual ~BufferObject();
-    void* Lock();
-    void Unlock();
-};
-class VertexBuffer : public BufferObject {
-public:
-    UNKNOWN(0x4, 0x28);
-    VertexBuffer(u32 size, bool dynamic, void* data);
-    virtual ~VertexBuffer();
-    void Enable(int stream, unsigned long offset, u32 attributes);
-};
-class IndexBuffer : public BufferObject {
-public:
-    UNKNOWN(0x4, 0x20);
-    IndexBuffer(u32 size, bool dynamic, void* data);
-    virtual ~IndexBuffer();
-    void Enable();
-};
 
 class GenericMesh {
 public:
@@ -63,6 +45,9 @@ public:
     int unknown290;          /* 0x290 */
     UNKNOWN(0x294, 0x2dc);
     Texture* texture;        /* 0x2dc */
+
+    static int m_metricsIndexCount;
+    static int m_metricsMeshCount;
 
     ~GenericMesh() {
         unknown18[0] = 0;
@@ -89,6 +74,9 @@ public:
     UNKNOWN(0x24, 0x34);
     GenericMesh* meshes;     /* 0x34 */
     Texture** textures;      /* 0x38 */
+    UNKNOWN(0x3c, 0x54);
+    FVec3 boundsMin;         /* 0x54 */
+    FVec3 boundsMax;         /* 0x60 */
 
     /** The models that are still loading. */
     static GenericModel* g_pFirstPending;
@@ -155,11 +143,17 @@ void InitMersenneTwister(u32 seed);
 inline float GetRange(float low, float high) { return (float)(Get() & 0x7fff) * (1.0f / 32767.0f) * (high - low) + low; }
 }
 
+int GetEnableShadowMap();
 u32 StringCrc32(const char* text);
 const char* FindString(u32 hash);
 void LoadAnimClip(AnimData& data, const char* path, AsyncFile::Priority priority);
 
+const char* GetLoc(int stringId, int locale);
+
 namespace Resource {
+enum NotificationMessageType { NOTIFICATION_0, NOTIFICATION_STICKERS };
+int GetLocale();
+void SetupLocalNotification(NotificationMessageType type, int seconds, int value, bool on, const char* format, int value2);
 int GetDevice();
 Texture* LoadTexture(const char* path, bool unknown1, bool unknown2);
 GenericModel* LoadModel(const char* path, bool unknown1, bool unknown2, bool offscreen, AsyncFile::Priority priority);
@@ -176,7 +170,6 @@ public:
     void CheckInitTextures();
     void Render(const Matrix44& matrix, const FVec3& position, float, float, float, float);
 };
-
 
 namespace Menu {
 enum InGameTutorialState { TUTORIAL_STATE_0 };
@@ -208,6 +201,10 @@ void SetCameraFocus(const FVec3& focus);
 void SetCameraPos(const FVec3& position);
 void SetCameraFov(float fovY);
 int GetHeartsNeededToContinue();
+void AddToolTip(const char* text, int icon, AudioFX::ID sound);
+void SetAdvertEvent(bool on);
+void SetLatestSpecialStickerGroupCollected(int group);
+void SetLatestSpecialStickerGroupCompleted(int group);
 Game* GetGame();
 PlayerState* GetPlayerState();
 Player* GetPlayer();
@@ -218,4 +215,5 @@ bool GetCreditsActive();
 bool GetTutorialActive();
 bool GetGameRunning();
 void SetModelMatrix(const Matrix44& matrix, float scale);
+void SetDefaultLights();
 }

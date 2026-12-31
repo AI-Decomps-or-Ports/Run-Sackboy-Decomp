@@ -5,7 +5,7 @@
 
 /** Loads files on a background thread. */
 namespace AsyncFile {
-enum Priority { PRIORITY_0, PRIORITY_1 };
+enum Priority { PRIORITY_0, PRIORITY_1, PRIORITY_2 };
 
 struct QueueItem {
     u32 size;            /* 0x0: size once unpacked; 0 when the slot is free */

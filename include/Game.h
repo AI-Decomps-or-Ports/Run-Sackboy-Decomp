@@ -22,7 +22,15 @@ typedef unsigned long long u64;
 
 class IntroStickers;
 namespace Menu { class InGameTutorial; }
-enum CostumePickup { PICKUP_0 };
+/** Something that Sackboy wears for a while. */
+enum CostumePickup {
+    PICKUP_RANDOM = -1,
+    PICKUP_0 = 0,
+    PICKUP_GLIDER = 0,
+    PICKUP_MAGNET = 1,
+    PICKUP_ZAPPER = 2,           /* probably */
+    PICKUP_JETPACK = 3
+};
 namespace AudioFX { enum ID { ID_0 }; }
 
 /** Prices, all in bubbles. Read from Config/Commerce.txt and from the game's web server. */
