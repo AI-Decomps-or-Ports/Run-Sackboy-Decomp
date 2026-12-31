@@ -73,7 +73,7 @@ def compile_libraries():
 
 def link(libraries):
     done = subprocess.run(
-        [PREBUILT + "/bin/arm-linux-androideabi-ld", "-shared", "--no-undefined", "-soname", "libRSBR.so", "-o", OUT,
+        [PREBUILT + "/bin/arm-linux-androideabi-ld", "-shared", "--no-undefined", "-soname", "libRSBR.so", "-o", OUT + ".new",
          "-L" + SYSTEM, SYSTEM + "/crtbegin_so.o", *sorted(glob.glob("build/*.o")), *libraries,
          # The memory functions come from Android's own small libstdc++.so, as in the original, and std::string from GNU's.
          "-lstdc++", CPP_LIBRARY, "-lc", "-lm", "-llog", "-ldl", "-lGLESv2", "-lEGL", "-lOpenSLES", "-lz", "-landroid",
@@ -81,6 +81,7 @@ def link(libraries):
         capture_output=True, text=True)
     if done.returncode:
         sys.exit(done.stderr)
+    os.replace(OUT + ".new", OUT)                            # at once, since tools/play.py may be running
 
 
 def exports(library):
