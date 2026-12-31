@@ -2,6 +2,8 @@
 /* The parts of the engine that the gameplay code uses. */
 #include "Analytics.h"
 #include "AsyncFile.h"
+#include "Audio.h"
+#include "AudioFX.h"
 #include "BufferObject.h"
 #include "Game.h"
 #include "GenericMesh.h"
@@ -12,6 +14,7 @@
 #include "SerialiseObject.h"
 #include "Shaders.h"
 #include "Texture.h"
+#include "VeryRandom.h"
 #include "types.h"
 
 class Player;
@@ -23,36 +26,6 @@ struct PlayerState;
 namespace Resource {
 int RequestFile(const char* path, const char* extension, AsyncFile::Priority priority);
 Pak::File* OpenFile(const char* path);
-}
-
-class AudioSource {
-public:
-    UNKNOWN(0x0, 0x20);
-    u32 playId;          /* 0x20: differs for every sound played, so that a finished one is not mistaken for a new one */
-
-    void Stop();
-    void SetGain(float gain);
-    void SetPitch(float pitch);
-    bool IsPlaying();
-};
-
-/** The sounds, by number. Named after where they are used. */
-namespace AudioFX {
-AudioSource* Play(ID sound, float gain, float pitch, bool loop, bool unknown);
-void Load(ID group);
-void Release(ID group);
-}
-
-void AudioBeginMusic(const char* path, bool loop);
-
-/** The game's random number generator, a Mersenne Twister. */
-namespace VeryRandom {
-u32 Get();
-void Initialise();
-void InitMersenneTwister(u32 seed);
-
-/** A random number from low to high. */
-inline float GetRange(float low, float high) { return (float)(Get() & 0x7fff) * (1.0f / 32767.0f) * (high - low) + low; }
 }
 
 u32 StringCrc32(const char* text);

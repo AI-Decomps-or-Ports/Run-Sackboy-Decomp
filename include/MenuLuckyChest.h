@@ -1,6 +1,7 @@
 #pragma once
-#include "AppMainInline.h"
+#include "AppMainBase.h"
 #include "MenuRewardPage.h"
+#include "ShopKinds.h"
 
 namespace Menu {
 

@@ -5,14 +5,6 @@
 #include "Particle.h"
 #include "ToolTipManager.h"
 
-namespace AudioFX {
-void Load(ID group);
-void Release(ID group);
-}
-
-void AudioBeginMusic(const char* path, bool loop);
-void AudioStopMusic();
-
 namespace AppMain {
 Particle::Manager* GetParticleSystem();
 void LoadFeTex();

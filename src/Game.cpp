@@ -22,7 +22,7 @@ void PrintNumber(int number, char* outText);
 int GetCachedLocalesFormatDecMark();
 const char* GetLoc(int stringId, int locale);
 namespace Menu {
-class Page;
+struct Page;
 Page* GetPage(u32 layer);
 void Flush(bool immediately, int layer);
 void SetPage(Page* page, int layer);
@@ -55,8 +55,6 @@ float GetTimeInSeconds(u64 time);
 void ResetTouches();
 }
 namespace AsyncFile { int GetPendingCount(); }
-void AudioStopMusic();
-void AudioSetMusicVolume(float volume);
 
 enum { SOUND_120 = 0x78 };
 

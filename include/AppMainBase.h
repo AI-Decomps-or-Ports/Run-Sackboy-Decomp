@@ -2,6 +2,7 @@
 /* What can be known of AppMain without the layout of the screens. The pages that a screen contains include this one, and
  * everything else includes AppMain.h. */
 #include "Analytics.h"
+#include "Audio.h"
 #include "AudioFX.h"
 #include "PlayerState.h"
 #include "types.h"
@@ -21,18 +22,8 @@ class StickerBook;
 class Tether;
 class Texture;
 class ToolTipManager;
-namespace Menu { class NagPage; struct Poppit; }
+namespace Menu { struct NagPage; struct Poppit; }
 namespace Particle { class Manager; }
-
-struct AudioManager {
-    static AudioManager g_audioManager;
-    void Init();
-    void Pause();
-    void Resume();
-    void SetMasterGain(float gain);
-    void Stop();
-    void Release();
-};
 
 namespace Resource {
 void IapRequestProductData();
@@ -70,11 +61,6 @@ void ShowSystemGenericIapError();
 const char* GetLoc(int stringId, int locale);
 int FindLocale(const char* code, bool unknown1, bool unknown2);
 
-
-void AudioPauseMusic();
-void AudioResumeMusic();
-void AudioSetMusicVolume(float volume);
-
 namespace AppMain {
 enum FontStyle { FONT_STYLE_0, FONT_COUNT = 29 };
 
@@ -111,9 +97,9 @@ extern Menu::NagPage* g_pNagPage;
 extern PrimitiveBuffer* g_pPrimBuffer;
 extern Particle::Manager* g_pParticle;
 extern Texture *g_pFrameBuffer, *g_pShadowBuffer, *g_pCopyBuffer;
-extern Font* g_pFont[];
-extern FreeTypeFont* g_pTrueTypeFont[];
-extern int g_trueTypeFontSize[];
+extern Font* g_pFont[FONT_COUNT];
+extern FreeTypeFont* g_pTrueTypeFont[FONT_COUNT];
+extern int g_trueTypeFontSize[FONT_COUNT];
 extern const char* g_nagProduct;
 
 extern bool g_bPerformanceWarning, g_bPerformanceWarningTripped, g_sfxOn, g_bUsedHeart, m_EnableIAPChecking;
@@ -156,7 +142,9 @@ bool OwnsSantaCostume();
 bool GetCreditsActive();
 bool GetPaused();
 void SetPaused(bool pause);
+float GetPickupTime(int pickup, int level);
 void SetRender2d(bool render2d);
+bool ShowNag(int kind);
 bool IsEnteringTransition();
 bool IsInTransition();
 void StartTransition();
