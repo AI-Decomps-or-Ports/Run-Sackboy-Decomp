@@ -5,19 +5,12 @@
 #include <string.h>
 #include <zlib.h>
 
+#include "Obb.h"
 #include "types.h"
 
 /* The original defines all of this inside the class, in a header. EMIT makes the compiler keep a copy of each function, so that it
  * can be compared with the original one; it has no other effect. */
 #define EMIT __attribute__((used))
-
-extern "C" {
-void* Obb_OpenFile(const char* path);
-void Obb_CloseFile(void* file);
-u32 Obb_Read(void* file, void* buffer, u32 size, u32 count);
-int Obb_Seek(void* file, int offset, int origin);
-int Obb_Tell(void* file);
-}
 
 /** The game's archive files (the two OBBs). docs/FORMATS.md describes the layout. */
 struct Pak {
@@ -136,11 +129,11 @@ static EMIT char* Inflate(char* packed, u32 packedSize, u32 size, bool terminate
 class File {
 public:
     union {              /* 0x4 */
-        void* handle;    /* a file of its own */
+        ObbFile* handle; /* a file of its own */
         Archive* archive;  /* inArchive: the archive it is in */
         char* data;      /* inMemory: the data itself */
     };
-    void* ownHandle;     /* 0x8: the archive opened a second time for this file only */
+    ObbFile* ownHandle;  /* 0x8: the archive opened a second time for this file only */
     bool unknownC;       /* 0xc */
     bool inArchive;      /* 0xd */
     bool inMemory;       /* 0xe */
@@ -220,7 +213,7 @@ public:
 
 /** The little that Load and LoadRaw need of a file. Its name is not known: it left no functions of its own. */
 struct RawFile {
-    void* handle;
+    ObbFile* handle;
     u32 size;
     u32 position;
 
@@ -378,7 +371,7 @@ inline u32 Pak::File::Read(void* buffer, u32 size) {
         position += size;
         return size;
     }
-    void* source = ownHandle ? ownHandle : handle;
+    ObbFile* source = ownHandle ? ownHandle : handle;
     Obb_Seek(source, position + start, SEEK_SET);
     u32 count = Obb_Read(source, buffer, 1, size);
     position += count;
@@ -485,7 +478,7 @@ inline u32 Pak::Archive::Read(File* from, void* buffer, u32 size) {
     u32 position = from->position;
     u32 start = from->start;
     if (from->ownHandle) {
-        void* source = from->ownHandle;
+        ObbFile* source = from->ownHandle;
         Obb_Seek(source, position + start, SEEK_SET);
         u32 count = Obb_Read(source, buffer, 1, size);
         from->position += count;
