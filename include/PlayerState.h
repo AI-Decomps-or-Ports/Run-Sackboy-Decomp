@@ -87,7 +87,9 @@ struct PlayerState {
     int unknown38;               /* 0x38, starts at -1 */
     u32 progress;                /* 0x3c, ProgressFlag bits */
     u32 flags;                   /* 0x40, PlayerFlag bits */
-    UNKNOWN(0x44, 0x5c);
+    UNKNOWN(0x44, 0x51);
+    u8 wolfTokens;               /* 0x51: for the wolf costume, found in lucky chests */
+    UNKNOWN(0x52, 0x5c);
     int stats[99];               /* 0x5c, PlayerStat; negative ones are not counted */
     int dailyPlayDay;            /* 0x1e8 */
     int dailyPlayStart;          /* 0x1ec, in seconds since 1970 */
@@ -99,7 +101,7 @@ struct PlayerState {
     UNKNOWN(0x3fc, 0x434);
     u32 hearts;                  /* 0x434: Save-Me Hearts */
     int skipCount;               /* 0x438: missions skipped for bubbles, probably */
-    UNKNOWN(0x43c, 0x440);
+    int nessieTokens;            /* 0x43c: for the owl costume, probably; found in lucky chests */
     u8 costumeWorn[3];          /* 0x440 */
     UNKNOWN(0x443, 0x444);
     u8 costumeOwned[COSTUME_COUNT];      /* 0x444: a bit for each part */

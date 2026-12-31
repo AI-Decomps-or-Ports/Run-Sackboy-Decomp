@@ -18,26 +18,6 @@ static inline bool AreAllPartsDone(const MissionInfo* mission, const MissionSlot
     return true;
 }
 
-/** A widget that moves and grows with another one. */
-struct AttachedWidget {
-    Widget* parent;              /* 0x0 */
-    Widget* widget;              /* 0x4 */
-    FVec2 offset;                /* 0x8, from the parent */
-    float scale;                 /* 0x10 */
-    int ticks;                   /* 0x14, for animations */
-
-    AttachedWidget() : widget(0), scale(1.0f), ticks(0) {}
-    void Update() {
-        widget->SetScale(scale * parent->scale);
-        widget->SetPosition(FVec2(parent->position.x + parent->scale * offset.x, parent->position.y + parent->scale * offset.y));
-    }
-    void Update(u32 colour) {
-        Update();
-        widget->textColour = colour;
-        widget->colour = colour;
-    }
-};
-
 /** The list of the three missions, on the pause menu, before a run and after it. After a run it also shows, one by one, the
     missions that were done. */
 struct MissionWidgets {
@@ -56,8 +36,6 @@ struct MissionWidgets {
         STATE_7 = 7,
         STATE_FINISHED = 8
     };
-    /** What the size of the box does. */
-    enum Phase { PHASE_GROW, PHASE_BOUNCE, PHASE_SHRINK, PHASE_DONE };
 
     /** One mission. */
     struct ChallengeText {
@@ -111,10 +89,10 @@ struct MissionWidgets {
             for (int i = 0; i < LEVEL_STARS; i++)
                 stars[i].widget->SetVisible(visible);
         }
-        void UpdateScalePosAlpha(u32 colour) {
-            text.Update(colour);
+        void UpdateScalePosAlpha(u16 alpha) {
+            text.Update(alpha);
             for (int i = 0; i < LEVEL_STARS; i++)
-                stars[i].Update(colour);
+                stars[i].Update(alpha);
         }
     };
 
@@ -122,9 +100,7 @@ struct MissionWidgets {
     float starTime;              /* 0x4 */
     int starPhase;               /* 0x8 */
     int starIndex;               /* 0xc */
-    float scale;                 /* 0x10, of the box */
-    float scaleSpeed;            /* 0x14 */
-    int phase;                   /* 0x18, Phase */
+    PopAnim box;                 /* 0x10 */
     Widget* background;          /* 0x1c */
     ChallengeText challenges[MISSIONS];  /* 0x20 */
     AttachedWidget titleText;    /* 0x650 */
@@ -157,7 +133,7 @@ struct MissionWidgets {
     int productBubbles;          /* 0xb38 */
     Page* page;                  /* 0xb3c */
 
-    MissionWidgets() : scale(0), scaleSpeed(2.4f), phase(PHASE_GROW) {}
+    MissionWidgets() {}
     void Init(Page* newPage, float x, float y, bool allowSkip, u32 transition, u32 finished);
     void OnBeginEnter(u32 finished);
     void OnUpdate(float deltaTime);
@@ -167,7 +143,7 @@ struct MissionWidgets {
     void SetAllSkipButtonsEnabled(bool enabled);
     void HideSkipBtnOnFinishedMissions();
     void SetShowJustMissions();
-    void UpdateMissionComplete(float deltaTime, bool tapped, bool automatic);
+    int UpdateMissionComplete(float deltaTime, bool tapped, bool automatic);
     bool AdvanceMissionIndex();
     bool HandlePurchase();
 
@@ -195,9 +171,9 @@ struct MissionWidgets {
     }
     /** Starts to let the box grow. */
     void StartGrowing() {
-        scaleSpeed = 2.4f;
-        scale = 0.05f;
-        phase = PHASE_GROW;
+        box.speed = 2.4f;
+        box.scale = 0.05f;
+        box.phase = PopAnim::GROW;
     }
 
     EMIT void SetMissionCompleteState(u32 newState) {
@@ -206,7 +182,7 @@ struct MissionWidgets {
         switch (state) {
             case STATE_LEAVE:
             case STATE_7:
-                phase = PHASE_SHRINK;
+                box.phase = PopAnim::SHRINK;
                 PlaySound(0x52);
                 break;
             case STATE_HIDDEN:
@@ -219,8 +195,8 @@ struct MissionWidgets {
                 completeText.widget->SetVisible(false);
                 percentText.widget->SetVisible(false);
                 titleLine.widget->SetVisible(false);
-                scale = 0;
-                phase = PHASE_DONE;
+                box.scale = 0;
+                box.phase = PopAnim::DONE;
                 break;
             case STATE_APPEAR: {
                 background->SetHeight(136.0f);
@@ -273,7 +249,7 @@ struct MissionWidgets {
                 break;
             case STATE_NEXT:
                 starIndex = 0;
-                phase = PHASE_SHRINK;
+                box.phase = PopAnim::SHRINK;
                 PlaySound(0x52);
                 break;
             case STATE_NEW_MISSIONS: {

@@ -51,11 +51,49 @@ struct MenuColours {
 };
 static MenuColours g_menuColours;
 
+/** Makes a dialog pop up with a little bounce, and shrink again when it goes. */
+struct PopAnim {
+    enum Phase { GROW, BOUNCE, SHRINK, DONE };
+    float scale;
+    float speed;
+    int phase;                   /* Phase */
+
+    PopAnim() : scale(0), speed(2.4f), phase(GROW) {}
+    /** Returns whether it has finished. */
+    bool Update(float deltaTime) {
+        switch (phase) {
+            case GROW:
+                scale += speed * deltaTime;
+                if (!(scale > 1.0f))
+                    break;
+                phase = BOUNCE;
+                /* fallthrough */
+            case BOUNCE:
+                scale += speed * deltaTime;
+                speed -= deltaTime * 18.0f;
+                if (scale < 1.0f) {
+                    scale = 1.0f;
+                    speed = 2.4f;
+                    phase = DONE;
+                }
+                break;
+            case SHRINK:
+                scale -= speed * deltaTime;
+                if (scale <= 0.05f) {
+                    scale = 0.05f;
+                    phase = DONE;
+                }
+                break;
+        }
+        return phase == DONE;
+    }
+};
+
 /** Index into MenuColours::values. */
 enum MenuColour {
     COLOUR_BLUE,                 /* a button */
     COLOUR_PINK,                 /* a button that is being pressed */
-    COLOUR_SKIP = 2,             /* the button that skips a mission */
+    COLOUR_SPECIAL = 2,          /* the buttons that skip a mission and take a reward */
     COLOUR_OFFER = 6             /* texts of a sale */
 };
 static inline const u32& Colour(MenuColour colour) { return g_menuColours.values[colour]; }
@@ -90,6 +128,27 @@ const u32 COLOUR_WHITE = 0xffffffff;
 const u32 COLOUR_BLACK = 0xff000000;
 
 enum AwardAnimHighlightType { HIGHLIGHT_0, HIGHLIGHT_BUBBLES, HIGHLIGHT_WHOLE };
+
+/** A widget that moves and grows with another one. */
+struct AttachedWidget {
+    Widget* parent;              /* 0x0 */
+    Widget* widget;              /* 0x4 */
+    FVec2 offset;                /* 0x8, from the parent */
+    float scale;                 /* 0x10 */
+    int ticks;                   /* 0x14, for animations */
+
+    AttachedWidget() : widget(0), scale(1.0f), ticks(0) {}
+    void Update() {
+        widget->SetScale(scale * parent->scale);
+        widget->SetPosition(FVec2(parent->position.x + parent->scale * offset.x, parent->position.y + parent->scale * offset.y));
+    }
+    void Update(u16 alpha) {
+        Update();
+        u32 colour = (alpha << 24) | 0xffffff;
+        widget->textColour = colour;
+        widget->colour = colour;
+    }
+};
 
 /** Lets a picture light up for a second. */
 struct AwardAnimHighlight {

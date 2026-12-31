@@ -44,18 +44,17 @@ void MissionWidgets::ChallengeText::SetVisible(bool visible, u32 mission) {
 
 /** Moves everything with the box. The skip button changes between "skip" and the price. */
 void MissionWidgets::ChallengeText::UpdateScalePosAlpha(u16 alpha) {
-    u32 colour = (alpha << 24) | 0xffffff;
-    text.Update(colour);
-    progress.Update(colour);
-    tick.Update(colour);
+    text.Update(alpha);
+    progress.Update(alpha);
+    tick.Update(alpha);
     for (int i = 0; i < MAX_STARS; i++) {
-        starBacks[i].Update(colour);
-        stars[i].Update(colour);
+        starBacks[i].Update(alpha);
+        stars[i].Update(alpha);
     }
     line.Update();
     line.widget->colour = (alpha << 24) | LINE_COLOUR;
-    doneStamp.Update(colour);
-    starPanel.Update(colour);
+    doneStamp.Update(alpha);
+    starPanel.Update(alpha);
     if (skipButton.widget->flags & WIDGET_VISIBLE) {
         PrintNumber(AppMain::CalcSkipCost(), skipCostString);
         float width = skipButton.widget->textSize.x;
@@ -72,7 +71,7 @@ void MissionWidgets::ChallengeText::UpdateScalePosAlpha(u16 alpha) {
         if (otherWidth > width)
             width = otherWidth;
         skipButton.widget->SetWidth(width + 30.0f);
-        skipButton.Update(colour);
+        skipButton.Update(alpha);
         float fade = skipAlpha;
         skipImage.Update();
         u32 fadeColour = ((int)(fade * 255.0f) << 24) | 0xffffff;
@@ -83,7 +82,7 @@ void MissionWidgets::ChallengeText::UpdateScalePosAlpha(u16 alpha) {
             skipButton.widget->colour = Colour(COLOUR_PINK);
             skipImage.scale = 0.4f;
         } else {
-            skipButton.widget->colour = Colour(COLOUR_SKIP);
+            skipButton.widget->colour = Colour(COLOUR_SPECIAL);
             skipImage.scale = 0.5f;
         }
         if (skipButton.widget->stringId == SKIP_TEXT) {
@@ -171,7 +170,7 @@ void MissionWidgets::Init(Page* newPage, float x, float y, bool allowSkip, u32 t
         w->SetVisible(false);
         w->SetFont(1);
         w->SetFlag(WIDGET_TOUCH_BOX);
-        w->colour = Colour(COLOUR_SKIP);
+        w->colour = Colour(COLOUR_SPECIAL);
         c.skipButton.widget = w;
         PrintNumber(AppMain::CalcSkipCost(), c.skipCostString);
         c.skipButton.widget->SetText(c.skipCostString);
@@ -294,7 +293,7 @@ void MissionWidgets::Init(Page* newPage, float x, float y, bool allowSkip, u32 t
     percentText.parent = background;
     levelInfo.Init(page, background, transition);
     anyDone = false;
-    phase = PHASE_DONE;
+    box.phase = PopAnim::DONE;
     skipRequested = false;
     continuePressed = false;
     SetAllSkipButtonsEnabled(false);
@@ -524,8 +523,8 @@ void MissionWidgets::OnBeginEnter(u32 finished) {
         completeText.widget->SetVisible(false);
         percentText.widget->SetVisible(false);
         if (state != STATE_NEW_MISSIONS && state != STATE_LEAVE) {
-            scale = 1.0f;
-            phase = PHASE_DONE;
+            box.scale = 1.0f;
+            box.phase = PopAnim::DONE;
             continuePressed = false;
             continueButton->SetVisible(false);
         }
@@ -588,55 +587,31 @@ void MissionWidgets::OnBeginEnter(u32 finished) {
     anyDone = doneCount > 0;
 }
 
-/** Runs the show of finished missions. In automatic mode a tap goes on, otherwise the button. */
-void MissionWidgets::UpdateMissionComplete(float deltaTime, bool tapped, bool automatic) {
-    int oldPhase = phase;
-    bool phaseDone = false;
-    if (phase == PHASE_GROW) {
-        scale += scaleSpeed * deltaTime;
-        if (scale > 1.0f)
-            phase = PHASE_BOUNCE;
-    }
-    if (phase == PHASE_BOUNCE) {
-        scale += scaleSpeed * deltaTime;
-        scaleSpeed += deltaTime * -18.0f;
-        if (scale < 1.0f) {
-            scale = 1.0f;
-            scaleSpeed = 2.4f;
-            phase = PHASE_DONE;
-            phaseDone = true;
-        }
-    } else if (phase == PHASE_SHRINK) {
-        scale -= scaleSpeed * deltaTime;
-        if (scale <= 0.05f) {
-            scale = 0.05f;
-            phase = PHASE_DONE;
-            phaseDone = true;
-        }
-    } else {
-        phaseDone = phase == PHASE_DONE;
-    }
-    background->SetScale(scale);
-    bool justDone = phaseDone && oldPhase != PHASE_DONE;
+/** Runs the show of finished missions. In automatic mode a tap goes on, otherwise the button.
+    Returns the State. */
+int MissionWidgets::UpdateMissionComplete(float deltaTime, bool tapped, bool automatic) {
+    int oldPhase = box.phase;
+    bool phaseDone = box.Update(deltaTime);
+    background->SetScale(box.scale);
+    bool justDone = phaseDone && oldPhase != PopAnim::DONE;
 
     if (state == STATE_APPEAR) {
         if (skipPie) {
-            float alpha = (scale - 0.25f) * 2.0f;
-            if (alpha > 1.0f)
-                alpha = 1.0f;
-            else if (alpha < 0)
-                alpha = 0;
+            float fade = (box.scale - 0.25f) * 2.0f;
+            if (fade > 1.0f)
+                fade = 1.0f;
+            else if (fade < 0)
+                fade = 0;
             background->SetHeight(220.0f);
-            pie.scale = 1.0f;
             pieBack.scale = 1.05f;
+            pie.scale = 1.0f;
             percentText.scale = 1.0f;
             completeText.scale = 1.0f;
-            u32 colour = ((int)(alpha * 255.0f) << 24) | 0xffffff;
-            pie.Update();
-            pie.widget->textColour = colour;
+            u16 alpha = (int)(fade * 255.0f);
+            pie.Update(alpha);
             pie.widget->colour = PIE_COLOUR;
-            completeText.Update(colour);
-            percentText.Update(colour);
+            completeText.Update(alpha);
+            percentText.Update(alpha);
             pie.widget->SetRotation(0);
             pie.widget->SetVisible(true);
             completeText.widget->SetVisible(true);
@@ -672,7 +647,7 @@ void MissionWidgets::UpdateMissionComplete(float deltaTime, bool tapped, bool au
     if (state == STATE_PIE) {
         float rotation = pie.widget->rotation;
         float fade = stateTime * 12.0f;
-        int alpha;
+        u16 alpha;
         pie.scale = fade;
         if (fade > 1.0f) {
             pie.scale = sinf(rotation * 10.0f) * 0.1f + 1.0f;
@@ -688,9 +663,8 @@ void MissionWidgets::UpdateMissionComplete(float deltaTime, bool tapped, bool au
         pieBack.Update();
         pie.widget->colour = PIE_COLOUR;
         pieBack.widget->colour = PIE_BACK_COLOUR;
-        u32 colour = (alpha << 24) | 0xffffff;
-        completeText.Update(colour);
-        percentText.Update(colour);
+        completeText.Update(alpha);
+        percentText.Update(alpha);
         rotation -= deltaTime;
         if (rotation <= 0) {
             rotation = 0;
@@ -712,23 +686,23 @@ void MissionWidgets::UpdateMissionComplete(float deltaTime, bool tapped, bool au
                     if (starIndex == -1)
                         starIndex = 0;
                     challenges[0].stars[starIndex].widget->SetVisible(false);
-                    starTime = 0;
                     starPhase = 1;
+                    starTime = 0;
                 }
                 break;
             case 1:
                 starProgress += deltaTime * 3.0f;
                 if (starProgress >= 1.0f) {
                     missionStars--;
-                    starTime = 0;
                     starPhase = 2;
+                    starTime = 0;
                     starProgress = 0;
                 }
                 break;
             case 2:
                 state = STATE_7;
                 stateTime = 0;
-                phase = PHASE_SHRINK;
+                box.phase = PopAnim::SHRINK;
                 PlaySound(0x52);
                 starTime = 0;
                 starPhase = 3;
@@ -746,7 +720,10 @@ void MissionWidgets::UpdateMissionComplete(float deltaTime, bool tapped, bool au
     }
     if (state == STATE_NEW_MISSIONS) {
         if (!automatic) {
-            continueButton->colour = page->pressedWidget == continueButton ? Colour(COLOUR_PINK) : Colour(COLOUR_BLUE);
+            if (page->pressedWidget == continueButton)
+                continueButton->colour = Colour(COLOUR_PINK);
+            else
+                continueButton->colour = Colour(COLOUR_BLUE);
             continueButton->SetVisible(true);
         }
         if (continuePressed || (automatic && tapped)) {
@@ -754,7 +731,7 @@ void MissionWidgets::UpdateMissionComplete(float deltaTime, bool tapped, bool au
             continuePressed = false;
             state = STATE_LEAVE;
             stateTime = 0;
-            phase = PHASE_SHRINK;
+            box.phase = PopAnim::SHRINK;
             PlaySound(0x52);
         }
     }
@@ -763,6 +740,7 @@ void MissionWidgets::UpdateMissionComplete(float deltaTime, bool tapped, bool au
     if (state == STATE_7 && justDone)
         SetMissionCompleteState(STATE_HIDDEN);
     stateTime += deltaTime;
+    return state;
 }
 
 /** Puts everything in its place in the box and animates the stamps and skip buttons. */
@@ -828,7 +806,7 @@ void MissionWidgets::OnUpdate(float deltaTime) {
         fade = 1.0f;
     else if (fade < 0)
         fade = 0;
-    u32 alpha = (u32)(int)(fade * 255.0f);
+    u16 alpha = (int)(fade * 255.0f);
     u32 colour = (alpha << 24) | 0xffffff;
     background->colour = colour;
     const float FADE_STEP = 0.0375f;
@@ -862,20 +840,20 @@ void MissionWidgets::OnUpdate(float deltaTime) {
 
     titleText.offset = FVec2(left, 10.0f - half.y);
     titleLine.offset = FVec2(0, titleText.offset.y + 50.0f);
-    titleText.Update(colour);
-    titleLine.Update(colour);
+    titleText.Update(alpha);
+    titleLine.Update(alpha);
     if (state != STATE_GROW && state != STATE_PIE) {
         pie.Update();
         pieBack.Update();
         pie.widget->colour = (alpha << 24) | (PIE_COLOUR & 0xffffff);
         pieBack.widget->colour = (alpha << 24) | (PIE_BACK_COLOUR & 0xffffff);
-        completeText.Update(colour);
-        percentText.Update(colour);
+        completeText.Update(alpha);
+        percentText.Update(alpha);
     }
     if (levelInfo.text.widget->flags & WIDGET_VISIBLE) {
         titleText.widget->SetVisible(false);
         levelInfo.text.offset = titleText.offset + FVec2(0, 20.0f);
-        levelInfo.UpdateScalePosAlpha(colour);
+        levelInfo.UpdateScalePosAlpha(alpha);
     }
 
     Widget* stamp = challenges[0].doneStamp.widget;
