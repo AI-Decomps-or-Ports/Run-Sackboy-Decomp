@@ -8,9 +8,13 @@ struct AnimClip {
     int firstFrame;      /* 0x0 */
     int frameCount;      /* 0x4 */
     float unknown8;      /* 0x8, starts at 0.01 */
-    int unknownC;        /* 0xc */
+    bool loops;          /* 0xc, probably */
+    bool unknownD;       /* 0xd */
+    bool unknownE;       /* 0xe */
+    bool unknownF;       /* 0xf */
 
-    AnimClip() : firstFrame(0), frameCount(0), unknown8(0.01f), unknownC(0) {}
+    AnimClip()
+        : firstFrame(0), frameCount(0), unknown8(0.01f), loops(false), unknownD(false), unknownE(false), unknownF(false) {}
 };
 
 /** Where a bone is in one frame. */
@@ -54,13 +58,34 @@ struct AnimData : AnimClips {
                 return i;
         return -1;
     }
+
+    void Release() {
+        if (bones) {
+            delete[] bones;
+            bones = 0;
+        }
+    }
 };
 
 /** Animations by number. The names are the ones the code makes clear; the rest have none yet. */
 enum AnimClipID {
     ANIM_CLIP_RUN = 6,             /* probably: what Sackboy starts with in a run */
+    ANIM_CLIP_FRONT_END = 38,      /* what Sackboy does in the main menu */
     ANIM_CLIP_NEGATIVITRON_ROAR = 71,
     ANIM_CLIP_NEGATIVITRON_IDLE = 73,
+    ANIM_CLIP_CHEST_0 = 78,        /* the first chest: waiting, opening, open */
+    ANIM_CLIP_CHEST_0_OPEN = 79,
+    ANIM_CLIP_CHEST_0_OPENED = 80,
+    ANIM_CLIP_CHEST_1 = 81,        /* the same for the second */
+    ANIM_CLIP_CHEST_1_OPEN = 82,
+    ANIM_CLIP_CHEST_1_OPENED = 83,
+    ANIM_CLIP_SPRAY = 86,
+    ANIM_CLIP_CONFETTI_0 = 87,
+    ANIM_CLIP_CONFETTI_1 = 88,
+    ANIM_CLIP_FIREWORKS = 89,
+    ANIM_CLIP_90 = 90,
+    ANIM_CLIP_GODRAYS = 91,
+    ANIM_CLIP_PRIZE_0 = 92,        /* and one more for each prize */
     ANIM_CLIP_NONE = 102,
     ANIM_CLIP_COUNT = 102
 };
@@ -109,9 +134,9 @@ public:
 
     /** Sets how many ticks a frame takes, as a power of two. */
     void SetSubFrames(int shift) {
-        subFrameScale = 1.0f / (float)(1 << shift);
         subFrameShift = shift;
         subFrameMask = (1 << shift) - 1;
+        subFrameScale = 1.0f / (float)(1 << shift);
     }
 
     /** Blends into an animation from its start. If it is playing already, that needs restart. */

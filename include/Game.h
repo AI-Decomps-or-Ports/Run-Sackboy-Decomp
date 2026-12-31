@@ -23,7 +23,7 @@ typedef unsigned long long u64;
 class IntroStickers;
 namespace Menu { class InGameTutorial; }
 enum CostumePickup { PICKUP_0 };
-namespace AudioFX { enum ID { ID_0 }; }
+namespace AudioFX { enum ID { ID_0, MENU = 0x1b }; }  /* MENU stands for a group of sounds */
 
 /** Prices, all in bubbles. Read from Config/Commerce.txt and from the game's web server. */
 struct CommerceConfig : public SerialiseObject {

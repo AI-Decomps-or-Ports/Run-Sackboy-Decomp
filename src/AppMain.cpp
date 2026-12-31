@@ -355,7 +355,7 @@ void TriggerPrizeOn(ChestReward reward) {
 
 int GetChestAnimState() {
     if (g_pFrontEnd)
-        return g_pFrontEnd->chestAnimState;
+        return g_pFrontEnd->chestState;
     return -1;
 }
 

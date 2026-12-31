@@ -5,6 +5,6 @@
 namespace Menu {
 class Page;
 #define MENU_PAGE(Name, size) class Name { public: Name(); char unknown_0[size]; }
-MENU_PAGE(Main, 0x35f8);
+MENU_PAGE(Main, 0x35f4);
 #undef MENU_PAGE
 }

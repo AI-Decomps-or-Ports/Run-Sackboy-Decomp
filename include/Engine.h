@@ -134,6 +134,8 @@ public:
 /** The sounds, by number. Named after where they are used. */
 namespace AudioFX {
 AudioSource* Play(ID sound, float gain, float pitch, bool loop, bool unknown);
+void Load(ID group);
+void Release(ID group);
 }
 
 void AudioBeginMusic(const char* path, bool loop);
@@ -141,6 +143,23 @@ void AudioBeginMusic(const char* path, bool loop);
 namespace Particle {
 class Manager {
 public:
+    UNKNOWN(0x0, 0x160);
+    /* Where falling particles such as the snow are, across the screen and along the road. */
+    FVec2 areaMin;       /* 0x160 */
+    FVec2 areaMax;       /* 0x168 */
+    FVec2 areaSize;      /* 0x170 */
+
+    void SetAreaMin(const FVec2& position) {
+        areaMin = position;
+        areaSize.x = areaMax.x - areaMin.x;
+        areaSize.y = areaMax.y - areaMin.y;
+    }
+    void SetAreaMax(const FVec2& position) {
+        areaMax = position;
+        areaSize.x = areaMax.x - areaMin.x;
+        areaSize.y = areaMax.y - areaMin.y;
+    }
+    void Reset();
     int Add(u32 effect, const FVec3& position, const FVec3& velocity, int count);
 };
 }
@@ -205,6 +224,7 @@ void WhiteOut();
 void SetShadowSize(float halfX, float halfY);
 void SetLightDirection(const FVec3& direction, const FVec3& focus);
 void SetCameraFocus(const FVec3& focus);
+void SetCameraUp(const FVec3& up);
 void SetCameraPos(const FVec3& position);
 void SetCameraFov(float fovY);
 int GetHeartsNeededToContinue();

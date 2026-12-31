@@ -26,7 +26,12 @@ public:
 /** The string between Sackboy and the menu. */
 class Tether {
 public:
-    UNKNOWN(0x0, 0x14);
+    UNKNOWN(0x0, 0x4);
+    /* How it moves. Their meaning is unknown. */
+    float unknown4;      /* 0x4 */
+    float unknown8;      /* 0x8 */
+    float unknownc;      /* 0xc */
+    float unknown10;     /* 0x10 */
     FVec4 rgba;          /* 0x14 */
     FVec3 start;         /* 0x24 */
     UNKNOWN(0x30, 0x6c);
@@ -39,6 +44,12 @@ public:
     BezierMesh* mesh;    /* 0x1bc */
 
     ~Tether();
+    void SetPhysics(float a, float b, float c, float d) {
+        unknown4 = a;
+        unknown8 = b;
+        unknownc = c;
+        unknown10 = d;
+    }
     void SetRgba(const FVec4& value);
     const FVec4& GetRgba() const;
     void SetStartPos(const FVec3& position);
