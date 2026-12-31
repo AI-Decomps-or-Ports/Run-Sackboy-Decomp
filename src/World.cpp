@@ -1348,7 +1348,7 @@ void World::LoadPrefabSlot(int slot, bool async) {
         previous = 3;
     PrefabSlot& into = slots[slot];
     const PrefabTheme* current = &g_prefabQueueData.themes[queueTheme];
-    const PrefabGroup* group = &g_prefabQueueData.groups[g_prefabQueueData.indices[current->firstGroup + queueGroup]];
+    const PrefabGroup* group = &g_prefabQueueData.groups[g_prefabQueueData.Indices(current->firstGroup)[queueGroup]];
     u32 prefabCount = group->prefabCount;
     float jetpackTime = player->data.pickupTime[PICKUP_JETPACK];
     bool jetpack = false;
@@ -1368,7 +1368,7 @@ void World::LoadPrefabSlot(int slot, bool async) {
 
     char path[128];
     if (sequence.names.size() != 0) {
-        sprintf(path, "Prefabs/%s/%s.pfb", g_prefabQueueData.Text(g_prefabQueueData.themes[sequence.theme].name),
+        sprintf(path, "Prefabs/%s/%s.pfb", g_prefabQueueData.Text(g_prefabQueueData.themes[queueTheme].name),
                 sequence.names[sequence.current].c_str());
         sequence.current++;
         sequence.current %= (int)sequence.names.size();
@@ -1418,7 +1418,7 @@ void World::LoadPrefabSlot(int slot, bool async) {
         }
     } else {
         into.newTheme = newTheme;
-        const int* prefabs = &g_prefabQueueData.indices[group->firstPrefab];
+        const int* prefabs = g_prefabQueueData.Indices(group->firstPrefab);
         into.name = g_prefabQueueData.Text(g_prefabQueueData.prefabs[prefabs[into.prefabIndex]].name);
         sprintf(path, "Prefabs/%s.pfb", into.name);
         into.prefab =

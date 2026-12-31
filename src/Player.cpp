@@ -24,10 +24,10 @@
 CostumeData Player::m_costumeData[COSTUME_PART_COUNT];
 CostumeData Player::m_costumeDataAsync[COSTUME_PART_COUNT];
 GenericModel* Player::m_pModelPickup[4];
-int Player::m_tetherTransformIndexRight;
-int Player::m_tetherTransformIndexLeft;
-int Player::m_gliderTransformIndex;
-int Player::m_jetpackTransformIndex;
+int Player::m_tetherTransformIndexRight = -1;
+int Player::m_tetherTransformIndexLeft = -1;
+int Player::m_gliderTransformIndex = -1;
+int Player::m_jetpackTransformIndex = -1;
 int Player::Data::m_pickupTransform[4];
 
 /** Stops the loading of a part of the costume. */

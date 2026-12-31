@@ -76,7 +76,7 @@ void AudioResumeMusic();
 void AudioSetMusicVolume(float volume);
 
 namespace AppMain {
-enum FontStyle { FONT_STYLE_0 };
+enum FontStyle { FONT_STYLE_0, FONT_COUNT = 29 };
 
 /** Numbers of the screens for SetUpdateHandler. */
 enum UpdateHandlerId { HANDLER_FRONT_END = 0, HANDLER_GAME = 1, HANDLER_STICKER_BOOK = 2 };

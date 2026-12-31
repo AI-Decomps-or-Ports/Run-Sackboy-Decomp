@@ -13,7 +13,7 @@
 #include "SerialiseObject.h"
 #include "Texture.h"
 
-extern bool g_bPreInitPakOK;
+bool g_bPreInitPakOK = true;
 const char* GetLocIsoCode(int locale);
 namespace AppMain {
 PlayerState* GetPlayerState();
@@ -42,6 +42,17 @@ inline u32 Get32() {
     return (low & 0xffff) | (Get() << 16);
 }
 }
+
+const char* GameConfig::kDefaultReportCode = "no_code";
+bool GameConfig::g_bRequestPending, GameConfig::g_bRequestAdvertPending, GameConfig::g_bRequestAdvertCatalogPending;
+bool GameConfig::g_bProcessingComplete;
+RemoteConfig GameConfig::g_config;
+Advert::Catalog GameConfig::g_advertCatalog;
+bool GameConfig::g_bAdvertDownloaded[Advert::Catalog::MAX_ADVERTS];
+int GameConfig::g_pendingAdvertIndex;
+Texture* GameConfig::g_pCurrentAdvertTexture;
+u32 GameConfig::g_pCurrentAdvertSize;
+char* GameConfig::g_pCurrentAdvertData;
 
 /** Compares the first characters of two texts; upper and lower case are the same. */
 static inline bool IsSameText(const char* a, const char* b, u32 count = 0x7fffffff) {

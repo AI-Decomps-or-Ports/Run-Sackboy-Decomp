@@ -187,13 +187,8 @@ float Prefab::GetCollisionPos(const FVec2& from, const FVec2& to, Prop*& outProp
         result = sqrtf(distance);
         if (outProp && unknown) {
             PrefabPropBehaviourData* data = outProp->CurrentBehaviour();
-            if (data && data->kind == BEHAVIOUR_BOUNCE_PAD) {
-                if (side == 1)
-                    outProp->swell = 1.5f;
-            } else {
-                outProp = 0;
-                result = -10000.0f;
-            }
+            if (data && data->kind == BEHAVIOUR_BOUNCE_PAD && side == 1)
+                outProp->swell = 1.5f;
         }
     } else {
         outProp = 0;
@@ -281,7 +276,7 @@ void PrefabMesh::Init(Pak::File* file, int columns, bool alternative, bool async
 }
 
 /** Draws the ground between two steps, and the seams over it. Tile 1 is electric and tile 43 is goo. */
-void PrefabMesh::Render(int from, int to, bool electricDisabled) {
+void PrefabMesh::Render(int from, int to, bool electricOn) {
     from = from & ~63;
     if (from >= rangeCount)
         return;
@@ -298,7 +293,7 @@ void PrefabMesh::Render(int from, int to, bool electricDisabled) {
     int count = end - start * 3;
     if (count > 0) {
         Shaders::ProgramName name;
-        if (tile == 1 && !electricDisabled)
+        if (tile == 1 && electricOn == true)
             name = Shaders::PREFAB_VERTEX_ELECTRIC;
         else if (tile == 43)
             name = Shaders::PREFAB_VERTEX_GOO;

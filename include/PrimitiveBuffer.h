@@ -248,7 +248,8 @@ public:
                         uvs[i * 3 + 2], colour, colour, colour);
     }
 
-    /** Cuts a triangle off at the clip rectangle. Returns how many triangles are left. */
+    /** Cuts a triangle off at the clip rectangle. Returns how many triangles are left.
+     *  ORIGINAL BEHAVIOR: the results are not set when nothing is left after the first three edges. */
     EMIT int ClipTri(const FVec2& p0, const FVec2& p1, const FVec2& p2, const FVec2*& outPositions, const FVec2& uv0,
                      const FVec2& uv1, const FVec2& uv2, const FVec2*& outUvs) {
         static FVec2 posA[48];
@@ -256,14 +257,20 @@ public:
         static FVec2 uvA[48];
         static FVec2 uvB[48];
         int countA = ClipTri(clipMin.x, false, false, p0, p1, p2, posA, uv0, uv1, uv2, uvA);
+        if (countA == 0)
+            return 0;
         int countB = 0;
         for (int i = 0; i < countA; i++)
             countB += ClipTri(clipMax.x, true, false, posA[i * 3], posA[i * 3 + 1], posA[i * 3 + 2], &posB[countB * 3],
                               uvA[i * 3], uvA[i * 3 + 1], uvA[i * 3 + 2], &uvB[countB * 3]);
+        if (countB == 0)
+            return 0;
         countA = 0;
         for (int i = 0; i < countB; i++)
             countA += ClipTri(clipMin.y, false, true, posB[i * 3], posB[i * 3 + 1], posB[i * 3 + 2], &posA[countA * 3],
                               uvB[i * 3], uvB[i * 3 + 1], uvB[i * 3 + 2], &uvA[countA * 3]);
+        if (countA == 0)
+            return 0;
         countB = 0;
         for (int i = 0; i < countA; i++)
             countB += ClipTri(clipMax.y, true, true, posA[i * 3], posA[i * 3 + 1], posA[i * 3 + 2], &posB[countB * 3],

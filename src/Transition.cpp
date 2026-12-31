@@ -4,6 +4,9 @@
 #include "PrimitiveBuffer.h"
 
 namespace AppMain {
+bool g_bEnterTransition, g_bInTransition;
+float g_transitionPos;
+int g_transitionTicks;
 
 /** Fades the current screen out. */
 void StartTransition() {

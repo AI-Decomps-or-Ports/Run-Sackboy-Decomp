@@ -11,9 +11,8 @@ extern Tether* g_pTether;
 
 namespace Menu {
 
-EMIT static Shoppit* CreateShoppit() { return new Shoppit; }
-
-inline Shoppit::Shoppit() : badgeAngle(0) {
+/** Inline in the original, where all pages are one file. Here the main menu, which contains this page, is in another one. */
+Shoppit::Shoppit() : badgeAngle(0) {
     float centreY = AppMain::GetLogicalHeight() * 0.5f;
     float width = AppMain::GetLogicalWidth();
     float centreX = width - 232.0f;
