@@ -683,4 +683,204 @@ struct ShopBubbles : ShopItems<23, true, 5> {
     }
 };
 
+inline ShopBubbles::ShopBubbles() : ShopItems<23, true, 5>((Hud::Image)115) {
+    float screenHeight = AppMain::GetLogicalHeight();
+    for (u32 i = 0; i < 5; i++)
+        strcpy(upgradePriceStrings[i], "0");
+    items[1].image->SetImage((Hud::Image)163);
+    items[2].image->SetImage((Hud::Image)164);
+    items[3].image->SetImage((Hud::Image)165);
+    items[4].image->SetImage((Hud::Image)166);
+    items[5].image->SetImage((Hud::Image)167);
+    items[6].image->SetImage((Hud::Image)168);
+    items[ITEM_DOUBLE_BUBBLE].image->SetImage((Hud::Image)169);
+    SetItemCostString(1, "", false);
+    SetItemCostString(2, "", false);
+    SetItemCostString(3, "", false);
+    SetItemCostString(4, "", false);
+    SetItemCostString(5, "", false);
+    SetItemCostString(6, "", false);
+    SetItemCostString(ITEM_DOUBLE_BUBBLE, "", false);
+    items[ITEM_DOUBLE_BUBBLE].titleText->SetPosition(items[ITEM_DOUBLE_BUBBLE].titleText->GetPosition() + FVec2(20.0f, 0.0f));
+    items[1].titleText->SetText(0x2bc);
+    items[2].titleText->SetText(0x2bd);
+    items[3].titleText->SetText(0x2be);
+    items[4].titleText->SetText(0x2bf);
+    items[5].titleText->SetText(0x2c0);
+    items[6].titleText->SetText(0x2c1);
+    items[7].titleText->SetText(0x2b6);
+    items[8].titleText->SetText(0x2b7);
+    items[9].titleText->SetText(0x2b8);
+    items[10].titleText->SetText(0x2b9);
+    items[11].titleText->SetText(0x2ba);
+    items[12].titleText->SetText(0x2bb);
+    /* The number of bubbles is put together from two pictures and a text. */
+    for (u32 i = 0; i < 6; i++) {
+        ShopItem& item = items[i + ITEM_BUBBLE_PACK];
+        item.titleText->SetPosition(item.titleText->GetPosition() + FVec2(15.0f, -20.0f));
+        Widget* title = item.titleText;
+        title->SetFont(16);
+        title->textOffset.y = -22.0f;
+        title->align = ALIGN_CENTRE;
+        title->SetTextAlign(ALIGN_CENTRE);
+        title->textPlacement = TEXT_CENTRE;
+        packs.separators[i] = AddImage((Hud::Image)0x59, title->GetPosition() + FVec2(i < 3 ? -10.0f : 0.0f, 22.0f), -1, TRANSITION_FADE);
+        packs.separators[i]->align = ALIGN_CENTRE_Y;
+        Widget* w = AddImage((Hud::Image)(i + 0x5a), packs.separators[i]->GetPosition(), -1, TRANSITION_FADE);
+        w->align = ALIGN_RIGHT | ALIGN_CENTRE_Y;
+        packs.numbers[i] = w;
+        w = AddText(item.titleText->GetPosition() + FVec2(0.0f, 60.0f), 1.0f, 196, 0);
+        w->SetFont(16);
+        w->align = ALIGN_CENTRE;
+        w->SetTextAlign(ALIGN_CENTRE);
+        w->textPlacement = TEXT_CENTRE;
+        packs.units[i] = w;
+        MoveToTop(item.titleText);
+        MoveToTop(packs.units[i]);
+        MoveToTop(packs.separators[i]);
+        MoveToTop(packs.numbers[i]);
+        slider->AddSliderItem(packs.separators[i]);
+        slider->AddSliderItem(packs.numbers[i]);
+        slider->AddSliderItem(packs.units[i]);
+    }
+    for (u32 i = 0; i < 6; i++) {
+        ShopItem& item = (items + ITEM_HEART_PACK)[i];
+        offers[i].Init(this, item.titleText->GetPosition() + FVec2(15.0f, -20.0f));
+        item.titleText->SetPosition(item.titleText->GetPosition() + FVec2(15.0f, -20.0f) + FVec2(0.0f, -15.0f));
+        Widget* title = item.titleText;
+        title->SetFont(16);
+        title->textOffset.y = -22.0f;
+        title->align = ALIGN_CENTRE_X | ALIGN_BOTTOM;
+        title->SetTextAlign(ALIGN_CENTRE_X | ALIGN_BOTTOM);
+        title->textPlacement = TEXT_CENTRE;
+        MoveToTop(item.titleText);
+        offers[i].AddToSlider(slider);
+        offers[i].MoveToTop(this);
+    }
+    for (u32 i = 0; i < 5; i++)
+        MoveToTop(bubbleImages[i]);
+    for (u32 i = 0; i < 3; i++) {
+        MoveToTop(upgradeImages[i]);
+        MoveToTop(upgradeTexts[i]);
+    }
+
+    Widget* w = AddText(FVec2(30.0f, -60.0f), 1.0f, 14, TRANSITION_FADE);
+    w->SetRotation(-10.0f);
+    w->SetVisible(false);
+    advertText = w;
+    w = AddImage((Hud::Image)0x176, FVec2(57.0f, -60.0f), -1, TRANSITION_FADE);
+    w->SetVisible(false);
+    w->SetScale(0.5f);
+    advertImage = w;
+    w = AddBox(FVec2(10.0f, -60.0f), FVec2(93.0f, 93.0f), "", TRANSITION_FADE);
+    w->SetBorder((Hud::Image)119, 42.0f);
+    w->SetFlag(WIDGET_TOUCH_BOX);
+    w->colour = Colour(COLOUR_SPECIAL);
+    w->SetVisible(false);
+    advertButton = w;
+    advertTime = 0;
+    advertCheckTime = 2.0f;
+
+    items[ITEM_DOUBLE_BUBBLE].titleText->SetText(180);
+    items[ITEM_DOUBLE_BUBBLE].titleText->SetFont(16);
+    items[7].image->SetImage((Hud::Image)170);
+    items[8].image->SetImage((Hud::Image)171);
+    items[9].image->SetImage((Hud::Image)172);
+    items[10].image->SetImage((Hud::Image)173);
+    items[11].image->SetImage((Hud::Image)174);
+    items[12].image->SetImage((Hud::Image)175);
+    SetItemCostString(7, "", false);
+    SetItemCostString(8, "", false);
+    SetItemCostString(9, "", false);
+    SetItemCostString(10, "", false);
+    SetItemCostString(11, "", false);
+    SetItemCostString(12, "", false);
+    items[15].image->SetImage((Hud::Image)214);
+    items[13].image->SetImage((Hud::Image)226);
+    items[14].image->SetImage((Hud::Image)220);
+    SetItemCostString(15, "987", true);
+    SetItemCostString(13, "987", true);
+    SetItemCostString(14, "987", true);
+    items[15].costText->SetImage((Hud::Image)120);
+    items[15].costText->SetImage((Hud::Image)120, 1);
+    items[13].costText->SetImage((Hud::Image)120);
+    items[13].costText->SetImage((Hud::Image)120, 1);
+    items[14].costText->SetImage((Hud::Image)120);
+    items[14].costText->SetImage((Hud::Image)120, 1);
+    items[15].titleText->SetRotation(10.0f);
+    items[13].titleText->SetRotation(10.0f);
+    items[14].titleText->SetRotation(10.0f);
+    items[15].titleText->SetText(-1);
+    items[13].titleText->SetText(-1);
+    items[14].titleText->SetText(-1);
+    for (u32 i = 0; i < 2; i++) {
+        items[i + ITEM_CHEST].costText->SetImage((Hud::Image)120);
+        items[i + ITEM_CHEST].costText->SetImage((Hud::Image)120, 1);
+        w = items[i + ITEM_CHEST].costText;
+        w->align = ALIGN_RIGHT | ALIGN_BOTTOM;
+        w->SetTextAlign(ALIGN_RIGHT | ALIGN_CENTRE_Y);
+        w->SetImage((Hud::Image)0);
+    }
+    items[ITEM_CHEST].image->SetImage((Hud::Image)195);
+    items[ITEM_CHEST].titleText->SetText(0x20f);
+    items[ITEM_CHEST + 1].image->SetImage((Hud::Image)194);
+    items[ITEM_CHEST + 1].titleText->SetText(0x211);
+    chestOpened = false;
+    items[ITEM_BUMPER_PACK].image->SetImage((Hud::Image)0xff);
+    items[ITEM_STICKER_CHANCE].image->SetImage((Hud::Image)0x100);
+    items[ITEM_AUTO_SHIELD].image->SetImage((Hud::Image)0x101);
+    items[ITEM_FREE_BOOSTS].image->SetImage((Hud::Image)0x102);
+    items[ITEM_MEGA_PACK].image->SetImage((Hud::Image)0x104);
+    UpdateSackPowerPackText();
+    items[ITEM_STICKER_CHANCE].titleText->SetText(0x241);
+    items[ITEM_AUTO_SHIELD].titleText->SetText(0x242);
+    items[ITEM_FREE_BOOSTS].titleText->SetText(0x243);
+
+    w = AddButton((Hud::Image)59, FVec2(22.5f, screenHeight - 22.5f), -1, TRANSITION_FADE, (Hud::Image)60);
+    w->align = ALIGN_BOTTOM;
+    w->SetAnchor(ANCHOR_CENTRE_X);
+    w->SetFlag(WIDGET_TOUCH_BOX);
+    w->SetVisible(false);
+    w->sound = 1;
+    w->SetScale(0.8f);
+    chestInfoButton = w;
+    confirmItem = -1;
+    confirmPageIndex = -1;
+    lastPage = -1;
+
+    w = AddBox(FVec2(-1000.0f, -1000.0f),
+               FVec2(items[ITEM_DOUBLE_BUBBLE].back->size.x - 16.0f - 4.0f, items[ITEM_DOUBLE_BUBBLE].back->size.y - 16.0f - 2.0f), 0,
+               TRANSITION_FADE);
+    w->SetAnchor(ANCHOR_RELATIVE_X);
+    w->SetBorder((Hud::Image)8);
+    w->align = ALIGN_CENTRE;
+    pressedBox = w;
+    slider->AddSliderItem(w);
+
+    Widget* back = items[ITEM_DOUBLE_BUBBLE].back;
+    yeahImage = AddImage((Hud::Image)17, FVec2(back->position.x - back->size.x * 0.5f - 5.0f, back->position.y - back->size.y * 0.5f + 13.0f), -1,
+                         TRANSITION_FADE);
+    yeahText = AddImage((Hud::Image)18, yeahImage->GetPosition(), -1, TRANSITION_FADE);
+    w = yeahImage;
+    w->SetScale(0);
+    w->SetVisible(false);
+    w = yeahText;
+    w->SetScale(0);
+    w->SetVisible(false);
+    MoveToTop(yeahText);
+    MoveToTop(yeahImage);
+    InitLayout(0);
+    OnUpdate(0);
+    strcpy(name, "shopbubbles");
+    upgrade = UPGRADE_MAGNET;
+    pricesKnown = false;
+    confirmPage.stash.SetTransition(0);
+    purchasePage.stash.SetTransition(0);
+    memset(products, 0xff, sizeof products);
+    yeahAngle = 0;
+    keepScroll = false;
+    savedScroll = FVec2(0, 0);
+    product = 0;
+}
+
 }

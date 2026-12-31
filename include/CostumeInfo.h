@@ -26,13 +26,15 @@ enum CostumeBoost {
 };
 
 struct CostumePartBoost {
-    UNKNOWN(0x0, 0x8);
+    u8 kinds[4];         /* 0x0, CostumeBoost */
+    u8 amounts[4];       /* 0x4 */
 };
 
 struct CostumeBoostInfo {
-    CostumePartBoost parts[3];  /* 0x0 */
-    u8 kinds[4];         /* 0x18, CostumeBoost: of the whole costume */
-    u8 amounts[4];       /* 0x1c */
+    u8 kinds[4];         /* 0x0, CostumeBoost: of the first part */
+    u8 amounts[4];       /* 0x4 */
+    CostumePartBoost otherParts[2];  /* 0x8 */
+    CostumePartBoost whole;  /* 0x18: of the three parts together */
 
     /** How much a costume adds to the score multiplier. */
     int GetMultiplier() const {
