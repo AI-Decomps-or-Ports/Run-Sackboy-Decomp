@@ -53,11 +53,15 @@ AudioEffect::AudioEffect(void* wav, u32 wavSize) : minDistance(10.0f), maxDistan
     if (offset != 36)
         chunk = (char*)wav + offset;
     sampleRate = header->sampleRate;
-    while (!(chunk[0] == 'd' && chunk[1] == 'a' && chunk[2] == 't' && chunk[3] == 'a'))
+    while (true) {
+        if (chunk[0] == 'd' && chunk[1] == 'a' && chunk[2] == 't' && chunk[3] == 'a') {
+            size = ((WavChunk*)chunk)->size;
+            samples = malloc(size);
+            memcpy(samples, chunk + 8, size);
+            break;
+        }
         chunk += ((WavChunk*)chunk)->size + 8;
-    size = ((WavChunk*)chunk)->size;
-    samples = malloc(size);
-    memcpy(samples, chunk + 8, size);
+    }
 }
 
 AudioEffect::~AudioEffect() {
@@ -166,7 +170,7 @@ bool AudioSource::Play() {
     if ((*bufferQueue)->Enqueue(bufferQueue, effect->samples, effect->size) != SL_RESULT_SUCCESS)
         return false;
     (*bufferQueue)->RegisterCallback(bufferQueue, bqPlayerCallback, this);
-    int rate = pitch * 1000.0f;
+    SLpermille rate = (int)(pitch * 1000.0f);
     if (rate < minRate)
         rate = minRate;
     if (rate > maxRate)
