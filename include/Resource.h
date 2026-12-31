@@ -1,10 +1,9 @@
 #pragma once
 #include "AsyncFile.h"
+#include "Analytics.h"
 #include "types.h"
 
 typedef unsigned long long u64;
-enum AnalyticsMetrics { ANALYTICS_METRIC_0 };
-enum AnalyticsDimensions { ANALYTICS_DIMENSION_0 };
 
 class Texture;
 
@@ -105,6 +104,10 @@ extern LineInfo g_tempLineInfo[10];
 extern int g_formatLineCount, g_formatLineHeight, g_formatBoundWidth, g_formatBoundHeight;
 
 bool ClosePak();
+/** What a notification of the phone is about. */
+enum NotificationMessageType { NOTIFICATION_0, NOTIFICATION_STICKERS, NOTIFICATION_DAILY_PRIZE = 4 };
+/** Lets the phone show a message after some time, or takes the message back. */
+void SetupLocalNotification(NotificationMessageType type, int seconds, int value, bool on, const char* format, int value2);
 AudioEffect* LoadAudioEffect(const char* name);
 bool FileExists(const char* name, const char* extension);
 int RequestFile(const char* name, const char* extension, AsyncFile::Priority priority);

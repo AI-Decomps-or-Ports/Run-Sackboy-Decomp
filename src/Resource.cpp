@@ -693,8 +693,6 @@ Texture* FacebookGetAvatar(int index) {
     return 0;
 }
 
-enum NotificationMessageType { NOTIFICATION_MESSAGE_0 };
-
 void SetupLocalNotification(NotificationMessageType type, int argument2, int value1, bool argument4, const char* format,
                             int value2) {
     SetupLocalAndroidNotification(type, argument2, value1, argument4, format, value2, GetLoc(0x9e, g_currentLocale));

@@ -4,6 +4,7 @@
 #include "Game.h"
 #include "BufferObject.h"
 #include "Pak.h"
+#include "Resource.h"
 #include "SerialiseObject.h"
 #include "Shaders.h"
 #include "Texture.h"
@@ -143,9 +144,7 @@ int LoadAnimClip(AnimData& data, const char* path, AsyncFile::Priority priority)
 const char* GetLoc(int stringId, int locale);
 
 namespace Resource {
-enum NotificationMessageType { NOTIFICATION_0, NOTIFICATION_STICKERS };
 int GetLocale();
-void SetupLocalNotification(NotificationMessageType type, int seconds, int value, bool on, const char* format, int value2);
 int GetDevice();
 Texture* LoadTexture(const char* path, bool unknown1, bool unknown2);
 GenericModel* LoadModel(const char* path, bool unknown1, bool unknown2, bool offscreen, AsyncFile::Priority priority);
