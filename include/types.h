@@ -43,9 +43,24 @@ inline FVec3 operator-(const FVec3& a, const FVec3& b) { return FVec3(a.x - b.x,
 inline FVec3 operator*(const FVec3& a, float b) { return FVec3(a.x * b, a.y * b, a.z * b); }
 inline FVec3 Lerp(const FVec3& a, const FVec3& b, float part) { return a + (b - a) * part; }
 inline float Lerp(float a, float b, float part) { return a + (b - a) * part; }
-inline float Max(float a, float b) { return a > b ? a : b; }
+inline float Max(float a, float b) {
+    if (b <= a)
+        return a;
+    return b;
+}
 inline float Min(float a, float b) { return a < b ? a : b; }
-struct Matrix44 { float m[4][4]; };
+struct Matrix44 {
+    float m[4][4];
+
+    static Matrix44 Translation(const FVec3& position) {
+        Matrix44 r;
+        r.m[0][0] = 1.0f; r.m[0][1] = 0.0f; r.m[0][2] = 0.0f; r.m[0][3] = 0.0f;
+        r.m[1][0] = 0.0f; r.m[1][1] = 1.0f; r.m[1][2] = 0.0f; r.m[1][3] = 0.0f;
+        r.m[2][0] = 0.0f; r.m[2][1] = 0.0f; r.m[2][2] = 1.0f; r.m[2][3] = 0.0f;
+        r.m[3][0] = position.x; r.m[3][1] = position.y; r.m[3][2] = position.z; r.m[3][3] = 1.0f;
+        return r;
+    }
+};
 
 /** Bytes of a class that no matched function has explained yet. */
 #define UNKNOWN(from, to) char unknown_##from[to - from]

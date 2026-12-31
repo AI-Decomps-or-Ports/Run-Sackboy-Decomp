@@ -1,0 +1,45 @@
+#pragma once
+#include "types.h"
+
+/** Costumes by number, from the notes in the game's settings. */
+enum Costume {
+    COSTUME_DEFAULT = 0,
+    COSTUME_HORSE_RIDER = 1,
+    COSTUME_PRINCESS = 2,
+    COSTUME_FOOTBALLER = 3,
+    COSTUME_YETI = 4,
+    COSTUME_SACKICORN = 5,
+    COSTUME_KANGAROO = 6,
+    COSTUME_MAYAN = 7,
+    COSTUME_CROCODILE = 8,
+    COSTUME_AVIATOR = 9,
+    COSTUME_SANTA = 10,
+    COSTUME_OWL = 11,
+    COSTUME_WOLF = 12,
+    COSTUME_COUNT = 13
+};
+
+/** What a costume, or a part of it, does for the player. */
+enum CostumeBoost {
+    BOOST_NONE = 0,
+    BOOST_MULTIPLIER = 1
+};
+
+struct CostumePartBoost {
+    UNKNOWN(0x0, 0x8);
+};
+
+struct CostumeBoostInfo {
+    u8 kinds[4];         /* 0x0, CostumeBoost */
+    u8 amounts[4];       /* 0x4 */
+
+    /** How much a costume adds to the score multiplier. */
+    int GetMultiplier() const {
+        for (int i = 0; i <= 3; i++)
+            if (kinds[i] == BOOST_MULTIPLIER)
+                return amounts[i];
+        return 0;
+    }
+};
+
+CostumeBoostInfo* GetCostumeInfo(Costume costume);
