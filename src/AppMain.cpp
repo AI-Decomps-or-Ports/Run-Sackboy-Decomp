@@ -1218,12 +1218,12 @@ void FormatKNumberString(int number, char* outText) {
         separator = ' ';
     /* Builds the text from its end. */
     char reversed[20];
-    int length = 0;
     int group = 0;
-    for (int i = digits - 1; i >= 0; i--) {
-        reversed[length++] = plain[i];
+    int length = 0;
+    for (int i = digits; i > 0; i--) {
+        reversed[length++] = plain[i - 1];
         group++;
-        if (group >= 3 && i > 0 && ((format == 4 && digits > 4) || format != 4 || group > 3)) {
+        if (group >= 3 && i - 1 > 0 && ((format == 4 && digits > 4) || format != 4 || group > 3)) {
             reversed[length++] = separator;
             group = 0;
         }
