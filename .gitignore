@@ -1,0 +1,8 @@
+# Your own copy of the game. Never commit game files.
+/game/
+/toolchain/
+/build/
+__pycache__/
+*.apk
+*.obb
+*.so
