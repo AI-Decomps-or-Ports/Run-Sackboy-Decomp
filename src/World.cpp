@@ -975,11 +975,9 @@ void World::ResetNegitivitronTutorial() {
 
 /** Gives the bubbles of a sequence that is still being shown. */
 void World::CleanUpBubbleSequence() {
-    if (bubbleSequence.active) {
-        if (!bubbleSequence.added && player->data.shieldTime == 0.0f)
-            game->AddShieldBubbles(bubbleSequence.bubbles);
-        bubbleSequence.active = false;
-    }
+    if (bubbleSequence.active && !bubbleSequence.added && player->data.shieldTime == 0.0f)
+        game->AddShieldBubbles(bubbleSequence.bubbles);
+    bubbleSequence.active = false;
 }
 
 void World::CheckParallaxTextures() {
@@ -1123,10 +1121,12 @@ float World::Update(float deltaTime) {
 
     if (leaderboardEntries != leaderboards->getLeaderboardNumEntries(0)) {
         leaderboardEntries = leaderboards->getLeaderboardNumEntries(0);
+        leaderboardPosition = leaderboardEntries - 1;
         // ORIGINAL BEHAVIOR: one behind the last entry, probably meant to be leaderboardPosition.
-        u32 index = leaderboardEntries;
-        leaderboardPosition = index - 1;
-        boardScore = leaderboards->getLeaderboardScore(0, (int)(index - 1) < 0 ? 0 : index);
+        if (leaderboardPosition >= 0)
+            boardScore = leaderboards->getLeaderboardScore(0, leaderboardEntries);
+        else
+            boardScore = leaderboards->getLeaderboardScore(0, 0);
         boardCandidateScore = leaderboards->getLeaderboardScore(0, leaderboardPosition);
         if (!topScore || !lastScore) {
             topScore = leaderboards->getLeaderboardScore(0, 0);

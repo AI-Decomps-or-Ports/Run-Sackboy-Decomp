@@ -29,10 +29,7 @@ inline int TileManager::Find(u32 hash) const {
 int TileManager::Add(const char* path, bool async) {
     u32 hash = StringCrc32(path);
     int index = Find(hash);
-    if (index != -1) {
-        references[index]++;
-        return index;
-    }
+    if (index == -1) {
     for (u32 i = 0; i < 256; i++) {
         if (!references[i]) {
             textures[i] = Resource::LoadTexture(path, async, false);
@@ -43,7 +40,10 @@ int TileManager::Add(const char* path, bool async) {
             return i;
         }
     }
-    return -1;
+    } else {
+        references[index]++;
+    }
+    return index;
 }
 
 /** Finishes one of the prefabs whose file has been loaded. */

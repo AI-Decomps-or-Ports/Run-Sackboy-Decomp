@@ -66,8 +66,8 @@ void AnimBlend::Render(GenericModel* model, const AnimData& data, u32 flags, u32
     int toNext = (toFrame + 1) % toClip.frameCount;
     if (reversed) {
         fromFrame = fromClip.frameCount - 1 - fromFrame;
-        fromNext = fromClip.frameCount - 1 - fromNext;
         toFrame = toClip.frameCount - 1 - toFrame;
+        fromNext = fromClip.frameCount - 1 - fromNext;
         toNext = toClip.frameCount - 1 - toNext;
     }
     fromFrame += fromClip.firstFrame;
