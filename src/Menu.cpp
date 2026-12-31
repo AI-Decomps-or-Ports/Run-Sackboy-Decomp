@@ -535,7 +535,7 @@ void Page::UpdateButtons(bool touchEnabled, int layer) {
                 if (w->flags & WIDGET_IN_SLIDER) {
                     Widget* slider = w->slider;
                     if (slider->flags & (WIDGET_VISIBLE | WIDGET_ENABLED)) {
-                        if (!(scrolling && (w->flags & WIDGET_TOUCH_BOX))) {
+                        if (!scrolling && !(w->flags & WIDGET_TOUCH_BOX)) {
                             if (touchEnabled == true &&
                                 AppMain::TouchTestRect(w->boundsMin + slider->scroll, w->boundsMax - w->boundsMin, 0, false) == true) {
                                 OnPress(w);
@@ -593,7 +593,7 @@ void Page::UpdateButtons(bool touchEnabled, int layer) {
                 if (touchEnabled == true)
                     touching = AppMain::TouchTestRect(w->position, w->size, 0, false);
                 if (scrolling)
-                    touching = touchEnabled && g_bScreenPressed;
+                    touching = touchEnabled ? g_bScreenPressed : false;
                 if (!g_bScreenWasPressed)
                     touchStarted = true;
                 if (touching && touchStarted) {
