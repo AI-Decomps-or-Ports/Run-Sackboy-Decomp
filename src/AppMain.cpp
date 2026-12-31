@@ -784,14 +784,14 @@ const char* GetBubbleProduct(u32 bubbles, int& outPack) {
 
 /** Bubbles to skip a mission; each skip makes the next one dearer. */
 int CalcSkipCost() {
-    if (!g_pGame)
-        return 1000;
-    u32 cost = g_pGame->commerce.skipCostInitial + g_playerState.skipCount * g_pGame->commerce.skipCostStep;
-    if (cost > (u32)g_pGame->commerce.skipCostMax)
-        cost = g_pGame->commerce.skipCostMax;
+    u32 cost = 1000;
+    if (g_pGame) {
+        cost = g_pGame->commerce.skipCostInitial + g_pGame->commerce.skipCostStep * g_playerState.skipCount;
+        if (cost > (u32)g_pGame->commerce.skipCostMax)
+            cost = g_pGame->commerce.skipCostMax;
+    }
     return cost;
 }
-
 /** Does nothing in the released Android build. */
 void InitCopyBuffer() {}
 
@@ -1242,7 +1242,7 @@ const char* GetCantAffordNeedBubblesString(u32 needed, const char*& outProduct, 
     char neededText[16];
     FormatKNumberString(needed, neededText);
     int pack = -1;
-    for (int i = 0; i < 6; i++)
+    for (u32 i = 0; i < 6; i++)
         if (packValues[i] >= needed) {
             pack = i;
             break;
