@@ -15,6 +15,13 @@
 PrefabQueue* World::g_pPrefabQueue;
 PrefabQueueData World::g_prefabQueueData;
 bool g_bTutorialWidthsInitialised;
+template <class T> static inline void SafeDelete(T*& pointer) {
+    if (pointer) {
+        delete pointer;
+        pointer = 0;
+    }
+}
+
 float g_tutorialPrefabWidth[16];
 bool World::g_bHardMode;
 
@@ -737,13 +744,6 @@ void World::CheckParallaxTextures() {
         parallax->CheckInitTextures();
 }
 
-template <class T> static inline void SafeDelete(T*& pointer) {
-    if (pointer) {
-        delete pointer;
-        pointer = 0;
-    }
-}
-
 World::~World() {
     for (int i = 0; i < 4; i++)
         SafeDelete(slots[i].prefab);
@@ -854,5 +854,120 @@ void World::UpdateCamera(float deltaTime) {
         game->camera.focus = focus;
         AppMain::SetShadowSize(15.0f, 10.0f);
         AppMain::SetLightDirection(FVec3(0.25f, 1.0f, 0.5f), focus);
+    }
+}
+
+/** Fills one of the four slots with the next prefab: one of a fixed sequence, one for the jetpack, one of the tutorial
+ *  or a random one from the current group of the theme. */
+void World::LoadPrefabSlot(int slot, bool async) {
+    int previous = slot - 1;
+    if (slot < 1)
+        previous = 3;
+    PrefabSlot& into = slots[slot];
+    const PrefabTheme* current = &g_prefabQueueData.themes[queueTheme];
+    const PrefabGroup* group = &g_prefabQueueData.groups[g_prefabQueueData.indices[current->firstGroup + queueGroup]];
+    u32 prefabCount = group->prefabCount;
+    float jetpackTime = player->data.pickupTime[PICKUP_JETPACK];
+    bool jetpack = false;
+    bool newTheme = false;
+    if (queueGroup >= current->groupCount - 1 && !AppMain::GetCreditsActive() && queueTheme < g_pPrefabQueue->themeCount - 1)
+        newTheme = true;
+    into.groupIndex = queueGroup;
+    into.prefabIndex = VeryRandom::Get() % prefabCount;
+    into.x = slots[previous].x + slots[previous].width;
+    if (jetpackTime > 0.0f) {
+        jetpack = true;
+        if (player->data.pickupTime[PICKUP_JETPACK] * 60.0f * player->jetpack.maxIncreasingSpeed < into.x)
+            jetpack = false;
+    }
+    player->UnloadPrefab(into.prefab);
+    SafeDelete(into.prefab);
+
+    char path[128];
+    if (sequence.names.size() != 0) {
+        sprintf(path, "Prefabs/%s/%s.pfb", g_prefabQueueData.Text(g_prefabQueueData.themes[sequence.theme].name),
+                sequence.names[sequence.current].c_str());
+        sequence.current++;
+        sequence.current %= (int)sequence.names.size();
+        into.prefab = new Prefab(path, into.x, false, false, false);
+        into.name = sequence.names[sequence.current].c_str();
+        into.prefabIndex = -1;
+        into.newTheme = false;
+    } else if (jetpack == true) {
+        into.name = "jetpack";
+        int number = VeryRandom::Get() % 5 + 1;
+        sprintf(path, "Prefabs/%s/Jumping/jetpack%d.pfb",
+                g_prefabQueueData.Text(g_prefabQueueData.themes[queueTheme].name), number);
+        into.prefab =
+            new Prefab(path, into.x, g_prefabQueueData.themes[queueTheme].alternative, async, false);
+        into.prefab->width = 25.4f;
+        into.prefab->diffuse = g_prefabQueueData.themes[queueTheme].diffuse;
+        into.prefab->ambient = g_prefabQueueData.themes[queueTheme].ambient;
+    } else if (tutorialActive && tutorialPrefabs) {
+        into.groupIndex = -1;
+        into.prefabIndex = tutorialStage;
+        into.name = "Tutorial";
+        int stage = tutorialStage;
+        if (stage > 3)
+            stage = 3;
+        char tutorialPath[128];
+        sprintf(tutorialPath, "Prefabs/Gardens/Jumping/prefab_tutorial_%d.pfb", stage);
+        into.prefab =
+            new Prefab(tutorialPath, into.x, g_prefabQueueData.themes[queueTheme].alternative, async, true);
+        into.prefab->width = g_tutorialPrefabWidth[stage];
+        into.prefab->diffuse = g_prefabQueueData.themes[queueTheme].diffuse;
+        into.prefab->ambient = g_prefabQueueData.themes[queueTheme].ambient;
+        switch (tutorialStage) {
+        case 0:
+            tutorialStage = 1;
+            break;
+        case 2:
+            tutorialPrefabCount++;
+            if (tutorialPrefabCount >= AppMain::GetGame()->GetTutorialMenu()->unknown288) {
+                tutorialPrefabCount = 0;
+                tutorialStage++;
+            }
+            break;
+        case 3:
+            tutorialPrefabs = false;
+            queueGroup = -1;
+            break;
+        }
+    } else {
+        into.newTheme = newTheme;
+        const int* prefabs = &g_prefabQueueData.indices[group->firstPrefab];
+        into.name = g_prefabQueueData.Text(g_prefabQueueData.prefabs[prefabs[into.prefabIndex]].name);
+        sprintf(path, "Prefabs/%s.pfb", into.name);
+        into.prefab =
+            new Prefab(path, into.x, g_prefabQueueData.themes[queueTheme].alternative, async, false);
+        into.prefab->width = g_prefabQueueData.prefabs[prefabs[into.prefabIndex]].width;
+        into.prefab->diffuse = g_prefabQueueData.themes[queueTheme].diffuse;
+        into.prefab->ambient = g_prefabQueueData.themes[queueTheme].ambient;
+    }
+
+    into.width = into.prefab->width;
+    into.prefab->ResetProps();
+    into.theme = queueTheme;
+    into.unknownTheme10 = queueTheme;
+    if (sequence.names.size() == 0 && !(tutorialActive && tutorialPrefabs) && !jetpack) {
+        prefabsLoaded++;
+        queueGroup++;
+        if (queueGroup >= current->groupCount) {
+            queueTheme++;
+            if (queueTheme < g_pPrefabQueue->themeCount) {
+                queueGroup = 0;
+                if (newTheme == true)
+                    into.theme = queueTheme;
+                if (!nextParallax)
+                    nextParallax = new Parallax(g_prefabQueueData.Text(g_prefabQueueData.themes[queueTheme].name),
+                                                g_prefabQueueData.themes[queueTheme].alternative);
+            } else if (AppMain::GetCreditsActive() == true) {
+                queueTheme = 0;
+                queueGroup = 0;
+            } else {
+                queueTheme--;
+                queueGroup--;
+            }
+        }
     }
 }
