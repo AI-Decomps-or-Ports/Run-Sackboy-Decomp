@@ -187,20 +187,16 @@ What follows from this:
   function doesn't use are still passed (the compiler drops them for normal functions, not for inline ones).
 - **The colours are objects with a constructor** (`static Colour COLOUR_BLUE(51, 166, 253);`), not numbers: unused ones
   would be gone otherwise. A copy of such an object is a small memcpy, as in `SetWidgetColour`.
-- **AppMain.cpp's order matters**, because it gives the variables their place in the block. Tried in a scratch copy, these
-  match without any other change and nothing is lost: `SetReflectParams`, `RenderLoadingTexture`, `EnableSaveIcon`,
-  `UpdateSaveIcon`, `TouchTestRect`, `TouchGetDragDelta`, and the four functions of the latest special sticker group. The
-  steps:
-  1. include MenuParts.h first, and make its colours and other values separate private variables, in the order of
-     `MenuColours`; AppMain.cpp then uses its own variables again for the groups, the save symbol, the loading picture
-     and the text (the pages get that text from `GetCantAffordNeedBubblesString`, which returns it);
-  2. put the functions in the original order with `tools/sort_functions.py src/AppMain.cpp`, but the four sticker group
-     functions before the first `SetModelMatrix`, and `EnableSaveIcon` and `UpdateSaveIcon` before `RenderFrame`: the
-     original mentioned these variables earlier, probably in code that did nothing;
-  3. compile it without loop unswitching, like the menu pages.
-- With the file of the start-up steps and the sticker book page in the same source file, `InitialiseStep` (5572 bytes)
-  matches as well, and with the other pages `Menu::Main::Main`. `FrontEnd::FrontEnd` very probably does too: it differs only
-  in the name of the constructor it calls (C1 or C2), and C2 is used when the compiler sees that constructor in the same file.
+- **AppMain.cpp shares its variables with the pages.** Here `MenuColours` stands for the block. In the original they are
+  separate private variables. Tried in a scratch copy with all pages in one file (the colours as objects, the
+  functions of AppMain.cpp in the original order by `tools/sort_functions.py`), the whole block comes out right, with one
+  exception: the variables for the sticker groups and the save symbol have to be used earlier in the file than their
+  functions stand (the original mentioned them there, probably in code that did nothing). What is still open and matched there:
+  - `SetReflectParams`: only with separate variables, because the mark "already set" of its static `s_recipScreen` lies
+    in the same block;
+  - `TouchTestRect` and `TouchGetDragDelta`: AppMain.cpp without loop unswitching, like the menu pages; nothing is lost;
+  - `Menu::Main::Main`: the compiler has to see the constructor of the real `Shoppit` in the same file (then it calls the
+    symbol ending in C2 instead of C1).
 - **Menu.cpp is a file of its own** in the engine folder, so it doesn't need the menu pages' setting for loop unswitching.
 - **The keyword `inline` was used rarely.** The compiler inlines functions with the keyword up to a cost of 325, others up
   to 275, also when they are inside a class. With a limit of 275 for all, only seven functions stop matching:
