@@ -648,7 +648,7 @@ void Prop::InitGeometry(Prop* props, float prefabX, bool alternative, bool async
             while (state->stickers[0] & (1 << sticker));
         }
         if (sticker < 64) {
-            int stickerType = (u16)_GetStickerInfo(sticker, 0)->prop;
+            int stickerType = _GetStickerInfo(sticker, 0)->prop;
             type = -1;
             if (!AppMain::PropExistsInQueue(stickerType, false))
                 AppMain::SetInitialStickerPropIndex((u32)((char*)this - (char*)props) / sizeof(Prop));
@@ -718,7 +718,7 @@ void Prop::InitGeometry(Prop* props, float prefabX, bool alternative, bool async
                         baseScale *= 0.67f;
                         Hide(props, false);
                     } else {
-                        int stickerType = (u16)_GetSpecialStickerInfo(sticker, 0)->prop;
+                        int stickerType = _GetSpecialStickerInfo(sticker, 0)->prop;
                         type = -1;
                         if (AppMain::PropExistsInQueue(stickerType, false) == true)
                             Hide(props, false);
@@ -749,7 +749,7 @@ void Prop::InitGeometry(Prop* props, float prefabX, bool alternative, bool async
                         baseScale *= 0.67f;
                         Hide(props, false);
                     } else {
-                        int stickerType = (u16)_GetStickerInfo(sticker, 0)->prop;
+                        int stickerType = _GetStickerInfo(sticker, 0)->prop;
                         type = -1;
                         if (AppMain::PropExistsInQueue(stickerType, false) == true)
                             Hide(props, false);
@@ -826,5 +826,5 @@ void Prop::InitGeometry(Prop* props, float prefabX, bool alternative, bool async
     char path[128];
     sprintf(path, "Models/Props/prop%d/model", modelNumber);
     model = PropManager::g_propManager.Add(path, async);
-    unknown82 = 2;
+    health = 2;
 }

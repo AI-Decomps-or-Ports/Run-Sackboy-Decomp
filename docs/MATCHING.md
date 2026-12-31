@@ -37,8 +37,6 @@ What has been learned about how the original was written and compiled. Add to th
   replaces `C1` by `C2`. A call to `C1` means it is defined in another file.
 - **A value returned as a constant 0 or 1** by a function in the same file is known to its callers. If the original still
   carries the value around, the function was in another file, or can return both.
-- **The operands of `+` and `*` on floats** are sorted by when they were computed: what was loaded first comes first. If two
-  are swapped, load one of them earlier, or into a local of its own; swapping them in the expression does nothing.
 - **`x += (b - x) * t`** through an `operator+=` of a struct reads the old value a second time, `x = x + (b - x) * t` once. That
   changes the order of the operands of the last addition.
 - **A template or inline function instead of a macro**: in `if (a) { DELETE(p) }` the compiler joins both conditions; if the
@@ -49,6 +47,17 @@ What has been learned about how the original was written and compiled. Add to th
   `else if` branches that exclude each other is worth a try before anything else.
 - **`while (cond) { if (i >= n) break; i++; }`** compares the old `i` in the loop's last test; `while (cond && i++ < n)` does so
   too, but leaves `i` one further.
+- **The order of `a + b` and `a * b` for floats** is set by the compiler, not only by the source: what became known first goes
+  to the left. Every load, call and division counts one further, every calculation is one more than its latest input. Only a
+  tie keeps the source order. If operands are the wrong way round, a load is in the wrong place, or a value is stored and
+  read again (`p.x += scroll; old = p; ... p += step`).
+- **`x -= y * 5.0f`** comes out as `x + y * -5.0f` with `x` first; `x += y * -5.0f` puts the product first.
+- **`vld1.64 {..}, [r:0x80]` on a global** (instead of `vld1.32`) means that the file defines the global, not only declares it.
+- **Why something was or wasn't inlined:** compile the file with `-Rpass-analysis=inline`; it prints the cost and the limit of
+  every call. `inline` raises the limit, one block without branches raises it, and so do many vector instructions.
+- **Two struct copies of one value** (`a = m; b = m`) load it again; copied row by row they don't.
+- **A clamp and a branch on one comparison** come from `if (x >= 1) x = 1; if (x >= 1) ...`.
+- **Unnamed functions of the standard library:** `tools/library_names.py` finds out which one an address is.
 - **Loop unswitching has a budget for the whole source file.** The original compiled `AppMain.cpp` and all menu pages as
   one file, so the later functions there have loops with a constant condition left inside, which the compiler moves out
   in our smaller files. `-mllvm -loop-unswitch-threshold=0` on such a file gives the original's form.

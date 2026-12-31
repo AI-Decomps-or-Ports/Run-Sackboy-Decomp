@@ -5,6 +5,7 @@ import glob
 import os
 import subprocess
 import sys
+from fnmatch import fnmatch
 from concurrent.futures import ThreadPoolExecutor
 
 NDK = "toolchain/android-ndk-r10e"
@@ -16,11 +17,19 @@ FLAGS += ["--sysroot=" + NDK + "/platforms/android-16/arch-arm"]
 for folder in ("include", "libs/armeabi-v7a/include"):
     FLAGS += ["-isystem", NDK + "/sources/cxx-stl/gnu-libstdc++/4.8/" + folder]
 
+# clang 3.5 stops duplicating loops (loop unswitching) when it has done it often enough in one source file. In the original the
+# menu pages seem to have been compiled together, with that limit already used up, so here they are compiled without it.
+FILE_FLAGS = {"src/Menu*.cpp": ["-mllvm", "-loop-unswitch-threshold=0"]}
+
+
+def flags_for(src):
+    return FLAGS + [flag for pattern, flags in FILE_FLAGS.items() if fnmatch(src, pattern) for flag in flags]
+
 
 def compile_one(src):
     base = "build/" + os.path.splitext(os.path.basename(src))[0]
     env = dict(os.environ, LD_LIBRARY_PATH="toolchain/shim", LD_PRELOAD=os.path.abspath(QSORT))
-    r = subprocess.run([CLANG, *FLAGS, "-c", src, "-o", base + ".o"], env=env, capture_output=True, text=True)
+    r = subprocess.run([CLANG, *flags_for(src), "-c", src, "-o", base + ".o"], env=env, capture_output=True, text=True)
     if r.returncode:
         return src, r.stderr
     return src, None

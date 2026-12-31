@@ -100,9 +100,11 @@ enum PropFlag {
     PROP_FLAG_BEHAVIOUR = 1 << 0,
     PROP_FLAG_ACTIVATE = 1 << 1,
     PROP_FLAG_DEADLY = 1 << 2,         /* probably */
-    PROP_FLAG_UNBREAKABLE = 1 << 3,    /* probably: stays when Sackboy hits it */
+    PROP_FLAG_COLLECT = 1 << 3,        /* gone when Sackboy touches it, with what belongs to it */
+    PROP_FLAG_UNTOUCHABLE = 1 << 4,
     PROP_FLAG_BOUNCE_FROM_TOP = 1 << 5,  /* a bounce pad that first puts Sackboy on top of it, probably */
     PROP_FLAG_ENEMY = 1 << 6,          /* probably: counts for the missions when popped */
+    PROP_FLAG_ROLLS = 1 << 7,          /* rolls along the ground */
     PROP_FLAG_OWN_SCALE = 1 << 8,      /* not relative to the parent */
     PROP_FLAG_OWN_ROTATION = 1 << 9,
     PROP_FLAG_OWN_POSITION = 1 << 10,
@@ -111,6 +113,7 @@ enum PropFlag {
     PROP_FLAG_DEADLY_TOUCH = 1 << 14,  /* probably */
     PROP_FLAG_LOOSENS = 1 << 12,       /* comes off its parent when switched on */
     PROP_FLAG_HIDDEN = 1 << 15,        /* never drawn */
+    PROP_FLAG_STICKY = 1 << 19,        /* probably: Sackboy holds on to it */
     PROP_FLAG_ROPE = 1 << 21,          /* a piece of rope: drawn from here to its first child */
     PROP_FLAG_TUTORIAL = 1 << 27,      /* only there for the tutorial */
     PROP_FLAG_ONLY_GLIDING = 1 << 30,  /* only touched with the glider */
@@ -125,30 +128,61 @@ enum PropFlag {
     PROP_FLAG_MAYBE_JETPACK = 1 << 29
 };
 
-/** Ids of PrefabPropBehaviourData::kind that are known. */
-enum PropBehaviour {
-    BEHAVIOUR_BOUNCE_PAD = 3,
-    BEHAVIOUR_JITTER = 4,              /* moves a little at random when activated */
-    BEHAVIOUR_ROPE = 7                 /* probably */
+/** How a prop moves. The names are made up after what the code does. */
+enum PropMove {
+    MOVE_SWING_X = 1,
+    MOVE_SWING_Y = 2,
+    MOVE_CIRCLE = 3,
+    MOVE_CHASE = 4,                    /* after Sackboy, faster and faster */
+    MOVE_LINE_X = 5,                   /* missiles, for example */
+    MOVE_LINE_Y = 6,
+    MOVE_KEEP_AHEAD = 7,               /* stays some way ahead of Sackboy, at his height */
+    MOVE_ABOVE_GROUND = 8              /* at a fixed height over the ground */
 };
 
-/** How a prop moves. Read from the file. */
+/** How it turns, or what else it does. */
+enum PropBehaviour {
+    BEHAVIOUR_SWAY = 1,
+    BEHAVIOUR_SPIN = 2,
+    BEHAVIOUR_BOUNCE_PAD = 3,
+    BEHAVIOUR_TURN_TO_ANGLE = 4,
+    BEHAVIOUR_FACE_PLAYER = 5,
+    BEHAVIOUR_FACE_PARENT = 6,
+    BEHAVIOUR_ROPE = 7                 /* the hand of an arm of three props: puts the elbow, its parent, in place */
+};
+
+/** What a prop does. Read from the file. Several values mean something else for each kind. */
 struct PrefabPropBehaviourData {
-    u16 unknown0;
+    u16 move;                /* 0x0, PropMove */
     u16 kind;                /* 0x2, PropBehaviour */
-    UNKNOWN(0x4, 0x14);
+    float speed;             /* 0x4; the distance to keep for MOVE_KEEP_AHEAD, the height for MOVE_ABOVE_GROUND */
     union {
+        float phase;             /* 0x8, of a swing. For MOVE_ABOVE_GROUND: how far below to look for the ground */
+        float acceleration;      /* 0x8, for MOVE_LINE_X and Y */
+    };
+    union {
+        float amplitudeX;        /* 0xc, of a swing; the speed up and down for MOVE_KEEP_AHEAD */
+        float distance;          /* 0xc: where a line ends, 0 or below for the other direction */
+    };
+    union {
+        float amplitudeY;        /* 0x10 */
+        float speedMax;          /* 0x10 */
+    };
+    union {
+        float turnSpeed;          /* 0x14 */
         float parentDistance;     /* 0x14, for BEHAVIOUR_ROPE */
         float bounceSpeed;        /* 0x14, for BEHAVIOUR_BOUNCE_PAD */
     };
     union {
+        float swayPhase;          /* 0x18 */
         float grandparentDistance;  /* 0x18 */
-        float bounceAngle;          /* 0x18: degrees that the pad turns by */
+        float bounceAngle;          /* 0x18: degrees that the pad turns by, or that a prop turns to */
     };
-    UNKNOWN(0x1c, 0x24);
+    float swayAngle;         /* 0x1c */
+    UNKNOWN(0x20, 0x24);
 };
 
-/** What makes a prop start. Read from the file. */
+/** What makes a prop start. Read from the file. The triggers 1 to 4 have the distance first and the delay after it. */
 struct PrefabPropActivateData {
     u16 onKind;              /* 0x0, PropTrigger: what switches it on; 0 if nothing does */
     u16 offKind;             /* 0x2: what switches it off again */
@@ -158,8 +192,12 @@ struct PrefabPropActivateData {
     UNKNOWN(0x18, 0x24);
 };
 
-/** Triggers that other props cause. "Popped" also counts props that were never there. */
+/** What switches a prop on or off. From 5 on it is what other props do. "Popped" also counts props that were never there. */
 enum PropTrigger {
+    TRIGGER_PLAYER_NEAR = 1,
+    TRIGGER_PLAYER_FAR = 2,
+    TRIGGER_PLAYER_WITHIN_X = 3,       /* less than this far behind the prop */
+    TRIGGER_PLAYER_BEYOND_X = 4,
     TRIGGER_PARENT_ON = 5,
     TRIGGER_PARENT_OFF = 6,
     TRIGGER_ANY_CHILD_ON = 7,
@@ -168,10 +206,27 @@ enum PropTrigger {
     TRIGGER_ALL_CHILDREN_OFF = 10,
     TRIGGER_PARENT_VISIBLE = 11,
     TRIGGER_PARENT_POPPED = 12,
+    TRIGGER_MOVE_DONE = 13,            /* it came to the end of its line */
+    TRIGGER_TURN_DONE = 14,
     TRIGGER_ALL_CHILDREN_VISIBLE = 15,
     TRIGGER_ALL_CHILDREN_POPPED = 16,
     TRIGGER_ANY_CHILD_VISIBLE = 17,
     TRIGGER_ANY_CHILD_POPPED = 18
+};
+
+/** What Sackboy touched in this frame; see Prefab::UpdateProps. */
+enum PropTouched {
+    TOUCHED_DEADLY = 1 << 0,
+    TOUCHED_ELECTRIC = 1 << 1,
+    TOUCHED_SPIKES = 1 << 2,
+    TOUCHED_EXPLOSIVE = 1 << 3,
+    TOUCHED_HEART = 1 << 4,
+    TOUCHED_GLIDER = 1 << 5,
+    TOUCHED_MAGNET = 1 << 6,
+    TOUCHED_JETPACK = 1 << 8,
+    TOUCHED_STICKER = 1 << 9,
+    TOUCHED_FREEBIE = 1 << 10,
+    TOUCHED_SPECIAL_STICKER = 1 << 11
 };
 
 /** An object in a prefab: a bubble, an enemy, a spike, a trigger... */
@@ -212,7 +267,7 @@ public:
     short firstChild;        /* 0x7c, -1 if none */
     short nextSibling;       /* 0x7e, -1 if none */
     short model;             /* 0x80: index in PropManager */
-    short unknown82;         /* 0x82 */
+    short health;            /* 0x82, probably: starts at 2, at 0 it explodes */
     u8 rippleIndex;          /* 0x84: where the wave that runs through the bubbles gets to it */
     bool visible;            /* 0x85 */
     bool active;             /* 0x86 */
@@ -471,7 +526,8 @@ struct Prefab {
     void CheckIndirectTriggers(Prop* prop, bool activeChanged, bool visibleChanged);
     void CheckSpawnAppearParticle(Prop* prop, float x);
     void ToggleActive(Prop* prop);
-    void UpdateProps(float, const FVec2&, float, float, float, float, u32&, u32&);
+    void UpdateProps(float deltaTime, const FVec2& playerVelocity, float playerX, float playerY, float halfWidth,
+                     float halfHeight, u32& outBubbles, u32& outTouched);
 
     float GetCollisionPos(const FVec2& from, const FVec2& to, Prop*& outProp, BoxIntersection* outIntersection, bool, u32 flags);
     float GetCollisionPosH(float prefabX, float fromX, float toX, float y, int& outSurface);

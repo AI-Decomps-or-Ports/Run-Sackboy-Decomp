@@ -131,6 +131,226 @@ bool World::LoadCredits(const char* path, Credits& credits) {
 
 void World::SetCreditsScoreboard(Prop* scoreboard) { creditsScoreboard = scoreboard; }
 
+/** Loads the level and everything in it that does not belong to a prefab. */
+World::World(Game* owner) {
+    PlayerState* state = AppMain::GetPlayerState();
+    creditsLoaded = false;
+    VeryRandom::Initialise();
+    InitTutorialPrefabWidths();
+    if (owner->creditsActive) {
+        LoadThemes("Config/PrefabQueueCredits");
+        creditsLoaded = LoadCredits("Config/credits", credits);
+        creditsLineCount = *credits.file;
+    } else if (state->progress & PROGRESS_REACHED_THEMES) {
+        LoadThemes("Config/PrefabQueue");
+        g_bHardMode = true;
+    } else {
+        LoadThemes("Config/PrefabQueueEasy");
+    }
+    memset(&missionConfettiActive, 0, (char*)&credits - (char*)&missionConfettiActive);
+    game = owner;
+    owner->world = this;
+    owner->SetCurrentMultiplier();
+    light48 = FVec4(0.55f, 0.55f, 0.65f, 0.0f);
+    light38 = FVec4(1.2f, 1.1f, 1.0f, 0.0f);
+    dimLight48 = light48 * 0.6f;
+    dimLight38 = light38 * 0.6f;
+    theme = 0;
+    unknown16c = 0.0f;
+    nudge = 0.0f;
+    themeBlend = 0.0f;
+    scroll[0] = 0.0f;
+    scroll[1] = 0.0f;
+    scroll[2] = 0.0f;
+    scroll[3] = 0.0f;
+    unknown255c = true;
+
+    char path[256];
+    if (g_prefabQueueData.themes[0].alternative)
+        sprintf(path, "Models/Ground/%sAlt/model", g_prefabQueueData.Text(g_prefabQueueData.themes[0].name));
+    else
+        sprintf(path, "Models/Ground/%s/model", g_prefabQueueData.Text(g_prefabQueueData.themes[0].name));
+    groundModel = Resource::LoadModel(path, false, true, AppMain::GetEnableOffscreenRender(), AsyncFile::PRIORITY_0);
+    bounceBeamModel = Resource::LoadModel("Models/Misc/BounceBeam/model", false, true, AppMain::GetEnableOffscreenRender(),
+                                          AsyncFile::PRIORITY_0);
+    missileNoseModel = Resource::LoadModel("Models/Misc/Missile_Nose/model", false, true, AppMain::GetEnableOffscreenRender(),
+                                           AsyncFile::PRIORITY_0);
+    pickupStarModel = Resource::LoadModel("Models/Misc/PickupStar/model", false, true, AppMain::GetEnableOffscreenRender(),
+                                          AsyncFile::PRIORITY_0);
+    pickupStarModel->SetTextureWrap(false);
+    gardensBoardModel = Resource::LoadModel("Models/Board_Gardens/gameplay/costume0/body/model", false, true,
+                                            AppMain::GetEnableOffscreenRender(), AsyncFile::PRIORITY_0);
+    markerPosition.x = -20.0f;
+    markerMetres = 250;
+    unknown184 = 0;
+    facebookBoardModel = Resource::LoadModel("Models/Board_Facebook/gameplay/costume0/body/model", false, true,
+                                             AppMain::GetEnableOffscreenRender(), AsyncFile::PRIORITY_0);
+    LoadAnimClip(boardData, "Models/Board_Facebook/gameplay/costume0/body/model", AsyncFile::PRIORITY_0);
+    unknown18c = 0.0f;
+    boardY = 0.0f;
+    boardRise = 0.0f;
+    boardScore = 250;
+    boardAvatar = 0;
+    boardTimer = 5.0f;
+    topScore = 0;
+    lastScore = 0;
+    boardMinDistance = 35;
+    boardState = 0;
+    boardAnim.from.clip = 99;
+    boardAnim.to.clip = 99;
+    boardBone = boardData.FindBone(StringCrc32("trSkel_body_board"));
+    boardReady = false;
+    boardTopTried = false;
+    boardShowsTop = false;
+    boardWait = 0.0f;
+    boardLeaveSoundPlayed = false;
+    boardPosition = 0;
+    unknown968 = 0;
+    tutorialActive = true;
+    tutorialPrefabs = true;
+    tutorialStage = 0;
+    tutorialTriggerCount = 0;
+    tutorialPrefabCount = 0;
+    unknown2568 = true;
+    tutorialDashAllowed = false;
+    unknown90d = false;
+    if (state->progress & PROGRESS_TUTORIAL_DONE) {
+        tutorialActive = false;
+        tutorialPrefabs = false;
+    }
+    confettiModel = Resource::LoadModel("Models/confetti/gameplay/costume0/body/model", false, true,
+                                        AppMain::GetEnableOffscreenRender(), AsyncFile::PRIORITY_0);
+    for (u32 i = 0; i < (u32)confettiModel->meshCount; i++)
+        confettiModel->meshes[i].blendMode = 1;
+    unknownModel25e4 = 0;
+    player = new Player(this);
+    parallax = new Parallax(g_prefabQueueData.Text(g_prefabQueueData.themes[theme].name),
+                            g_prefabQueueData.themes[theme].alternative);
+    nextParallax = 0;
+
+    // Two kinds of bubbles that are needed all the time.
+    sprintf(path, "Models/Props/prop%u/model", 0);
+    PropManager::g_propManager.Add(path, true);
+    sprintf(path, "Models/Props/prop%u/model", 9);
+    PropManager::g_propManager.Add(path, true);
+
+    queueTheme = theme;
+    queueGroup = 0;
+    slots[0].theme = theme;
+    slots[0].unknownTheme10 = theme;
+    if (sequence.names.size() != 0) {
+        sprintf(path, "Prefabs/%s/%s.pfb", g_prefabQueueData.Text(g_prefabQueueData.themes[theme].name),
+                sequence.names[sequence.current].c_str());
+        slots[0].prefab = new Prefab(path, 0.0f, false, false, false);
+        slots[0].name = sequence.names[sequence.current].c_str();
+        sequence.Next();
+    } else if (owner->creditsActive) {
+        Prefab* start = new Prefab("Prefabs/Credits/Jumping/credits_01.pfb", 0.0f, g_prefabQueueData.themes[theme].alternative,
+                                   false, false);
+        slots[0].name = "Credits start";
+        slots[0].prefab = start;
+        queueGroup = 1;
+    } else {
+        if (tutorialActive) {
+            Prefab* start = new Prefab("Prefabs/Gardens/Jumping/prefab_start_fast.pfb", 0.0f,
+                                       g_prefabQueueData.themes[theme].alternative, false, false);
+            slots[0].name = "Tutorial start";
+            slots[0].prefab = start;
+        } else {
+            Prefab* start = new Prefab("Prefabs/Gardens/Jumping/prefab_start.pfb", 0.0f,
+                                       g_prefabQueueData.themes[theme].alternative, false, false);
+            slots[0].name = "Default start";
+            slots[0].prefab = start;
+        }
+    }
+    slots[0].x = AppMain::GetGame()->config.startPrefabOffsetX;
+    player->data.position.y = 0.0f;
+    slots[0].width = slots[0].prefab->width;
+    slots[0].prefab->ResetProps();
+    slots[0].newTheme = false;
+    prefabsLoaded = 0;
+    // The tutorial and the credits begin at once, so everything has to be there.
+    if (owner->creditsActive || (tutorialActive & !AppMain::GetCreditsActive()))
+        LoadPrefabSlot(1, false);
+    else
+        LoadPrefabSlot(1, true);
+    sequence.Next();
+    if (owner->creditsActive || (tutorialActive & !AppMain::GetCreditsActive()))
+        LoadPrefabSlot(2, false);
+    else
+        LoadPrefabSlot(2, true);
+    sequence.Next();
+    if (owner->creditsActive || (tutorialActive & !AppMain::GetCreditsActive()))
+        LoadPrefabSlot(3, false);
+    else
+        LoadPrefabSlot(3, true);
+    sequence.Next();
+
+    unknown257c[0] = 3.0f;
+    unknown257c[1] = 10.0f;
+    unknown257c[2] = 17.0f;
+    currentSlot = -1;
+    float distance = game->config.cameraDistRunStart;
+    if (owner->creditsActive)
+        distance = (game->config.cameraDistRunStart + game->config.cameraDistRunMax) * 0.5f;
+    cameraDistance = distance;
+    cameraDistanceTarget = distance;
+    pickupPauseTime = 0.0f;
+
+    markerBuffer = new PrimitiveBuffer(0x400, 3);
+    boardBuffer = new PrimitiveBuffer(0x400, 3);
+    boardBuffer->SetCoordinateSpace(2.0f, 2.0f, true, false);
+    creditsBuffer = new PrimitiveBuffer(0x8000, 3);
+    creditsBuffer->SetCoordinateSpace(2.0f, 2.0f, true, false);
+    buffer2604 = new PrimitiveBuffer(0x8000, 3);
+    buffer2604->SetCoordinateSpace(2.25f, 2.0f, true, false);
+    buffer2608 = new PrimitiveBuffer(0x8000, 3);
+    buffer2608->SetCoordinateSpace(2.25f, 2.0f, true, false);
+    creditsBuffer->SetCoordinateSpaceUV(1.0f, -1.0f, 0.0f, 1.0f);
+    buffer2604->SetCoordinateSpaceUV(1.0f, -1.0f, 0.0f, 1.0f);
+    buffer2608->SetCoordinateSpaceUV(1.0f, -1.0f, 0.0f, 1.0f);
+    boardBuffer->SetCoordinateSpaceUV(1.0f, -1.0f, 0.0f, 1.0f);
+    facebookPermissions = false;
+    unknown95c = 0;
+    unknown960 = 1.0f;
+    unknown2574 = 0.0f;
+    cameraLead = 0.0f;
+    gameStartBlend = 0.0f;
+    resultsTime = 0;
+    creditsScroll = 0.0f;
+    creditsTime = 0.0f;
+    creditsEndTime = 100000.0f;
+    creditsEnding = false;
+    unknown8fc = 0.0f;
+    nextScoreSize = 64.0f;
+    resultsPictureSize = 57.6f;
+
+    leaderboards = LeaderboardManager::GetLeaderboardManager();
+    leaderboardEntries = leaderboards->getLeaderboardNumEntries(0);
+    // ORIGINAL BEHAVIOR: one behind the last entry, as in Update.
+    boardScore = leaderboards->getLeaderboardScore(0, leaderboardEntries > 0 ? leaderboardEntries : 0);
+    boardCandidateScore = leaderboards->getLeaderboardScore(0, leaderboardPosition);
+    if (!topScore || !lastScore) {
+        topScore = leaderboards->getLeaderboardScore(0, 0);
+        lastScore = leaderboards->getLeaderboardScore(0, leaderboardPosition);
+    }
+    unknown914 = false;
+    leaderboardPosition = leaderboardEntries - 1;
+    resultsNewBest = true;
+    resultsScrollBack = true;
+    resultsScorePhase = 0;
+    unknown94c = 0;
+    unknown950 = false;
+    memset(confettiFrames, -1, sizeof(confettiFrames));
+    startTextSoundId = 0;
+    startTextSound = 0;
+    boardSound = 0;
+    if (game->creditsActive)
+        player->UseContinue(true);
+    player->data.unknownE10 = false;
+    resultsBestScore = state->bestStats[STAT_SCORE].i;
+}
+
 /** Rain or snow in the current theme, at a random place above the camera. Half as much on slow devices. */
 void World::AddRain(int count) {
     if (!count)
@@ -1412,8 +1632,8 @@ void World::Render(float deltaTime) {
         g_clipMin.x -= 20.0f;
     AppMain::SetModelMatrix(Matrix44::Identity(), 1.0f);
 
-    /* The string between Sackboy and the menu: it ends where the line from the camera through the menu's left edge meets
-       the plane that he runs in. */
+    /* The string between Sackboy and the menu: it ends where the line from the camera through the menu's left edge
+       meets the plane that he runs in. */
     FVec2 menuCentre, menuSize;
     AppMain::GetPoppit()->GetPlace(menuCentre, menuSize);
     FVec3 menuPoint(menuCentre.x - menuSize.x * 0.5f + 1.0f, menuCentre.y, 0.99f);
@@ -1501,11 +1721,14 @@ void World::Render(float deltaTime) {
                 if (!startTextSound) {
                     const char* name = g_prefabQueueData.Text(g_prefabQueueData.themes[theme].name);
                     if (strcmp(name, "Avalonia") == 0)
-                        startTextSound = AudioFX::Play((AudioFX::ID)(VeryRandom::Get() % 4 + 101), 1.0f, 1.0f, false, true);
+                        startTextSound = AudioFX::Play((AudioFX::ID)(VeryRandom::Get() % 4 + 101),
+                                                        1.0f, 1.0f, false, true);
                     else if (strcmp(name, "Canyons") == 0)
-                        startTextSound = AudioFX::Play((AudioFX::ID)(VeryRandom::Get() % 5 + 105), 1.0f, 1.0f, false, true);
+                        startTextSound = AudioFX::Play((AudioFX::ID)(VeryRandom::Get() % 5 + 105),
+                                                        1.0f, 1.0f, false, true);
                     else
-                        startTextSound = AudioFX::Play((AudioFX::ID)(VeryRandom::Get() % 5 + 110), 1.0f, 1.0f, false, true);
+                        startTextSound = AudioFX::Play((AudioFX::ID)(VeryRandom::Get() % 5 + 110),
+                                                        1.0f, 1.0f, false, true);
                     if (startTextSound)
                         startTextSoundId = startTextSound->playId;
                 }
@@ -1594,7 +1817,7 @@ inline void ScrollBackAndForth(float& scroll, bool& back, float limit, float ste
     }
 }
 
-/** The board after the run: the list of the scores to beat, which can be moved with a finger, and the score of this run. */
+/** The board after the run: the list of the scores to beat, which a finger can move, and the score of this run. */
 void World::RenderResults(float deltaTime) {
     float width = AppMain::GetLogicalWidth();
     PlayerState* state = AppMain::GetPlayerState();
@@ -1771,30 +1994,34 @@ void World::RenderResults(float deltaTime) {
         static float angle = -68.0f;
         angle -= 1.0f;
         AppMain::GetPrimitiveBuffer()->PrintCircle(font, FVec2(width - 116.0f, 117.0f),
-                                                   AppMain::GetTrueTypeFontSize((AppMain::FontStyle)4), 1.0f, angle, 66.0f,
-                                                   true, 0xffffffff, GetLoc(10, Resource::GetLocale()));
+                                                   AppMain::GetTrueTypeFontSize((AppMain::FontStyle)4), 1.0f, angle,
+                                                   66.0f, true, 0xffffffff, GetLoc(10, Resource::GetLocale()));
     }
-    Hud::AddScaledSprite((Hud::Image)3, AppMain::GetPrimitiveBuffer(), width - 112.0f, 110.0f, 1.0f, 1.0f, true, 0xffffffff);
+    Hud::AddScaledSprite((Hud::Image)3, AppMain::GetPrimitiveBuffer(), width - 112.0f, 110.0f, 1.0f, 1.0f, true,
+                         0xffffffff);
     float pulse = sinf(resultsScorePhase);
     resultsScorePhase += 0.125f;
     AppMain::FormatKNumberString(state->runStats[STAT_SCORE], nextScoreText);
-    AppMain::GetPrimitiveBuffer()->PrintRotate(AppMain::GetTrueTypeFont((AppMain::FontStyle)11), FVec2(width - 120.0f, 120.0f),
-                                               AppMain::GetTrueTypeFontSize((AppMain::FontStyle)2), Abs(pulse) * 0.2f + 1.0f,
-                                               10.0f, 0xffffffff, TEXT_ALIGN_CENTRE | TEXT_ALIGN_MIDDLE, "%s", nextScoreText);
+    AppMain::GetPrimitiveBuffer()->PrintRotate(
+        AppMain::GetTrueTypeFont((AppMain::FontStyle)11), FVec2(width - 120.0f, 120.0f),
+        AppMain::GetTrueTypeFontSize((AppMain::FontStyle)2), Abs(pulse) * 0.2f + 1.0f, 10.0f, 0xffffffff,
+        TEXT_ALIGN_CENTRE | TEXT_ALIGN_MIDDLE, "%s", nextScoreText);
     AppMain::FormatKNumberString(bubbles, nextScoreText);
     float bubblesX = width - 60.0f;
     if (bubbles < 1000)
-        AppMain::GetPrimitiveBuffer()->PrintRotate(AppMain::GetTrueTypeFont((AppMain::FontStyle)0), FVec2(bubblesX, 81.0f),
-                                                   AppMain::GetTrueTypeFontSize((AppMain::FontStyle)3), 1.0f, -7.0f,
-                                                   0xff57321e, TEXT_ALIGN_CENTRE | TEXT_ALIGN_MIDDLE, "%s", nextScoreText);
+        AppMain::GetPrimitiveBuffer()->PrintRotate(
+            AppMain::GetTrueTypeFont((AppMain::FontStyle)0), FVec2(bubblesX, 81.0f),
+            AppMain::GetTrueTypeFontSize((AppMain::FontStyle)3), 1.0f, -7.0f, 0xff57321e,
+            TEXT_ALIGN_CENTRE | TEXT_ALIGN_MIDDLE, "%s", nextScoreText);
     else
-        AppMain::GetPrimitiveBuffer()->PrintRotate(AppMain::GetTrueTypeFont((AppMain::FontStyle)0),
-                                                   FVec2(bubblesX + 37.0f, 73.0f),
-                                                   AppMain::GetTrueTypeFontSize((AppMain::FontStyle)4), 1.0f, -9.0f,
-                                                   0xff57321e, TEXT_ALIGN_RIGHT | TEXT_ALIGN_MIDDLE, "%s", nextScoreText);
-    AppMain::GetPrimitiveBuffer()->PrintRotate(AppMain::GetTrueTypeFont((AppMain::FontStyle)0), FVec2(width - 118.0f, 63.0f),
-                                               AppMain::GetTrueTypeFontSize((AppMain::FontStyle)4), 1.0f, -8.0f, 0xffffffff,
-                                               TEXT_ALIGN_CENTRE | TEXT_ALIGN_MIDDLE, "x%d", multiplier);
+        AppMain::GetPrimitiveBuffer()->PrintRotate(
+            AppMain::GetTrueTypeFont((AppMain::FontStyle)0), FVec2(bubblesX + 37.0f, 73.0f),
+            AppMain::GetTrueTypeFontSize((AppMain::FontStyle)4), 1.0f, -9.0f, 0xff57321e,
+            TEXT_ALIGN_RIGHT | TEXT_ALIGN_MIDDLE, "%s", nextScoreText);
+    AppMain::GetPrimitiveBuffer()->PrintRotate(
+        AppMain::GetTrueTypeFont((AppMain::FontStyle)0), FVec2(width - 118.0f, 63.0f),
+        AppMain::GetTrueTypeFontSize((AppMain::FontStyle)4), 1.0f, -8.0f, 0xffffffff,
+        TEXT_ALIGN_CENTRE | TEXT_ALIGN_MIDDLE, "x%d", multiplier);
     if (game->specialActive[0]) {
         Hud::AddScaledSprite((Hud::Image)42, AppMain::GetPrimitiveBuffer(), width - 166.0f, 53.0f, 1.0f, 1.0f, true,
                              0xffffffff);

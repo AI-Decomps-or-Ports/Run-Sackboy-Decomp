@@ -74,6 +74,7 @@ struct Credits {
     CreditsLine* lines;     /* 0x4 */
     const char* text;       /* 0x8 */
 
+    Credits() : file(0) {}
     ~Credits() { delete[] file; }
 };
 
@@ -92,6 +93,11 @@ struct PrefabSequence {
     }
 };
 
+/** A position without a constructor. */
+struct FloatPair {
+    float x, y;
+};
+
 /** One of the four pieces of level that are loaded at a time; they are used in turn. */
 struct PrefabSlot {
     bool newTheme;          /* 0x0: the next theme starts after it */
@@ -103,6 +109,16 @@ struct PrefabSlot {
     int prefabIndex;        /* 0x18 */
     const char* name;       /* 0x1c */
     Prefab* prefab;         /* 0x20 */
+
+    PrefabSlot() {
+        groupIndex = -1;
+        prefabIndex = -1;
+        prefab = 0;
+        theme = 0;
+        unknownTheme10 = 0;
+        name = 0;
+        newTheme = false;
+    }
 };
 
 /** What is shown when enough bubbles were collected in a row: the number, and then the icon of the shield. The offsets are
@@ -147,8 +163,8 @@ struct World {
     bool missionConfettiActive;  /* 0x34 */
     FVec4 light38;               /* 0x38, probably the colour of the light */
     FVec4 light48;               /* 0x48, probably the ambient colour */
-    FVec4 lightStep58;           /* 0x58: light38 / 10240 */
-    FVec4 lightStep68;           /* 0x68: light48 / 10240 */
+    FVec4 dimLight38;           /* 0x58: light38 * 0.6 */
+    FVec4 dimLight48;           /* 0x68: light48 * 0.6 */
     float themeBlend;            /* 0x78, to 1 */
     float scroll[4];             /* 0x7c, how far each layer of the background has moved, probably */
     float pickupPauseTime;       /* 0x8c: seconds left of the zoom on a collected pickup */
@@ -170,13 +186,13 @@ struct World {
     float pickupLastPosX;        /* 0x168 */
     float unknown16c;            /* 0x16c, stays between -10.8 and 10.8 */
     float nudge;                 /* 0x170: distance the player still has to be moved, probably */
-    FVec2 markerPosition;        /* 0x174: of the number of metres that stands in the level every 250 metres */
+    FloatPair markerPosition;    /* 0x174: of the number of metres that stands in the level every 250 metres */
     float markerRise;            /* 0x17c: it follows the height of Sackboy */
     int markerMetres;            /* 0x180 */
     int unknown184;              /* 0x184 */
     bool unknown188;             /* 0x188 */
     UNKNOWN(0x189, 0x18c);
-    int unknown18c;              /* 0x18c */
+    float unknown18c;            /* 0x18c */
     float boardY;                /* 0x190 */
     float boardRise;             /* 0x194: how far it has gone up while leaving */
     UNKNOWN(0x198, 0x19c);
@@ -201,12 +217,14 @@ struct World {
     u32 boardCandidateScore;     /* 0x8f0 */
     Texture* nextScoreAvatar;    /* 0x8f4 */
     float resultsTime;           /* 0x8f8: seconds since the board with the results came */
-    UNKNOWN(0x8fc, 0x900);
+    float unknown8fc;            /* 0x8fc */
     float creditsScroll;         /* 0x900: seconds of text that have gone by; 20 units each */
     float creditsTime;           /* 0x904: the same, but it goes on when the end is reached */
     float creditsEndTime;        /* 0x908 */
     bool creditsEnding;          /* 0x90c: the last line is on the screen */
-    UNKNOWN(0x90d, 0x918);
+    bool unknown90d;             /* 0x90d */
+    UNKNOWN(0x90e, 0x914);
+    bool unknown914;             /* 0x914 */
     int leaderboardEntries;      /* 0x918 */
     UNKNOWN(0x91c, 0x91d);
     bool resultsTouched;         /* 0x91d: a finger moves the list of results */
@@ -215,10 +233,16 @@ struct World {
     float resultsTouchTime;      /* 0x928: when the list was last touched */
     bool resultsScrollBack;      /* 0x92c: the list moves by itself, to one end and back */
     float resultsStartTime;      /* 0x930: when the rows begin to appear */
-    char nextScoreText[0x20];    /* 0x934: how much is missing */
-    int resultsBestScore;        /* 0x954 */
+    char nextScoreText[0x18];    /* 0x934: how much is missing; real length unknown */
+    int unknown94c;              /* 0x94c */
+    bool unknown950;             /* 0x950 */
+    int resultsBestScore;        /* 0x954: of the player, before this run */
     bool facebookPermissions;    /* 0x958 */
-    UNKNOWN(0x959, 0x2334);
+    int unknown95c;              /* 0x95c */
+    float unknown960;            /* 0x960 */
+    UNKNOWN(0x964, 0x968);
+    int unknown968;              /* 0x968 */
+    UNKNOWN(0x96c, 0x2334);
     int unknown2334;             /* 0x2334: a place on the leaderboard */
     int leaderboardPosition;     /* 0x2338: of the next player to beat; below 0 when all are beaten */
     bool resultsNewBest;         /* 0x233c: the score is higher than any before */
@@ -246,7 +270,7 @@ struct World {
     int tutorialPrefabCount;     /* 0x2570 */
     float unknown2574;           /* 0x2574: the ordinary camera is used while below 1 */
     bool tutorialDashAllowed;    /* 0x2578 */
-    UNKNOWN(0x2579, 0x2588);
+    float unknown257c[3];        /* 0x257c */
     int confettiFrames[4];       /* 0x2588: -1 for one that is not shown */
     FVec3 confettiPositions[4];  /* 0x2598 */
     GenericModel* bounceBeamModel;     /* 0x25c8 */
