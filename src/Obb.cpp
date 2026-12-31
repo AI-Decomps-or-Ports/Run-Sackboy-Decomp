@@ -1,7 +1,7 @@
+#include "Obb.h"
+
 #include <stdio.h>
 #include <string.h>
-
-#include "types.h"
 
 /** An open file of the expansion data. */
 struct ObbFile {
@@ -10,8 +10,7 @@ struct ObbFile {
     int unknown8;
 };
 
-extern "C" {
-void* Obb_OpenFile(const char* path) {
+ObbFile* Obb_OpenFile(const char* path) {
     char name[256];
     memcpy(name, path, strlen(path) + 1);
     FILE* file = fopen(name, "rb");
@@ -29,4 +28,3 @@ int Obb_CloseFile(ObbFile* obb) { return fclose(obb->file); }
 int Obb_Seek(ObbFile* obb, long offset, int origin) { return fseek(obb->file, offset, origin); }
 long Obb_Tell(ObbFile* obb) { return ftell(obb->file); }
 u32 Obb_Read(ObbFile* obb, void* buffer, u32 size, u32 count) { return fread(buffer, size, count, obb->file); }
-}

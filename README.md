@@ -45,7 +45,8 @@ instruction (`tools/verify.py`). A function counts as matched only when:
 - every global variable, string and constant it uses is the same one.
 
 So "matches" means the same instructions using the same things. It does not mean a whole library that is identical byte
-for byte: addresses differ, and nothing has been linked or run yet.
+for byte: addresses differ. `scripts/link.sh` joins everything into a complete library, and `tools/play.py` runs it next to the
+original in an emulator and compares everything they do. It has not been tested on a phone yet.
 
 ## AI disclosure
 

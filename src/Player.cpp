@@ -2149,7 +2149,7 @@ void Player::RenderAlpha(float deltaTime) {
             parameters->Set(ParamTable::kReflectAlpha, &alpha);
             Matrix44 rotation = Matrix44::RotationZ(data.magnetRingAngles[i]);
             AppMain::SetModelMatrix(rotation * translation, radius * 0.1f);
-            data.magnetRingModel->RenderBlended(PROGRAM_OF_MESH);
+            data.magnetRingModel->RenderBlendedAndRefracting(PROGRAM_OF_MESH);
         }
         game = AppMain::GetGame();
         step = (data.unknownE0f ? AppMain::GetGame()->config.magnetPulseActive2 : game->config.magnetPulseIdle2) *
@@ -2175,7 +2175,7 @@ void Player::RenderAlpha(float deltaTime) {
             parameters->Set(ParamTable::kReflectAlpha, &alpha);
             Matrix44 rotation = Matrix44::RotationZ(data.magnetRingAngles[i + 2]);
             AppMain::SetModelMatrix(rotation * translation, radius * 0.1f);
-            data.magnetRingLayer2Model->RenderBlended(PROGRAM_OF_MESH);
+            data.magnetRingLayer2Model->RenderBlendedAndRefracting(PROGRAM_OF_MESH);
         }
     }
     AppMain::SetModelMatrix(Matrix44::Identity(), 1.0f);

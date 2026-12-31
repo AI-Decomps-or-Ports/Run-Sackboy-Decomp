@@ -22,7 +22,7 @@ void PrintNumber(int number, char* outText);
 int GetCachedLocalesFormatDecMark();
 const char* GetLoc(int stringId, int locale);
 namespace Menu {
-class Page;
+struct Page;
 Page* GetPage(u32 layer);
 void Flush(bool immediately, int layer);
 void SetPage(Page* page, int layer);
@@ -55,8 +55,6 @@ float GetTimeInSeconds(u64 time);
 void ResetTouches();
 }
 namespace AsyncFile { int GetPendingCount(); }
-void AudioStopMusic();
-void AudioSetMusicVolume(float volume);
 
 enum { SOUND_120 = 0x78 };
 
@@ -944,7 +942,7 @@ void Game::RenderFrame2D(PrimitiveBuffer* buffer) {
         } else if (shieldShown < shieldBubblesNeeded) {
             Hud::AddScaledSprite((Hud::Image)154, buffer, 60.0f, height - 60.0f, 1.0f, 1.0f, true, 0xffffffff);
             if (shieldShown < shieldBubbles)
-                shieldShown += 100.0f / 60.0f;
+                shieldShown += 100.0f * (1.0f / 60.0f);
             if (shieldShown > shieldBubbles)
                 shieldShown = shieldBubbles;
             Hud::AddScaledPieChart((Hud::Image)155, buffer, 60.0f, height - 60.0f, -1.0f, 1.0f, 1.0f - shieldShown / shieldBubblesNeeded,

@@ -11,7 +11,7 @@ void ExplicitAwardPurchase(const char* product);
 void RestoreProduct(const char* product);
 void EnterBackgroundState();
 void PauseAudio();
-void PressBack();
+bool PressBack();
 bool OwnsDoubleBubble();
 bool OwnsFreeBoosts();
 bool OwnsMoreGoodies();
@@ -158,7 +158,7 @@ JNIEXPORT bool JNICALL Java_com_playstation_runsackboyrun_JNI_OwnsSantaCostume(J
     return AppMain::OwnsSantaCostume();
 }
 
-JNIEXPORT void JNICALL Java_com_playstation_runsackboyrun_JNI_Back(JNIEnv*, jobject) { AppMain::PressBack(); }
+JNIEXPORT bool JNICALL Java_com_playstation_runsackboyrun_JNI_Back(JNIEnv*, jobject) { return AppMain::PressBack(); }
 
 /** Carries out the queued commands on the Java thread that calls it. */
 JNIEXPORT void JNICALL Java_com_playstation_runsackboyrun_JNI_Poll(JNIEnv* env, jobject self) {

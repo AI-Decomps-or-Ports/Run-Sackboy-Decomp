@@ -72,7 +72,7 @@ void Prefab::ResetProps() {
         props[i].released = false;
         props[i].unknown89 = false;
         if (props[i].sound) {
-            if (props[i].sound->playId == props[i].soundId)
+            if (props[i].sound->effect == props[i].soundEffect)
                 props[i].sound->Stop();
             props[i].sound = 0;
         }
@@ -206,7 +206,7 @@ void Prefab::StopAudio() {
         return;
     for (u32 i = 0; i < propCount; i++) {
         if (props[i].sound) {
-            if (props[i].sound->playId == props[i].soundId)
+            if (props[i].sound->effect == props[i].soundEffect)
                 props[i].sound->Stop();
             props[i].sound = 0;
         }
@@ -390,7 +390,7 @@ void Prefab::HideDangers() {
             Prop* prop = &props[i];
             PopProp(prop, false, false);
             if (props[i].sound) {
-                if (props[i].sound->playId == props[i].soundId)
+                if (props[i].sound->effect == props[i].soundEffect)
                     props[i].sound->Stop();
                 props[i].sound = 0;
             }
@@ -579,7 +579,7 @@ void Prop::ResolveCollision() {
         prefab->CheckIndirectTriggers(this, false, true);
     }
     if (sound) {
-        if (sound->playId == soundId)
+        if (sound->effect == soundEffect)
             sound->Stop();
         sound = 0;
     }
@@ -591,7 +591,7 @@ static inline bool Either(bool a, bool b) { return a || b; }
 /** Stops the sound that a prop makes, unless the player for it already plays something else. */
 static inline void StopPropSound(Prop* prop) {
     if (prop->sound) {
-        if (prop->sound->playId == prop->soundId)
+        if (prop->sound->effect == prop->soundEffect)
             prop->sound->Stop();
         prop->sound = 0;
     }
@@ -606,7 +606,7 @@ static inline FVec2 Direction(const FVec2& vector) {
 static inline void StartPropSound(Prop* prop, int sound) {
     prop->sound = AudioFX::Play((AudioFX::ID)sound, 1.0f, 0.0f, true, false);
     if (prop->sound)
-        prop->soundId = prop->sound->playId;
+        prop->soundEffect = prop->sound->effect;
 }
 
 /** Moves the props and starts what Sackboy sets off, and finds out which of them he touches.
@@ -719,7 +719,7 @@ void Prefab::UpdateProps(float deltaTime, const FVec2& playerVelocity, float pla
                     prop->offset.x = 0.0f;
                     prop->offset.y = 0.0f;
                 } else if (behaviour->move == MOVE_SWING_Y) {
-                    prop->position.y += sinf((time + behaviour->phase) * behaviour->speed) * behaviour->amplitudeY;
+                    prop->position.y += sinf((time + behaviour->phase) * behaviour->speed) * behaviour->amplitudeX;
                     prop->offset.x = 0.0f;
                     prop->offset.y = 0.0f;
                 } else if (behaviour->move == MOVE_CIRCLE) {
@@ -1062,8 +1062,10 @@ void Prefab::UpdateProps(float deltaTime, const FVec2& playerVelocity, float pla
                     if (flags & PROP_FLAG_COLLECT) {
                         prop->visible = false;
                         for (int child = prop->firstChild; child >= 0; child = props[child].nextSibling) {
-                            if (props[child].unknownC == 0)
+                            if (props[child].unknownC == 0) {
                                 props[child].visible = false;
+                                props[child].active = false;
+                            }
                         }
                         if (prop->flags & PROP_FLAG_ENEMY) {
                             PopBrain(prop, true, AppMain::GetGame()->world->player->data.shieldTime > 0.0f);
@@ -1192,41 +1194,50 @@ void Prefab::UpdateProps(float deltaTime, const FVec2& playerVelocity, float pla
     }
 }
 
+/** A place as seen from something at origin. angle is minus the rotation of that thing. */
+static inline FVec2 ToLocal(FVec2 p, FVec2 origin, float angle) {
+    float s = sinf(angle);
+    float c = cosf(angle);
+    float x = p.x - origin.x;
+    float y = p.y - origin.y;
+    return FVec2(x * c - y * s, x * s + y * c);
+}
+
 /** Where a line goes through the box around a prop: 1 top, 2 bottom, 3 left, 4 right, or 0. */
 int Prop::RayTest(const FVec2& from, const FVec2& to, FVec2& outHit) const {
-    FVec2 way = from - to;
-    float length = sqrtf(way.x * way.x + way.y * way.y);
-    FVec2 a = Rotate(FVec2(from.x - position.x, from.y - position.y), -rotation);
-    FVec2 b = Rotate(FVec2(to.x - position.x, to.y - position.y), -rotation);
+    FVec2 a = ToLocal(from, FVec2(position.x, position.y), -rotation);
+    FVec2 b = ToLocal(to, FVec2(position.x, position.y), -rotation);
     GenericModel* shape = PropManager::g_propManager.models[model];
     float left = radius * shape->boundsMin.x;
     float bottom = radius * shape->boundsMin.y;
     float right = radius * shape->boundsMax.x;
     float top = radius * shape->boundsMax.y;
-    float scale = 1.0f / length;
+    FVec2 way = from - to;
+    float scale = 1.0f / sqrtf(way.x * way.x + way.y * way.y);
+    FVec2 along = b - a;
     if (a.y > top && b.y < top) {
-        float x = a.x + (b.x - a.x) * (a.y - top) * scale;
+        float x = a.x + along.x * ((a.y - top) * scale);
         if (x > left && x < right) {
             outHit = Rotate(FVec2(x, top), rotation) + FVec2(position.x, position.y);
             return 1;
         }
     }
     if (a.y < bottom && b.y > bottom) {
-        float x = a.x + (b.x - a.x) * (bottom - a.y) * scale;
+        float x = a.x + along.x * ((bottom - a.y) * scale);
         if (x > left && x < right) {
             outHit = Rotate(FVec2(x, bottom), rotation) + FVec2(position.x, position.y);
             return 2;
         }
     }
     if (a.x < left && b.x > left) {
-        float y = a.y + (b.y - a.y) * (left - a.x) * scale;
+        float y = a.y + along.y * ((left - a.x) * scale);
         if (y > bottom && y < top) {
             outHit = Rotate(FVec2(left, y), rotation) + FVec2(position.x, position.y);
             return 3;
         }
     }
     if (a.x > right && b.x < right) {
-        float y = a.y + (b.y - a.y) * (a.x - right) * scale;
+        float y = a.y + along.y * ((a.x - right) * scale);
         if (y > bottom && y < top) {
             outHit = Rotate(FVec2(right, y), rotation) + FVec2(position.x, position.y);
             return 4;

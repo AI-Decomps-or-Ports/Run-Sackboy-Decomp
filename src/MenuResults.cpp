@@ -64,7 +64,7 @@ void Results::OnBeginEnter() {
         w->textColour = COLOUR_WHITE;
         w->colour = colour;
         w->SetEnabled(true);
-        buttons[BUTTON_SHOP]->SetFlag(WIDGET_ADDITIVE, false);
+        buttons[BUTTON_SHOP]->SetFlag(WIDGET_ADDITIVE, true);
     } else {
         w->textColour = 0x50ffffff;
         w->colour = colour & 0x50ffffff;

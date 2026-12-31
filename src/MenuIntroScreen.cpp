@@ -7,8 +7,6 @@
 #include <stdio.h>
 #include <time.h>
 
-void AudioBeginMusic(const char* path, bool loop);
-
 namespace Resource {
 void FacebookRequestPublishPermissions();
 }

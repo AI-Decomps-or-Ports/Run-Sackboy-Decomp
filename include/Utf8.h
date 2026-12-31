@@ -51,7 +51,8 @@ __attribute__((used)) inline bool UTF8toUTF32(const u8* source, u32* out, u32* o
         } else {
             succeeded = false;
             out[length++] = 0xfffd;
-        }    }
+        }
+    }
     out[length] = 0;
     if (outLength)
         *outLength = length;

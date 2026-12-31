@@ -24,7 +24,6 @@ namespace AppMain {
 void FormatKNumberString(int number, char* out);
 bool TouchTestRect(const FVec2& position, const FVec2& size, FVec2* outPosition, bool allowHeld);
 void EndRun();
-void ShowNag(int nag);
 Font* GetFont(FontStyle style);
 FVec2 GetLogicalScreenSize();
 FVec2 TouchGetDragDelta(bool allowRear);
@@ -343,7 +342,7 @@ World::World(Game* owner) {
     unknown94c = 0;
     unknown950 = false;
     memset(confettiFrames, -1, sizeof(confettiFrames));
-    startTextSoundId = 0;
+    startTextEffect = 0;
     startTextSound = 0;
     boardSound = 0;
     if (game->creditsActive)
@@ -361,14 +360,17 @@ void World::AddRain(int count) {
         if (count < 1)
             count = 1;
     }
-    bool paused = AppMain::GetPaused();
-    float height = cameraHeightTarget + 6.0f;
-    for (int i = 0; i < count && !paused; i++) {
-        float randomX = VeryRandom::GetRange(-10.0f, 20.0f);
-        float randomY = VeryRandom::GetRange(1.0f, 4.0f);
-        float randomZ = VeryRandom::GetRange(-2.0f, 2.0f);
-        FVec3 position(randomX, height + randomY, randomZ);
-        AppMain::GetParticleSystem()->Add(6, position, FVec3(0.0f, 0.0f, 0.0f), 1);
+    if (AppMain::GetPaused())
+        return;
+    if (count > 0) {
+        float height = cameraHeightTarget + 6.0f;
+        for (int i = 0; i < count; i++) {
+            float randomX = VeryRandom::GetRange(-10.0f, 20.0f);
+            float randomY = VeryRandom::GetRange(1.0f, 4.0f);
+            float randomZ = VeryRandom::GetRange(-2.0f, 2.0f);
+            FVec3 position(randomX, height + randomY, randomZ);
+            AppMain::GetParticleSystem()->Add(6, position, FVec3(0.0f, 0.0f, 0.0f), 1);
+        }
     }
 }
 
@@ -391,8 +393,9 @@ void World::AddIntroSnow(int count) {
         if (count < 1)
             count = 1;
     }
-    bool paused = AppMain::GetPaused();
-    for (int i = 0; i < count && !paused; i++) {
+    if (AppMain::GetPaused())
+        return;
+    for (int i = 0; i < count; i++) {
         FVec3 position(VeryRandom::GetRange(-10.0f, 5.0f), 6.0f, VeryRandom::GetRange(-2.0f, 2.0f));
         AppMain::GetParticleSystem()->Add(28, position, FVec3(0.0f, 0.0f, 0.0f), 1);
     }
@@ -1624,7 +1627,7 @@ void World::RenderPickupEffect(float deltaTime) {
 }
 
 inline void World::StopStartTextSound() {
-    if (startTextSound && startTextSound->playId == startTextSoundId)
+    if (startTextSound && startTextSound->effect == startTextEffect)
         startTextSound->Stop();
     startTextSound = 0;
 }
@@ -1721,7 +1724,7 @@ void World::Render(float deltaTime) {
             if (player->data.unknownE0a || game->paused) {
                 StopStartTextSound();
             } else {
-                if (startTextSound && (startTextSound->playId != startTextSoundId || !startTextSound->IsPlaying()))
+                if (startTextSound && (startTextSound->effect != startTextEffect || !startTextSound->IsPlaying()))
                     startTextSound = 0;
                 if (!startTextSound) {
                     const char* name = g_prefabQueueData.Text(g_prefabQueueData.themes[theme].name);
@@ -1735,7 +1738,7 @@ void World::Render(float deltaTime) {
                         startTextSound = AudioFX::Play((AudioFX::ID)(VeryRandom::Get() % 5 + 110),
                                                         1.0f, 1.0f, false, true);
                     if (startTextSound)
-                        startTextSoundId = startTextSound->playId;
+                        startTextEffect = startTextSound->effect;
                 }
                 if (startTextSound) {
                     float gain;
