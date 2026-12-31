@@ -77,8 +77,8 @@ struct StickerBook : Page {
         }
         void Reset() {
             waitTime = 0;
-            state = STATE_DONE;
             messageTime = 0;
+            state = STATE_DONE;
             Resource::NetRequestVoucherEnd();
         }
         void SetVisible(bool newVisible) {

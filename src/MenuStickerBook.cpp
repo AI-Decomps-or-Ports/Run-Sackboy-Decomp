@@ -29,6 +29,9 @@ inline u32 GetRowColour(int row) {
 /** Bits of SpecialStickerRow::SetLogos, for each set of special stickers. */
 const u32 VOUCHER_CONSOLES[StickerBook::SPECIAL_ROW_COUNT] = {14, 4, 4, 4};
 
+inline void SetTextColour(Widget* widget, u32 colour) { widget->textColour = colour; }
+inline void SetColour(Widget* widget, u32 colour) { widget->colour = colour; }
+
 inline void ShowVoucherPage() {
     if (!AppMain::g_pNagPage->active && !GetPage(1)) {
         AppMain::g_pNagPage->Setup(NAG_VOUCHER, -1, 0x201, 1, true, 0x203, IMAGE_NONE, 0x1ff, IMAGE_NONE, 0);
@@ -295,8 +298,8 @@ void StickerBook::VoucherRedeem::Init(Page* page) {
 
 void StickerBook::StickerRow::Init(Page* newPage, float x, float y, int row, int isSpecial, Hud::Image image) {
     page = newPage;
-    firstImage = image;
     special = isSpecial;
+    firstImage = image;
     Widget* w = page->AddText(FVec2(x - 74.0f, y - 54.0f), 1.0f, 0x150 + row, TRANSITION_FADE);
     w->SetFont(1);
     w->SetTextAlign(ALIGN_CENTRE_Y);
@@ -423,8 +426,7 @@ void StickerBook::OnBeginEnter() {
         SpecialStickerRow& row = specialRows[i];
         int status = StickerRow::STATUS_NOTHING;
         row.OnBeginEnter(i, status);
-        Widget* button = row.backImages[4];
-        button->SetX(rows[0].backImages[4]->position.x);
+        row.backImages[4]->SetX(rows[0].backImages[4]->position.x);
         Widget* w = row.amountText;
         w->SetText(-1);
         w->SetVisible(false);
@@ -434,14 +436,15 @@ void StickerBook::OnBeginEnter() {
         w->SetRotation(-45.0f);
         w->SetPosition(FVec2(rows[0].awardText->position.x + 10.0f, row.awardText->position.y + 32.0f));
         w->SetScale(0.8f);
-        row.buttons[4]->SetScale(0.8f);
-        row.buttons[4]->SetImage((Hud::Image)0x15e);
-        row.buttons[4]->colour = COLOUR_WHITE;
-        row.buttons[4]->SetVisible(true);
-        row.buttons[4]->SetEnabled(false);
-        row.buttons[4]->SetPosition(FVec2(rows[0].buttons[4]->position.x, row.newImages[0]->position.y + 30.0f));
+        w = row.buttons[4];
+        w->SetScale(0.8f);
+        w->SetImage((Hud::Image)(0x15e + i));
+        w->colour = COLOUR_WHITE;
+        w->SetVisible(true);
+        w->SetEnabled(false);
+        w->SetPosition(FVec2(rows[0].buttons[4]->position.x, row.newImages[0]->position.y + 30.0f));
         w = row.awardText;
-        w->SetPosition(button->position + FVec2(0, 50.0f));
+        w->SetPosition(row.backImages[4]->position + FVec2(0, 50.0f));
         if (status == StickerRow::STATUS_FULL) {
             row.amountText->SetImage(IMAGE_NONE);
             row.buttons[4]->SetText(-1);
@@ -526,8 +529,9 @@ void StickerBook::OnBeginEnter() {
     specialRows[3].OnPSNUpdate(0);
 }
 
-/** After five seconds without a touch the book scrolls up and down by itself. */
-int StickerBook::OnUpdate(float deltaTime) {
+/** After five seconds without a touch the book scrolls up and down by itself. The original has this function in a header:
+    its static variable belongs to the whole library. */
+__attribute__((used)) inline int StickerBook::OnUpdate(float deltaTime) {
     SetAllButtonsEnabled(voucherRedeem.state == VoucherRedeem::STATE_DONE);
     if (voucherRedeem.OnVoucherUpdate(deltaTime)) {
         if (!scrolling && !pressedWidget && !GetPage(1)) {
@@ -536,12 +540,13 @@ int StickerBook::OnUpdate(float deltaTime) {
                 if (idleTime >= 5.0f)
                     idleScroll = -1.0f;
             } else {
-                float scrollY = slider->scroll.y + idleScroll * deltaTime * 15.0f;
-                if (scrollY > slider->scrollMax.y - 52.0f)
+                FVec2 scroll = slider->GetScroll();
+                scroll.y += idleScroll * deltaTime * 15.0f;
+                if (scroll.y > slider->scrollMax.y - 52.0f)
                     idleScroll = -1.0f;
-                if (scrollY < slider->scrollMin.y + 40.0f)
+                if (scroll.y < slider->scrollMin.y + 40.0f)
                     idleScroll = 1.0f;
-                slider->SetScroll(FVec2(slider->scroll.x, scrollY));
+                slider->SetScroll(scroll);
             }
         } else {
             idleTime = 0;
@@ -549,12 +554,12 @@ int StickerBook::OnUpdate(float deltaTime) {
     }
 
     arrowAngle += 0.1f;
-    float pulse = fabsf(sinf(arrowAngle) * 0.25f) + 1.0f;
+    float pulse = Abs(sinf(arrowAngle) * 0.25f) + 1.0f;
     downArrow->SetScale(pulse);
     upArrow->SetScale(2.25f - pulse);
 
-    float scrollMin = slider->scrollMin.y + 40.0f;
     float scrollMax = slider->scrollMax.y - 52.0f;
+    float scrollMin = slider->scrollMin.y + 40.0f;
     if (!scrolling) {
         FVec2 scroll = slider->GetScroll();
         if (scroll.y > scrollMax) {
@@ -566,7 +571,7 @@ int StickerBook::OnUpdate(float deltaTime) {
         }
     }
     float scrollY = slider->scroll.y;
-    if (scrollY > scrollMin) {
+    if (scrollMin < scrollY) {
         downArrowFade += 0.075f;
         if (downArrowFade > 1.0f)
             downArrowFade = 1.0f;
@@ -576,7 +581,7 @@ int StickerBook::OnUpdate(float deltaTime) {
             downArrowFade = 0;
     }
     downArrow->colour = 0x565557 | ((int)(downArrowFade * 255.0f) << 24);
-    if (scrollY < scrollMax) {
+    if (scrollMax > scrollY) {
         upArrowFade += 0.075f;
         if (upArrowFade > 1.0f)
             upArrowFade = 1.0f;
@@ -607,7 +612,7 @@ int StickerBook::OnUpdate(float deltaTime) {
 
     if (buttonsEnabled)
         specialArrowTime += deltaTime;
-    static float fOrigPosY = specialArrows[0]->position.y;
+    static float fOrigPosY = specialArrows[0]->GetPosition().y;
     float arrowY = fOrigPosY + sinf(specialArrowTime * 3.0f) * 8.0f;
     specialArrows[0]->SetY(arrowY);
     specialArrows[1]->SetY(arrowY);
@@ -786,20 +791,19 @@ int StickerBook::StickerRow::OnUpdate(float deltaTime, int row) {
         if (backsLit < 4 && awardTicks % 5 == 0)
             backImages[backsLit++]->SetImage((Hud::Image)246);
         if (backsLit == 4) {
-            bool late = time > 1.35f;
+            float elapsed = time;
             u32 done = 0;
             for (u32 i = 0; i < 4; i++) {
-                float shine = fabsf(sinf(i * 20 * DEGREES + (time * -2.0f + 1.0f)));
-                if (late && glow[i] > 0.95f) {
-                    shine = 1.0f;
-                    glow[i] = shine;
+                float shine = Abs(sinf(i * 20 * DEGREES + (time * -2.0f + 1.0f)));
+                if (elapsed > 1.35f && glow[i] > 0.95f) {
+                    glow[i] = 1.0f;
                     done++;
                 } else {
                     glow[i] = shine;
                 }
-                backImages[i]->colour = GetRowColour(row) | ((int)(shine * 255.0f) << 24);
+                SetColour(backImages[i], GetRowColour(row) | ((int)(glow[i] * 255.0f) << 24));
             }
-            if (late && done >= 4)
+            if (elapsed > 1.35f && done >= 4)
                 awardState = AWARD_READY;
         }
         u32 alpha = fade < 0 ? 0 : (int)(fade * 255.0f) << 24;
@@ -823,11 +827,12 @@ int StickerBook::StickerRow::OnUpdate(float deltaTime, int row) {
         }
         if (time >= 0.2f)
             time = 0;
-        if (buttons[4] == page->pressedWidget) {
-            buttons[4]->textColour = COLOUR_WHITE;
-            buttons[4]->colour = COLOUR_BUTTON_PRESSED;
+        Widget* w = buttons[4];
+        if (page->pressedWidget == w) {
+            w->textColour = COLOUR_WHITE;
+            w->colour = COLOUR_BUTTON_PRESSED;
         } else {
-            buttons[4]->colour = COLOUR_BUTTON;
+            w->colour = COLOUR_BUTTON;
         }
     }
     return awardState;
@@ -869,11 +874,12 @@ void StickerBook::SpecialStickerRow::OnPSNUpdate(float deltaTime) {
         }
         if (time >= 0.2f)
             time = 0;
-        if (backImages[4] == page->pressedWidget) {
-            backImages[4]->textColour = COLOUR_WHITE;
-            backImages[4]->colour = COLOUR_BUTTON_PRESSED;
+        Widget* w = backImages[4];
+        if (page->pressedWidget == w) {
+            w->textColour = COLOUR_WHITE;
+            w->colour = COLOUR_BUTTON_PRESSED;
         } else {
-            backImages[4]->colour = COLOUR_BUTTON;
+            w->colour = COLOUR_BUTTON;
         }
     }
 }
@@ -906,7 +912,7 @@ void StickerBook::StickerRow::SetAward(int row, bool opaque) {
         awardImage->SetImage((Hud::Image)116);
         imageOffset = 18.0f;
     }
-    amountText->textColour = GetRowColour(row) | 0xff000000;
+    SetTextColour(amountText, GetRowColour(row) | 0xff000000);
     amountText->SetPosition(buttons[4]->position + FVec2(0, 5.0f));
     amountText->SetText(amountString);
     amountText->SetFont(12);
@@ -914,22 +920,22 @@ void StickerBook::StickerRow::SetAward(int row, bool opaque) {
     awardImage->SetVisible(true);
     awardText->SetPosition(amountText->position + FVec2(0, -31.0f));
     awardText->SetVisible(true);
-    awardText->textColour = GetRowColour(row) | (opaque ? 0xff000000 : 0);
+    SetTextColour(awardText, GetRowColour(row) | (opaque ? 0xff000000 : 0));
     if (!(AppMain::g_playerState.flags & FLAG_STICKER_AWARD_SHOWN)) {
         AppMain::g_playerState.flags |= FLAG_STICKER_AWARD_SHOWN;
         AppMain::g_playerState.dirty = true;
         AppMain::g_playerState.SaveState();
     }
     awardText->SetText(0x14f);
-    FVec2 position = amountText->position;
-    amountText->SetPosition(FVec2(position.x + 0.0f, imageOffset + position.y));
+    FVec2 position = amountText->GetPosition();
+    amountText->SetPosition(position + FVec2(0, imageOffset));
     awardImage->SetPosition(FVec2(position.x, position.y - 10.0f));
     awardImage->SetScale(0.5f);
     buttons[4]->SetScale(1.0f);
     buttons[4]->SetText(-1);
     buttons[4]->SetEnabled(false);
     buttons[4]->SetImage((Hud::Image)242);
-    buttons[4]->colour = GetRowColour(row) | 0xff000000;
+    SetColour(buttons[4], GetRowColour(row) | 0xff000000);
     buttons[4]->SetFlag(WIDGET_TOUCH_BOX, false);
     buttons[4]->textColour = COLOUR_GREY;
     buttons[4]->SetFont(16);
@@ -976,27 +982,27 @@ void StickerBook::StickerRow::OnBeginEnter(int row, int& status) {
     for (u32 i = 0; i < STICKERS_PER_ROW; i++) {
         backImages[i]->SetImage((Hud::Image)239);
         int sticker = row * STICKERS_PER_ROW + i;
-        bool isNew = false;
-        if ((special == 1 && AppMain::g_playerState.HasSpecialSticker(sticker)) ||
-            (special == 0 && AppMain::g_playerState.HasSticker(sticker))) {
+        bool seen = true;
+        if ((special == 0 && AppMain::g_playerState.HasSticker(sticker)) ||
+            (special == 1 && AppMain::g_playerState.HasSpecialSticker(sticker))) {
             count++;
             buttons[i]->SetImage((Hud::Image)(sticker + firstImage));
             buttons[i]->colour = COLOUR_WHITE;
             buttons[i]->SetText(-1);
             buttons[i]->SetRotation(0);
-            if (special == 1) {
+            if (special == 0) {
+                if (!AppMain::g_playerState.IsStickerSeen(sticker)) {
+                    seen = false;
+                    status = STATUS_NEW_STICKER;
+                    AppMain::g_playerState.SetStickerSeen(sticker);
+                }
+            } else if (special == 1) {
                 if (!AppMain::g_playerState.IsSpecialStickerSeen(sticker)) {
-                    isNew = true;
+                    seen = false;
                     status = STATUS_NEW_STICKER;
                     AppMain::g_playerState.SetSpecialStickerSeen(sticker);
                 }
                 backImages[i]->SetImage((Hud::Image)246);
-            } else if (special == 0) {
-                if (!AppMain::g_playerState.IsStickerSeen(sticker)) {
-                    isNew = true;
-                    status = STATUS_NEW_STICKER;
-                    AppMain::g_playerState.SetStickerSeen(sticker);
-                }
             }
         } else {
             buttons[i]->SetImage((Hud::Image)(sticker + firstImage));
@@ -1004,7 +1010,7 @@ void StickerBook::StickerRow::OnBeginEnter(int row, int& status) {
             buttons[i]->colour = 0x32000000;
         }
         newImages[i]->SetScale(1.0f - i * 0.1f);
-        newImages[i]->SetVisible(isNew);
+        newImages[i]->SetVisible(!seen);
     }
 
     bool full = false;
@@ -1036,8 +1042,8 @@ void StickerBook::StickerRow::OnBeginEnter(int row, int& status) {
         awardText->SetText(0x14e);
         awardText->SetVisible(true);
         amountText->SetVisible(true);
-        awardText->textColour = GetRowColour(row) | 0xff000000;
-        amountText->textColour = GetRowColour(row) | 0xff000000;
+        SetTextColour(awardText, GetRowColour(row) | 0xff000000);
+        SetTextColour(amountText, GetRowColour(row) | 0xff000000);
         amountText->SetFont(15);
     }
     hasButton = full;
