@@ -64,6 +64,9 @@ inline FVec2 Rotate(const FVec2& v, float angle) {
 struct Matrix44 {
     float m[4][4];
 
+    void LookAt(const FVec3& eye, const FVec3& target, const FVec3& up);
+    void PointYAt(const FVec3& eye, const FVec3& target, const FVec3& up);
+
     static Matrix44 Translation(const FVec3& position) {
         Matrix44 r;
         r.m[0][0] = 1.0f; r.m[0][1] = 0.0f; r.m[0][2] = 0.0f; r.m[0][3] = 0.0f;
@@ -73,6 +76,11 @@ struct Matrix44 {
         return r;
     }
 };
+
+/** Keeps an inline function in the object file even if nothing there calls it, as in the original. */
+#ifndef EMIT
+#define EMIT __attribute__((used))
+#endif
 
 /** Bytes of a class that no matched function has explained yet. */
 #define UNKNOWN(from, to) char unknown_##from[to - from]
