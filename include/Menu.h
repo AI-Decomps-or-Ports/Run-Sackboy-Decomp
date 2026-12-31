@@ -188,26 +188,14 @@ struct Widget {
         UpdateAnchors();
         UpdateBounds();
     }
-    void SetX(float x) {
-        position.x = x;
-        UpdateAnchors();
-        UpdateBounds();
-    }
-    void SetY(float y) {
-        position.y = y;
-        UpdateAnchors();
-        UpdateBounds();
-    }
+    void SetX(float x) { SetPosition(FVec2(x, GetPosition().y)); }
+    void SetY(float y) { SetPosition(FVec2(GetPosition().x, y)); }
     void SetSize(const FVec2& newSize) {
         size = newSize;
         UpdateAnchors();
         UpdateBounds();
     }
-    void SetWidth(float width) {
-        size.x = width;
-        UpdateAnchors();
-        UpdateBounds();
-    }
+    void SetWidth(float width) { SetSize(FVec2(width, GetSize().y)); }
     void SetAnchor(u32 anchor) {
         anchors |= anchor;
         UpdateBounds();

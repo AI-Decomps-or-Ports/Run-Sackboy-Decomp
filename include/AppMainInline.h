@@ -82,8 +82,8 @@ inline void SetCustomScreenActive(bool active) {
 
 /** Every few purchases in the shop, an advert may be shown. */
 inline void IncrementShopPurchaseForAdvertCheck() {
-    g_advertPurchaseCheck++;
-    if (g_advertPurchaseCheck >= g_pGame->config.advertDisplayShopTriggers) {
+    Game* game = g_pGame;
+    if (++g_advertPurchaseCheck >= game->config.advertDisplayShopTriggers) {
         g_advertPurchaseCheck = 0;
         g_bCanShowAdvert = true;
     }
