@@ -239,3 +239,5 @@ What follows from this:
   `GameConfig::LoadCache`, `PlayerState::LoadState` and `SaveState`.
 - Sorting the functions of the other files changes nothing. Joining files that the map keeps apart makes functions stop
   matching: Program with Shaders, Prefab with PrefabProps, Player with Negativitron.
+- **A register that is not set again in one branch of a loop** is a variable declared outside the loop (the colour in
+  `Game::RenderSpecialsSelection2D`). Such a thing is a difference in behaviour, not only in registers.
