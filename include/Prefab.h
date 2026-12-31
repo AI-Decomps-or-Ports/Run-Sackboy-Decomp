@@ -385,8 +385,3 @@ struct Prefab {
     void RenderBlend(const FVec2& from, const FVec2& to);
     void RenderRefract(const FVec2& from, const FVec2& to);
 };
-
-/** The list of prefabs of a "sequence" file, probably for testing: a fixed order instead of the queue. */
-struct PrefabSequence {
-    bool Load(const char* path);
-};

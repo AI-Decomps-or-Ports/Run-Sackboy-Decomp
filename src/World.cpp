@@ -36,6 +36,39 @@ EMIT inline void InitTutorialPrefabWidths() {
     }
 }
 
+/** Index of a theme by name, or -1. */
+inline int FindTheme(const char* name) {
+    for (int i = 0; i < World::g_pPrefabQueue->themeCount; i++)
+        if (strcmp(World::g_prefabQueueData.Text(World::g_prefabQueueData.themes[i].name), name) == 0)
+            return i;
+    return -1;
+}
+
+/** Reads a text file with the name of a theme, and then the name of a prefab on each line.
+ *  ORIGINAL BEHAVIOR: never closes the file, and forgets the last line if it does not end with a line break. */
+bool PrefabSequence::Load(const char* path) {
+    names.clear();
+    FILE* file = fopen(path, "rb");
+    if (!file)
+        return false;
+    std::string line;
+    bool haveTheme = false;
+    while (!feof(file)) {
+        int c = fgetc(file);
+        if (c >= ' ') {
+            line += (char)c;
+        } else if (line.length()) {
+            if (haveTheme)
+                names.push_back(line);
+            else
+                theme = FindTheme(line.c_str());
+            line.clear();
+            haveTheme = true;
+        }
+    }
+    return names.size() != 0;
+}
+
 /** Loads the list of themes, groups and prefabs that the run is built from. */
 void World::LoadThemes(const char* path) {
     g_pPrefabQueue = (PrefabQueue*)Resource::LoadFile(path, "pfq");
@@ -78,7 +111,7 @@ void World::AddRain(int count) {
     }
     bool paused = AppMain::GetPaused();
     float height = cameraHeightTarget + 6.0f;
-    for (int i = 0; !paused && i < count; i++) {
+    for (int i = 0; i < count && !paused; i++) {
         float randomX = VeryRandom::GetRange(-10.0f, 20.0f);
         float randomY = VeryRandom::GetRange(1.0f, 4.0f);
         float randomZ = VeryRandom::GetRange(-2.0f, 2.0f);
@@ -107,7 +140,7 @@ void World::AddIntroSnow(int count) {
             count = 1;
     }
     bool paused = AppMain::GetPaused();
-    for (int i = 0; !paused && i < count; i++) {
+    for (int i = 0; i < count && !paused; i++) {
         FVec3 position(VeryRandom::GetRange(-10.0f, 5.0f), 6.0f, VeryRandom::GetRange(-2.0f, 2.0f));
         AppMain::GetParticleSystem()->Add(28, position, FVec3(0.0f, 0.0f, 0.0f), 1);
     }
@@ -243,11 +276,11 @@ void World::ResetWorldAfterDeath() {
 
 /** The slot that a place is in; otherwise the next one after it, or -1. */
 int World::GetMostSuitablePrefabByPos(float x) {
-    int inside = -1;
     int next = -1;
     float nextX = 999999.0f;
+    int inside = -1;
     for (int i = 0; i < 4; i++) {
-        if (x - slots[i].x > 0.0f && slots[i].x + slots[i].width - x > 0.0f) {
+        if (x - slots[i].x > 0.0f && slots[i].width + slots[i].x - x > 0.0f) {
             inside = i;
         } else if (slots[i].x > x && slots[i].x < nextX) {
             nextX = slots[i].x;
@@ -281,11 +314,11 @@ void World::ResetWorldFromOptions() {
         slots[0].newTheme = false;
         prefabsLoaded = 0;
         LoadPrefabSlot(1, false);
-        NextTestPrefab();
+        sequence.Next();
         LoadPrefabSlot(2, false);
-        NextTestPrefab();
+        sequence.Next();
         LoadPrefabSlot(3, false);
-        NextTestPrefab();
+        sequence.Next();
     } else {
         Prefab* start = new Prefab("Prefabs/Gardens/Jumping/prefab_start.pfb", 0.0f,
                                    g_prefabQueueData.themes[theme].alternative, false, false);
@@ -294,11 +327,11 @@ void World::ResetWorldFromOptions() {
         float playerX = player->data.position.x;
         prefabsLoaded = 0;
         LoadPrefabSlot(1, true);
-        NextTestPrefab();
+        sequence.Next();
         LoadPrefabSlot(2, true);
-        NextTestPrefab();
+        sequence.Next();
         LoadPrefabSlot(3, true);
-        NextTestPrefab();
+        sequence.Next();
         for (int i = 0; i < 4; i++) {
             if (slots[i].x + slots[i].width > playerX) {
                 slots[i].x = x;
@@ -356,9 +389,13 @@ void World::LoadTheme(int newTheme, bool headStart) {
     game->AddStat(59, 1);
     game->AddStat(60, 1);
     const char* name = g_prefabQueueData.Text(g_prefabQueueData.themes[theme].name);
-    int kind = 1;
-    if (strcmp(name, "Avalonia"))
-        kind = strcmp(name, "Canyons") ? 0 : 2;
+    int kind;
+    if (strcmp(name, "Avalonia") == 0)
+        kind = 1;
+    else if (strcmp(name, "Canyons") == 0)
+        kind = 2;
+    else
+        kind = 0;
     game->SetStat(-4, kind);
     game->SetStat(-5, g_prefabQueueData.themes[theme].alternative ? kind + 3 : kind);
     scroll[0] = 0.0f;
@@ -625,9 +662,9 @@ void World::UpdateBubbleSequence(float deltaTime) {
         if (bubbleSequenceGrowing && bubbleSequenceBlend < bubbleSequenceHalfTime) {
             bubbleSequenceBlend += deltaTime * 2.0f;
         } else {
-            bubbleSequenceGrowing = false;
             bubbleSequenceShrinkTime += deltaTime;
-            bubbleSequenceBlend += deltaTime * -2.0f;
+            bubbleSequenceBlend -= deltaTime * 2.0f;
+            bubbleSequenceGrowing = false;
         }
         if (!bubbleSequenceAdded && bubbleSequenceShrinkTime > 0.5f && player->data.shieldTime == 0.0f) {
             bubbleSequenceAdded = true;
@@ -635,7 +672,7 @@ void World::UpdateBubbleSequence(float deltaTime) {
         }
         if (!bubbleSequenceGrowing) {
             if (bubbleSequenceBlend < 0.5f) {
-                if (!shieldFullGrowing && game->shieldBubblesNeeded > game->shieldBubbles && player->data.shieldTime == 0.0f) {
+                if (!shieldFullGrowing && game->shieldBubbles < game->shieldBubblesNeeded && player->data.shieldTime == 0.0f) {
                     shieldFullActive = true;
                     shieldFullGrowing = true;
                     shieldFullBlend = 0.0f;
