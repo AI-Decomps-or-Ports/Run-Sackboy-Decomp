@@ -63,10 +63,12 @@ inline FVec2 Rotate(const FVec2& v, float angle) {
     float c = cosf(angle);
     return FVec2(v.x * c - v.y * s, v.x * s + v.y * c);
 }
-/** A row of a matrix as one vector. Like the original's it only needs the alignment of a float. The struct is packed because
- *  the compiler forgets the alignment of a plain typedef when it stores a row. */
-struct __attribute__((packed, aligned(4))) MatrixRow {
-    float32x4_t v;
+/** Four floats that lie anywhere and are used as one vector. */
+typedef float32x4_t UnalignedVector __attribute__((aligned(4)));
+
+/** A row of a matrix as one vector. Like the original's it only needs the alignment of a float. */
+struct MatrixRow {
+    UnalignedVector v;
 
     MatrixRow& operator=(float32x4_t newRow) { v = newRow; return *this; }
     operator float32x4_t() const { return v; }
