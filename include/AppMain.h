@@ -4,6 +4,7 @@
 #include "Game.h"
 #include "PlayerState.h"
 #include "types.h"
+#include "Vectormath.h"
 
 class Font;
 class FreeTypeFont;
@@ -14,7 +15,7 @@ class StickerBook;
 class Tether;
 class Texture;
 class ToolTipManager;
-namespace Menu { class NagPage; }
+namespace Menu { class NagPage; struct Poppit; }
 namespace Particle { class Manager; }
 
 struct AudioManager {
@@ -22,7 +23,9 @@ struct AudioManager {
     void Init();
     void Pause();
     void Resume();
+    void SetMasterGain(float gain);
     void Stop();
+    void Release();
 };
 
 namespace Resource {
@@ -65,7 +68,7 @@ extern PlayerState g_playerState;
 extern Analytics g_analytics;
 extern ToolTipManager g_ToolTipManager;
 extern ParamTable g_paramTable;
-extern StickerBook* g_pPoppit;
+extern Menu::Poppit* g_pPoppit;
 extern Tether* g_pTether;
 extern Texture* g_pTetherTex;
 extern Menu::NagPage* g_pNagPage;
@@ -84,10 +87,13 @@ extern bool g_bEnterTransition, g_bInTransition;
 extern int g_ShopArea, m_stickerBoostPropIndex;
 extern u32 g_VoucherIdx, g_ticks;
 extern float g_particleScrollX, g_whiteOut, g_musicVolume, g_timeSinceAdvert, g_resolutionScalar;
-extern float g_resolutionScalarRecip, g_fovY, g_cameraWobble, g_frameDeltaTime, g_transitionTicks;
+extern float g_resolutionScalarRecip, g_fovY, g_cameraWobble, g_frameDeltaTime;
+extern int g_transitionTicks;
 extern FVec3 g_focusPos, g_cameraPos, g_cameraUp, g_eyePos, g_eyeDir, g_lightcol, g_ambientcol;
-extern Matrix44 g_view, g_proj, g_viewproj, g_lightViewProj, g_shadowViewProj;
+extern Matrix44 g_view, g_viewproj, g_lightViewProj, g_shadowViewProj;
+extern Vectormath::Aos::Matrix4 g_proj;
 extern FrustumClip g_frustumClip;
+extern GenericModel* g_pLocator;
 
 PlayerState* GetPlayerState();
 Player* GetPlayer();
@@ -109,6 +115,7 @@ bool GetPaused();
 void SetPaused(bool pause);
 void SetRender2d(bool render2d);
 bool IsEnteringTransition();
+bool IsInTransition();
 void StartTransition();
 UpdateHandlerId GetUpdateHandler();
 void SetWhiteOut(float amount);
@@ -116,6 +123,8 @@ void AddSnow(int count, float unknown1, float unknown2);
 void ReleaseFeTex();
 void ReleaseStickerTex();
 bool CheckSeason();
+float GetLogicalWidth();
+float GetLogicalHeight();
 FVec2 PhysicalToLogical(const FVec2& position);
 FVec2 LogicalToPhysical(const FVec2& position);
 }

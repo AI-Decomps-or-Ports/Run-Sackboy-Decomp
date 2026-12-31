@@ -15,6 +15,7 @@
 #include "types.h"
 
 class Player;
+class Prop;
 class SerialiseObject;
 struct AnimData;
 struct PlayerState;
@@ -55,7 +56,7 @@ inline float GetRange(float low, float high) { return (float)(Get() & 0x7fff) * 
 }
 
 u32 StringCrc32(const char* text);
-const char* FindString(u32 hash);
+int FindString(u32 hash);
 void InitAnimClip(AnimData& data, const char* file);
 int LoadAnimClip(AnimData& data, const char* path, AsyncFile::Priority priority);
 
@@ -64,6 +65,8 @@ const char* GetLoc(int stringId, int locale);
 namespace Resource {
 int GetLocale();
 int GetDevice();
+int GetScreenWidth();
+int GetScreenHeight();
 Texture* LoadTexture(const char* path, bool unknown1, bool unknown2);
 GenericModel* LoadModel(const char* name, bool plainTexture, bool bumpMapped, bool alwaysReflect, AsyncFile::Priority priority);
 char* LoadFile(const char* path, const char* extension);
@@ -71,6 +74,8 @@ Pak::File* OpenFile(const char* path);
 bool FacebookHasConnection();
 }
 
+/* MenuInGameTutorial.h has the real page. */
+#ifndef MENU_REAL_TUTORIAL
 namespace Menu {
 enum InGameTutorialState { TUTORIAL_STATE_0 };
 /** The messages of the tutorial. */
@@ -90,6 +95,7 @@ public:
     void SetState(InGameTutorialState state);
 };
 }
+#endif
 
 /** Parts of the camera and light, set for every frame. */
 namespace AppMain {
@@ -103,6 +109,13 @@ void SetCameraFov(float fovY);
 int GetHeartsNeededToContinue();
 void AddToolTip(const char* text, int icon, AudioFX::ID sound);
 void SetAdvertEvent(bool on);
+float GetPickupProbBubble(float x);
+float GetGoodyProbBubble();
+float GetUpgradeProbBubble();
+void SetPickupLastPosX(float x);
+bool PropExistsInQueue(int type, bool visibleOnly);
+void SetInitialStickerPropIndex(int index);
+void SetCreditsScoreboard(Prop* scoreboard);
 void SetLatestSpecialStickerGroupCollected(int group);
 void SetLatestSpecialStickerGroupCompleted(int group);
 Game* GetGame();
@@ -115,9 +128,13 @@ bool GetCreditsActive();
 bool GetTutorialActive();
 bool GetGameRunning();
 float GetLogicalWidth();
+float GetLogicalHeight();
 bool GetGodModeEnabled();
 bool GetSpecialActive(int special);
 Analytics* GetAnalytics();
 void SetModelMatrix(const Matrix44& matrix, float scale);
 void SetDefaultLights();
+void SetReflectParams();
+bool GetShadowPass();
+ParamTable* GetParamTable();
 }
