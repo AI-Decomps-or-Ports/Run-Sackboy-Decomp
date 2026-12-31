@@ -3,50 +3,59 @@
 <rect class="bg" width="760" height="462" rx="8"/>
 <text class="t" x="198" y="36" text-anchor="end" font-weight="bold">Functions</text>
 <rect class="b" x="210" y="24" width="420" height="14" rx="4"/>
-<rect class="f" x="210" y="24" width="89.3" height="14" rx="4"/>
-<text class="m" x="642" y="36">21.27%</text>
+<rect class="f" x="210" y="24" width="284.0" height="14" rx="4"/>
+<text class="m" x="642" y="36">67.61%</text>
 <text class="t" x="198" y="64" text-anchor="end" font-weight="bold">Code size</text>
 <rect class="b" x="210" y="52" width="420" height="14" rx="4"/>
-<rect class="f" x="210" y="52" width="5.5" height="14" rx="4"/>
-<text class="m" x="642" y="64">1.32%</text>
+<rect class="f" x="210" y="52" width="108.6" height="14" rx="4"/>
+<text class="m" x="642" y="64">25.85%</text>
 <text class="m" x="210" y="104">Functions matched, 12 largest classes by code size</text>
 <text class="t" x="198" y="132" text-anchor="end">Menu</text>
 <rect class="b" x="210" y="120" width="420" height="14" rx="4"/>
-<text class="m" x="642" y="132">0.00%</text>
+<rect class="f" x="210" y="120" width="105.6" height="14" rx="4"/>
+<text class="m" x="642" y="132">25.14%</text>
 <text class="t" x="198" y="158" text-anchor="end">(global functions)</text>
 <rect class="b" x="210" y="146" width="420" height="14" rx="4"/>
-<rect class="f" x="210" y="146" width="10.4" height="14" rx="4"/>
-<text class="m" x="642" y="158">2.48%</text>
+<rect class="f" x="210" y="146" width="367.8" height="14" rx="4"/>
+<text class="m" x="642" y="158">87.58%</text>
 <text class="t" x="198" y="184" text-anchor="end">AppMain</text>
 <rect class="b" x="210" y="172" width="420" height="14" rx="4"/>
-<rect class="f" x="210" y="172" width="198.8" height="14" rx="4"/>
-<text class="m" x="642" y="184">47.33%</text>
+<rect class="f" x="210" y="172" width="359.1" height="14" rx="4"/>
+<text class="m" x="642" y="184">85.50%</text>
 <text class="t" x="198" y="210" text-anchor="end">Player</text>
 <rect class="b" x="210" y="198" width="420" height="14" rx="4"/>
-<text class="m" x="642" y="210">0.00%</text>
+<rect class="f" x="210" y="198" width="183.8" height="14" rx="4"/>
+<text class="m" x="642" y="210">43.75%</text>
 <text class="t" x="198" y="236" text-anchor="end">World</text>
 <rect class="b" x="210" y="224" width="420" height="14" rx="4"/>
-<text class="m" x="642" y="236">0.00%</text>
+<rect class="f" x="210" y="224" width="263.3" height="14" rx="4"/>
+<text class="m" x="642" y="236">62.69%</text>
 <text class="t" x="198" y="262" text-anchor="end">Game</text>
 <rect class="b" x="210" y="250" width="420" height="14" rx="4"/>
-<text class="m" x="642" y="262">0.00%</text>
+<rect class="f" x="210" y="250" width="288.2" height="14" rx="4"/>
+<text class="m" x="642" y="262">68.63%</text>
 <text class="t" x="198" y="288" text-anchor="end">Prefab</text>
 <rect class="b" x="210" y="276" width="420" height="14" rx="4"/>
-<text class="m" x="642" y="288">0.00%</text>
+<rect class="f" x="210" y="276" width="254.5" height="14" rx="4"/>
+<text class="m" x="642" y="288">60.61%</text>
 <text class="t" x="198" y="314" text-anchor="end">FrontEnd</text>
 <rect class="b" x="210" y="302" width="420" height="14" rx="4"/>
-<text class="m" x="642" y="314">0.00%</text>
+<rect class="f" x="210" y="302" width="31.1" height="14" rx="4"/>
+<text class="m" x="642" y="314">7.41%</text>
 <text class="t" x="198" y="340" text-anchor="end">PrimitiveBuffer</text>
 <rect class="b" x="210" y="328" width="420" height="14" rx="4"/>
-<text class="m" x="642" y="340">0.00%</text>
+<rect class="f" x="210" y="328" width="230.3" height="14" rx="4"/>
+<text class="m" x="642" y="340">54.84%</text>
 <text class="t" x="198" y="366" text-anchor="end">Particle</text>
 <rect class="b" x="210" y="354" width="420" height="14" rx="4"/>
-<text class="m" x="642" y="366">0.00%</text>
+<rect class="f" x="210" y="354" width="219.1" height="14" rx="4"/>
+<text class="m" x="642" y="366">52.17%</text>
 <text class="t" x="198" y="392" text-anchor="end">Resource</text>
 <rect class="b" x="210" y="380" width="420" height="14" rx="4"/>
-<rect class="f" x="210" y="380" width="329.7" height="14" rx="4"/>
-<text class="m" x="642" y="392">78.50%</text>
+<rect class="f" x="210" y="380" width="409.5" height="14" rx="4"/>
+<text class="m" x="642" y="392">97.50%</text>
 <text class="t" x="198" y="418" text-anchor="end">Hud</text>
 <rect class="b" x="210" y="406" width="420" height="14" rx="4"/>
-<text class="m" x="642" y="418">0.00%</text>
+<rect class="f" x="210" y="406" width="328.7" height="14" rx="4"/>
+<text class="m" x="642" y="418">78.26%</text>
 </svg>

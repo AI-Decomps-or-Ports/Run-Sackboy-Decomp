@@ -138,6 +138,18 @@ public:
     u32 start;           /* 0x14: where the file begins in the archive */
     u32 end;             /* 0x18: where it ends; the size for the other kinds */
 
+    File(const char* path, bool binary) : ownHandle(0), inArchive(false), inMemory(false), ownsMemory(false) {
+        unknownC = Open(path, binary);
+        start = 0;
+    }
+    File(Archive* source, const char* path, bool separate, bool raw)
+        : ownHandle(0) {
+        inArchive = true;
+        ownsMemory = false;
+        inMemory = false;
+        handle = 0;
+        unknownC = Open(source, path, separate, raw);
+    }
     File() : handle(0), ownHandle(0), unknownC(false), inArchive(false), inMemory(false), ownsMemory(false),
              position(0), start(0), end(0) {}
     /** Reads from memory, which stays the caller's. */
@@ -153,7 +165,7 @@ public:
         end = size;
     }
     virtual ~File() { Close(); }
-    virtual EMIT bool IsValid() { return handle != 0; }
+    virtual EMIT int IsValid() { return handle != 0; }
 
     virtual EMIT bool Close() {
         if (ownsMemory) {
@@ -250,7 +262,11 @@ public:
     u8* mask;            /* 0x814: every byte is xored with mask[its offset % maskSize] */
     u32 maskSize;        /* 0x818 */
 
-    Archive(File* source, u32 seed, u32 size);
+    EMIT Archive(File* source, u32 seed, u32 size);
+    ~Archive() {
+        delete[] entries;
+        delete[] mask;
+    }
 
     void MakeMask(u32 seed, u32 size) {
         maskSize = size;
@@ -284,48 +300,6 @@ public:
     EMIT u32 Read(File* from, void* buffer, u32 size);
 };
 };
-
-inline u32 Pak::File::Read(void* buffer, u32 size) {
-    if (!handle)
-        return 0;
-    if (inArchive)
-        return archive->Read(this, buffer, size);
-    if (inMemory) {
-        if (size > end - position)
-            size = end - position;
-        if (!size)
-            return 0;
-        memcpy(buffer, data + position, size);
-        position += size;
-        return size;
-    }
-    void* source = ownHandle ? ownHandle : handle;
-    Obb_Seek(source, position + start, SEEK_SET);
-    u32 count = Obb_Read(source, buffer, 1, size);
-    position += count;
-    return count;
-}
-
-inline int Pak::File::Seek(u32 offset, bool fromEnd) {
-    if (!handle)
-        return 0;
-    if (inArchive) {
-        if (fromEnd)
-            position = end - offset - start;
-        else
-            position = offset;
-        if (ownHandle)
-            return Obb_Seek(ownHandle, start + position, fromEnd ? SEEK_END : SEEK_SET);
-        return archive->file->Seek(start + position, false);
-    }
-    if (fromEnd == true)
-        position = end - offset - start;
-    else
-        position = offset;
-    if (inMemory)
-        return position;
-    return Obb_Seek(handle, offset, fromEnd ? SEEK_END : SEEK_SET);
-}
 
 inline bool Pak::File::Open(const char* path, bool binary) {
     position = 0;
@@ -364,6 +338,70 @@ inline bool Pak::File::Open(Archive* source, const char* path, bool separate, bo
     if (separate)
         ownHandle = Obb_OpenFile(source->path);
     return true;
+}
+
+inline u32 Pak::File::Read(void* buffer, u32 size) {
+    if (!handle)
+        return 0;
+    if (inArchive)
+        return archive->Read(this, buffer, size);
+    if (inMemory) {
+        if (size > end - position)
+            size = end - position;
+        if (!size)
+            return 0;
+        memcpy(buffer, data + position, size);
+        position += size;
+        return size;
+    }
+    void* source = ownHandle ? ownHandle : handle;
+    Obb_Seek(source, position + start, SEEK_SET);
+    u32 count = Obb_Read(source, buffer, 1, size);
+    position += count;
+    return count;
+}
+
+inline int Pak::File::Seek(u32 offset, bool fromEnd) {
+    if (!handle)
+        return 0;
+    if (inArchive) {
+        if (fromEnd)
+            position = end - offset - start;
+        else
+            position = offset;
+        if (ownHandle)
+            return Obb_Seek(ownHandle, start + position, fromEnd ? SEEK_END : SEEK_SET);
+        return archive->file->Seek(start + position, false);
+    }
+    if (fromEnd)
+        position = end - offset - start;
+    else
+        position = offset;
+    if (inMemory)
+        return position;
+    return Obb_Seek(handle, offset, fromEnd ? SEEK_END : SEEK_SET);
+}
+
+inline Pak::Archive::Archive(File* source, u32 seed, u32 size) {
+    memset(this, 0, sizeof(Archive));
+    if (seed)
+        MakeMask(seed, size);
+    source->Read(this, 0x40c);
+    entries = new Entry[count];
+    if (magic == 'PAK0') {
+        for (int i = 0; i < (int)count; i++) {
+            struct { u32 hash; int next; u32 size; u32 offset; } old;
+            source->Read(&old, sizeof(old));
+            entries[i].hash = old.hash;
+            entries[i].size = old.size;
+            entries[i].packedSize = old.size;
+            entries[i].offset = old.offset;
+            entries[i].next = old.next;
+        }
+    } else {
+        source->Read(entries, count * sizeof(Entry));
+    }
+    file = source;
 }
 
 /** Reads a whole file and unpacks it if it is compressed. */
