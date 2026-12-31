@@ -1,0 +1,242 @@
+#pragma once
+#include <ctype.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <zlib.h>
+
+#include "types.h"
+
+/* The original defines all of this inside the class, in a header. EMIT makes the compiler keep a copy of each function, so that it
+ * can be compared with the original one; it has no other effect. */
+#define EMIT __attribute__((used))
+
+/* MATCHING AID (not original code): the original calls StringCrc32 everywhere, but this compiler would copy it into its
+ * callers. Why the original doesn't is not known yet. */
+#define NOINLINE __attribute__((noinline))
+
+extern "C" {
+void* Obb_OpenFile(const char* path);
+void Obb_CloseFile(void* file);
+u32 Obb_Read(void* file, void* buffer, u32 size, u32 count);
+int Obb_Seek(void* file, int offset, int origin);
+int Obb_Tell(void* file);
+}
+
+/** The game's archive files (the two OBBs). docs/FORMATS.md describes the layout. */
+struct Pak {
+class File;
+class Archive;
+
+/** State of the Mersenne Twister (MT19937) that makes the scrambling mask. */
+struct MersenneState {
+    u32 seed;
+    u32 mt[624];
+    int index;
+
+    void Seed(u32 value) {
+        seed = value;
+        mt[0] = value;
+        for (index = 1; index < 624; index++)
+            mt[index] = 0x6c078965 * (mt[index - 1] ^ (mt[index - 1] >> 30)) + index;
+    }
+};
+
+static EMIT u32 GetRand(MersenneState& state) {
+    static const u32 mag01[2] = {0, 0x9908b0df};
+    u32 y;
+    if (state.index >= 624) {
+        int k;
+        for (k = 0; k < 624 - 397; k++) {
+            y = (state.mt[k] & 0x80000000) | (state.mt[k + 1] & 0x7fffffff);
+            state.mt[k] = state.mt[k + 397] ^ (y >> 1) ^ mag01[y & 1];
+        }
+        for (; k < 623; k++) {
+            y = (state.mt[k] & 0x80000000) | (state.mt[k + 1] & 0x7fffffff);
+            state.mt[k] = state.mt[k + (397 - 624)] ^ (y >> 1) ^ mag01[y & 1];
+        }
+        y = (state.mt[623] & 0x80000000) | (state.mt[0] & 0x7fffffff);
+        state.mt[623] = state.mt[396] ^ (y >> 1) ^ mag01[y & 1];
+        state.index = 0;
+    }
+    y = state.mt[state.index++];
+    y ^= y >> 11;
+    y ^= (y << 7) & 0x9d2c5680;
+    y ^= (y << 15) & 0xefc60000;
+    y ^= y >> 18;
+    return y;
+}
+
+/** Hash of a file name: lower case, with '/' for '\'.
+ *  ORIGINAL BEHAVIOR: the table is built with signed shifts, so this is not the standard CRC-32. */
+static EMIT NOINLINE u32 StringCrc32(const u8* text) {
+    static int table[256];
+    if (table[1] == 0) {
+        for (int i = 0; i < 256; i++) {
+            int value = i;
+            for (int bit = 0; bit < 8; bit++)
+                value = (value >> 1) ^ (-(value & 1) & 0xedb88320);
+            table[i] = value;
+        }
+    }
+    u32 crc = 0xffffffff;
+    while (*text) {
+        int c = tolower(*text++);
+        if (c == '\\')
+            c = '/';
+        crc = (crc >> 8) ^ table[(crc ^ c) & 0xff];
+    }
+    return ~crc;
+}
+
+static EMIT void* pak_zcalloc(void* opaque, u32 items, u32 size) { return malloc(items * size); }
+static EMIT void pak_zcfree(void* opaque, void* address) { free(address); }
+
+/** Unpacks zlib data into a new buffer, with room for a terminating zero if asked. Null if it is damaged. */
+static EMIT char* Inflate(char* packed, u32 packedSize, u32 size, bool terminate) {
+    z_stream* stream = new z_stream;
+    char* data = new char[terminate ? size + 1 : size];
+    memset(stream, 0, sizeof(z_stream));
+    stream->zalloc = pak_zcalloc;
+    stream->zfree = pak_zcfree;
+    stream->opaque = 0;
+    if (inflateInit(stream) != Z_OK) {
+        delete[] data;
+        delete stream;
+        return 0;
+    }
+    stream->next_in = (Bytef*)packed;
+    stream->avail_in = packedSize;
+    stream->next_out = (Bytef*)data;
+    stream->avail_out = size;
+    switch (inflate(stream, Z_NO_FLUSH)) {
+        case Z_NEED_DICT:
+        case Z_DATA_ERROR:
+        case Z_MEM_ERROR:
+        case Z_STREAM_ERROR:
+            delete[] data;
+            delete stream;
+            return 0;
+    }
+    inflateEnd(stream);
+    delete stream;
+    if (terminate)
+        data[size] = 0;
+    return data;
+}
+
+/** A file inside an archive, a file of its own, or data in memory. */
+class File {
+public:
+    union {              /* 0x4 */
+        void* handle;    /* a file of its own */
+        Archive* archive;  /* inArchive: the archive it is in */
+        char* data;      /* inMemory: the data itself */
+    };
+    void* ownHandle;     /* 0x8: the archive opened a second time for this file only */
+    bool unknownC;       /* 0xc */
+    bool inArchive;      /* 0xd */
+    bool inMemory;       /* 0xe */
+    bool ownsMemory;     /* 0xf */
+    u32 position;        /* 0x10 */
+    u32 start;           /* 0x14: where the file begins in the archive */
+    u32 end;             /* 0x18: where it ends; the size for the other kinds */
+
+    virtual ~File() { Close(); }
+    virtual EMIT bool IsValid() { return handle != 0; }
+
+    virtual EMIT bool Close() {
+        if (ownsMemory) {
+            delete[] data;
+            ownsMemory = false;
+            data = 0;
+        }
+        if (inMemory)
+            return true;
+        if (ownHandle) {
+            Obb_CloseFile(ownHandle);
+            ownHandle = 0;
+        }
+        if (!handle)
+            return false;
+        if (!inArchive)
+            Obb_CloseFile(handle);
+        handle = 0;
+        return true;
+    }
+
+    virtual EMIT u32 Read(void* buffer, u32 size);
+    virtual EMIT u32 Tell() {
+        if (!handle)
+            return 0;
+        if (inArchive | inMemory)
+            return position;
+        return Obb_Tell(handle);
+    }
+
+    virtual EMIT bool Eof() {
+        if (!handle)
+            return false;
+        return start + position >= end;
+    }
+
+    virtual EMIT int Seek(u32 offset, bool fromEnd);
+    virtual EMIT bool Open(const char* path, bool binary);
+    virtual EMIT bool Open(Archive* archive, const char* path, bool ownHandle, bool raw);
+};
+
+/** One file in an archive. */
+struct Entry {
+    u32 hash;            /* StringCrc32 of its name; the name itself is not stored */
+    int next;            /* next entry in the same bucket, or -1. Not used by the game. */
+    u32 size;
+    u32 packedSize;      /* smaller than size if the file is compressed */
+    u32 offset;
+};
+
+class Archive {
+public:
+    u32 magic;           /* 'PAK1', or 'PAK0' for the older layout without compression */
+    u32 count;
+    u32 dataStart;
+    int buckets[256];    /* first entry whose hash ends in this byte, or -1. Not used by the game. */
+    Entry* entries;      /* 0x40c */
+    File* file;          /* 0x410 */
+    char path[0x400];    /* 0x414 */
+    u8* mask;            /* 0x814: every byte is xored with mask[its offset % maskSize] */
+    u32 maskSize;        /* 0x818 */
+
+    Archive(File* source, u32 seed, u32 size);
+
+    void MakeMask(u32 seed, u32 size) {
+        maskSize = size;
+        u8* out = new u8[size];
+        mask = out;
+        MersenneState state;
+        state.Seed(seed);
+        while (size--)
+            *out++ = (u8)GetRand(state);
+    }
+
+    int Find(const char* name) const {
+        u32 hash = StringCrc32((const u8*)name);
+        for (u32 i = 0; i < count; i++)
+            if (entries[i].hash == hash)
+                return i;
+        return -1;
+    }
+
+    void Unscramble(u8* data, u32 size, u32 offset) const {
+        const u8* key = mask;
+        if (key) {
+            u32 keySize = maskSize;
+            while (size--)
+                *data++ ^= key[offset++ % keySize];
+        }
+    }
+
+    EMIT char* Load(const char* name, u32* outSize) const;
+    EMIT char* LoadRaw(const char* name, u32* outSize) const;
+    EMIT u32 Read(File* from, void* buffer, u32 size);
+};
+};
