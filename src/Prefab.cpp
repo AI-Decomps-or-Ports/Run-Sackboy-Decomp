@@ -160,18 +160,19 @@ float Prefab::GetCollisionPos(const FVec2& from, const FVec2& to, Prop*& outProp
     float gliderTime = AppMain::GetPlayer()->data.pickupTime[0];
     FVec2 localFrom = from;
     localFrom.x -= x;
+    FVec2 start(localFrom.x, localFrom.y);
     FVec2 localTo = to;
     localTo.x -= x;
-    int side = 0;
     int nearest = -1;
+    int side = 0;
     float distance = 1000000000.0f;
     for (u32 i = 0; i < propCount; i++) {
-        if (props[i].visible && (gliderTime > 0.0f || !(props[i].flags & PROP_FLAG_ONLY_GLIDING)) &&
-            (props[i].flags & flags)) {
+        Prop& prop = props[i];
+        if (prop.visible && (!(prop.flags & PROP_FLAG_ONLY_GLIDING) || gliderTime > 0.0f) && (prop.flags & flags)) {
             FVec2 hit;
-            int hitSide = props[i].RayTest(localFrom, localTo, hit);
+            int hitSide = prop.RayTest(localFrom, localTo, hit);
             if (hitSide) {
-                FVec2 way = hit - localFrom;
+                FVec2 way = hit - start;
                 float squared = way.x * way.x + way.y * way.y;
                 if (squared < distance) {
                     distance = squared;
@@ -567,7 +568,8 @@ void Prefab::Render(const FVec2& clipMin, const FVec2& clipMax) {
         from = 0;
     if (to > stepCount)
         to = stepCount;
-    AppMain::SetModelMatrix(Matrix44::Translation(FVec3(x, 0.0f, 0.0f)), 1.0f);
+    Matrix44 matrix = Matrix44::Translation(FVec3(x, 0.0f, 0.0f));
+    AppMain::SetModelMatrix(matrix, 1.0f);
     for (u32 i = 0; i < meshCount; i++) {
         if (meshes[i].tile == 1 || meshes[i].tile == 43) {
             AppMain::SetDefaultLights();
