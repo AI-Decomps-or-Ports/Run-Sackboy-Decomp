@@ -6,6 +6,7 @@
 #include "SerialiseObject.h"
 #include "Texture.h"
 #include "VertexFormat.h"
+#include "VeryRandom.h"
 #include "types.h"
 
 class IndexBuffer;
@@ -31,8 +32,6 @@ template <class T> inline void ListRemove(T*& first, T* item) {
     item->next = NULL;
     item->prev = NULL;
 }
-
-namespace VeryRandom { u32 Get(); }
 
 namespace Particle {
 class Effect;

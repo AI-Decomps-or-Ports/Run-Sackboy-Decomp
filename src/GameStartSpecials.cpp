@@ -7,10 +7,10 @@
 #include "Hud.h"
 #include "Menu.h"
 #include "PrimitiveBuffer.h"
+#include "VeryRandom.h"
 
 #include <math.h>
 
-namespace VeryRandom { u32 Get(); }
 namespace AppMain { bool IsTouching(); }
 namespace Menu {
 void PushPage(Page* page, int layer, bool immediately);

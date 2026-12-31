@@ -14,6 +14,7 @@
 #include "SerialiseObject.h"
 #include "Shaders.h"
 #include "Texture.h"
+#include "VeryRandom.h"
 #include "types.h"
 
 class Player;
@@ -25,16 +26,6 @@ struct PlayerState;
 namespace Resource {
 int RequestFile(const char* path, const char* extension, AsyncFile::Priority priority);
 Pak::File* OpenFile(const char* path);
-}
-
-/** The game's random number generator, a Mersenne Twister. */
-namespace VeryRandom {
-u32 Get();
-void Initialise();
-void InitMersenneTwister(u32 seed);
-
-/** A random number from low to high. */
-inline float GetRange(float low, float high) { return (float)(Get() & 0x7fff) * (1.0f / 32767.0f) * (high - low) + low; }
 }
 
 u32 StringCrc32(const char* text);

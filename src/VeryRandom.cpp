@@ -1,5 +1,6 @@
+#include "VeryRandom.h"
+
 #include "Resource.h"
-#include "types.h"
 
 /** The game's random number generator: the same Mersenne Twister (MT19937) as in Pak.h, with a single shared state. */
 namespace VeryRandom {

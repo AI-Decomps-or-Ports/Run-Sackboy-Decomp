@@ -1,7 +1,6 @@
 #include "MenuLuckyChest.h"
 #include "AppMainInline.h"
-
-namespace VeryRandom { u32 Get(); }
+#include "VeryRandom.h"
 
 namespace Menu {
 
