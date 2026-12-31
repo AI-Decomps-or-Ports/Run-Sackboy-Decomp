@@ -12,14 +12,6 @@
 #define GL_TEXTURE_COMPARE_FUNC 0x884d
 #define GL_COMPARE_REF_TO_TEXTURE 0x884e
 
-namespace AsyncFile {
-void* GetData(int file);
-u32 GetSize(int file);
-const char* GetPath(int file);
-bool IsReady(int file);
-void Release(int file);
-void Cancel(int file);
-}
 namespace Resource { bool SupportOpenGLES3(); }
 
 Texture* Texture::g_pFirstPending;

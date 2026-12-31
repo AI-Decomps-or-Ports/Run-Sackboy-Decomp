@@ -18,14 +18,6 @@ struct PlayerState;
 /** Each mesh is drawn with the shader for its material, probably. */
 const Shaders::ProgramName PROGRAM_OF_MESH = (Shaders::ProgramName)38;
 
-namespace AsyncFile {
-bool IsReady(int request);
-char* GetData(int request);
-u32 GetSize(int request);
-void Release(int request);
-void Cancel(int request);
-}
-
 namespace Resource {
 int RequestFile(const char* path, const char* extension, AsyncFile::Priority priority);
 Pak::File* OpenFile(const char* path);
@@ -146,7 +138,7 @@ inline float GetRange(float low, float high) { return (float)(Get() & 0x7fff) * 
 int GetEnableShadowMap();
 u32 StringCrc32(const char* text);
 const char* FindString(u32 hash);
-void LoadAnimClip(AnimData& data, const char* path, AsyncFile::Priority priority);
+int LoadAnimClip(AnimData& data, const char* path, AsyncFile::Priority priority);
 
 const char* GetLoc(int stringId, int locale);
 

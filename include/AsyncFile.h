@@ -45,4 +45,11 @@ extern volatile bool g_bInitialised, g_bShutdownPending, g_bShutdownComplete;
 void* ThreadMain(void* argument);
 char* LoadFromCache(const char* path, u32* outPackedSize, u32* outSize);
 u32 FileSize(const char* path);
+int Request(const char* path, Priority priority);
+bool Cancel(int slot);
+bool Release(int slot);
+bool IsReady(int slot);
+u32 GetSize(int slot);
+char* GetData(int slot);
+const char* GetPath(int slot);
 }

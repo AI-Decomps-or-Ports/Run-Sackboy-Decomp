@@ -1,20 +1,14 @@
 #pragma once
 #include <string>
 
+#include "AsyncFile.h"
 #include "BufferObject.h"
 #include "FrustumClip.h"
 #include "Pak.h"
+#include "Resource.h"
 #include "Shaders.h"
 #include "Texture.h"
 #include "types.h"
-
-namespace AsyncFile {
-bool Cancel(int slot);
-bool Release(int slot);
-bool IsReady(int slot);
-u32 GetSize(int slot);
-char* GetData(int slot);
-}
 
 /** One part of a model: its vertices, its triangles and the shaders that draw it. */
 class GenericMesh {
@@ -84,9 +78,7 @@ public:
     bool noTextures;                 /* 0x24 */
     bool unknown25;                  /* 0x25 */
     bool unknown26;                  /* 0x26 */
-    int unknown28;                   /* 0x28 */
-    int unknown2c;                   /* 0x2c */
-    int unknown30;                   /* 0x30 */
+    FVec3 unknown28;                 /* 0x28 */
     GenericMesh* meshes;             /* 0x34 */
     Texture** textures;              /* 0x38 */
     FVec3 boundsMin, boundsMax;      /* 0x3c */
@@ -94,6 +86,30 @@ public:
 
     static GenericModel* g_pFirstPending;
 
+    GenericModel(const char* path, bool setUnknown26, bool noTextures, bool setUnknown25, AsyncFile::Priority priority) {
+        request = -1;
+        pending = priority != AsyncFile::PRIORITY_0;
+        filePosition = -1;
+        nextMesh = 0;
+        meshStep = 0;
+        meshes = NULL;
+        textures = NULL;
+        meshCount = 0;
+        prev = NULL;
+        next = NULL;
+        this->noTextures = noTextures;
+        unknown26 = setUnknown26;
+        unknown25 = setUnknown25;
+        if (priority != AsyncFile::PRIORITY_0) {
+            request = Resource::RequestFile(path, NULL, priority);
+            next = g_pFirstPending;
+            g_pFirstPending = this;
+            if (next)
+                next->prev = this;
+        } else {
+            Init(path);
+        }
+    }
     ~GenericModel() {
         if (pending)
             AsyncFile::Cancel(request);
