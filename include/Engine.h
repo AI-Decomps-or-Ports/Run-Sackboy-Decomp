@@ -143,12 +143,17 @@ void InitMersenneTwister(u32 seed);
 inline float GetRange(float low, float high) { return (float)(Get() & 0x7fff) * (1.0f / 32767.0f) * (high - low) + low; }
 }
 
-bool GetEnableShadowMap();
+int GetEnableShadowMap();
 u32 StringCrc32(const char* text);
 const char* FindString(u32 hash);
 void LoadAnimClip(AnimData& data, const char* path, AsyncFile::Priority priority);
 
+const char* GetLoc(int stringId, int locale);
+
 namespace Resource {
+enum NotificationMessageType { NOTIFICATION_0, NOTIFICATION_STICKERS };
+int GetLocale();
+void SetupLocalNotification(NotificationMessageType type, int seconds, int value, bool on, const char* format, int value2);
 int GetDevice();
 Texture* LoadTexture(const char* path, bool unknown1, bool unknown2);
 GenericModel* LoadModel(const char* path, bool unknown1, bool unknown2, bool offscreen, AsyncFile::Priority priority);
@@ -200,6 +205,10 @@ void SetCameraFocus(const FVec3& focus);
 void SetCameraPos(const FVec3& position);
 void SetCameraFov(float fovY);
 int GetHeartsNeededToContinue();
+void AddToolTip(const char* text, int icon, AudioFX::ID sound);
+void SetAdvertEvent(bool on);
+void SetLatestSpecialStickerGroupCollected(int group);
+void SetLatestSpecialStickerGroupCompleted(int group);
 Game* GetGame();
 PlayerState* GetPlayerState();
 Player* GetPlayer();

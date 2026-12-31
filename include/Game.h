@@ -4,7 +4,15 @@
 
 struct CommerceConfig;
 namespace Menu { class InGameTutorial; }
-enum CostumePickup { PICKUP_0 };
+/** Something that Sackboy wears for a while. */
+enum CostumePickup {
+    PICKUP_RANDOM = -1,
+    PICKUP_0 = 0,
+    PICKUP_GLIDER = 0,
+    PICKUP_MAGNET = 1,
+    PICKUP_ZAPPER = 2,           /* probably */
+    PICKUP_JETPACK = 3
+};
 namespace AudioFX { enum ID { ID_0 }; }
 
 struct Game {
@@ -33,7 +41,9 @@ struct Game {
     float shieldTime;            /* 0x100, seconds */
     float shieldTimeHeart;       /* 0x104, after a Save-Me Heart or with the auto shield */
     float shieldTimePickup;      /* 0x108, after losing a costume pickup */
-    UNKNOWN(0x10c, 0x1e4);
+    UNKNOWN(0x10c, 0x120);
+    float pickupTime[4][6];      /* 0x120: seconds, by CostumePickup and its level */
+    UNKNOWN(0x180, 0x1e4);
     float startPrefabOffsetX;    /* 0x1e4 */
     UNKNOWN(0x1e8, 0x224);
     float resetPrefabOffset;     /* 0x224: distance to the prefab when using a continue */
@@ -59,6 +69,7 @@ struct Game {
     int GetCurrentMultiplier();
     void SetCurrentMultiplier();
     void AddStat(int stat, int amount);
+    void AddStat(int stat, u32 amount);
     void AddStat(int stat, float amount);
     void SetStat(int stat, int value);
     void SetStat(int stat, float value);

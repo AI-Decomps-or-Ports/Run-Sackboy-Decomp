@@ -202,7 +202,7 @@ void World::AddJetpackSmoke(const FVec3& position, const FVec3& velocity) {
     Resource::GetDevice();
     if (AppMain::GetPaused())
         return;
-    int effect = 14 + AppMain::GetPlayerState()->jetpackStyle;
+    int effect = 14 + AppMain::GetPlayerState()->pickupLevel[PICKUP_JETPACK];
     FVec3 playerVelocity(player->data.velocity.x * 60.0f, 0.0f, 0.0f);
     AppMain::GetParticleSystem()->Add(effect, position, velocity * 2.0f + playerVelocity, 1);
     AppMain::GetParticleSystem()->Add(20, position, velocity * 1.5f + playerVelocity, 1);

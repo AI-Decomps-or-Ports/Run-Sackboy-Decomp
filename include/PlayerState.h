@@ -22,7 +22,11 @@ enum PurchaseFlag {
 };
 
 /** Bits of PlayerState::boostPurchases. */
-enum { PURCHASE_DOUBLE_BUBBLE = 1 << 1 };
+enum {
+    PURCHASE_DOUBLE_BUBBLE = 1 << 1,
+    GROUP_STARTED_1 = 1 << 29,       /* set while there is nothing to say about a new group of special stickers, probably */
+    GROUP_COMPLETED_1 = 1 << 30
+};
 
 /** Bits of PlayerState::flags. */
 enum PlayerFlag {
@@ -41,36 +45,48 @@ struct PlayerState {
     UNKNOWN(0x20, 0x24);
     u32 bubblesCollected;        /* 0x24, probably the lifetime total: the 10,000 and 1,000,000 checks use it */
     u32 bubblesCounter28;        /* 0x28, a third counter raised with them; meaning unknown */
-    UNKNOWN(0x2c, 0x3c);
+    UNKNOWN(0x2c, 0x38);
+    int unknown38;               /* 0x38: a CostumePickup or -1, probably the one that the player is about to get */
     u32 boostPurchases;          /* 0x3c, PURCHASE_DOUBLE_BUBBLE; other bits unknown */
     u32 flags;                   /* 0x40, PlayerFlag bits */
     UNKNOWN(0x44, 0x58);
     int unknown58;               /* 0x58, goes up when a run reaches another theme */
-    int stats[96];               /* 0x5c, by stat number; one below 0 does not count. Real length unknown */
-    UNKNOWN(0x1dc, 0x434);
+    int stats[99];               /* 0x5c, by stat number; one below 0 does not count. Real length unknown */
+    UNKNOWN(0x1e8, 0x434);
     int hearts;                  /* 0x434: Save-Me Hearts */
     UNKNOWN(0x438, 0x484);
     bool costumeBragged[1];      /* 0x484, by costume; length unknown */
-    UNKNOWN(0x485, 0x555);
+    UNKNOWN(0x485, 0x4c4);
+    u32 stickers[18];            /* 0x4c4: a bit for each */
+    u32 specialStickers[1];      /* 0x50c: the same; real length unknown */
+    UNKNOWN(0x510, 0x554);
+    bool newSticker;             /* 0x554, probably */
     bool freebieCollected;       /* 0x555, probably */
     UNKNOWN(0x556, 0xdc0);
-    u8 gliderStyle;              /* 0xdc0: models of the pickups, probably chosen by their upgrades */
-    u8 magnetStyle;              /* 0xdc1 */
-    u8 zapperStyle;              /* 0xdc2, probably */
-    u8 jetpackStyle;             /* 0xdc3 */
-    u8 shieldStyle;              /* 0xdc4 */
+    u8 pickupLevel[4];           /* 0xdc0, by CostumePickup: how far it is upgraded; chooses the model and how long it lasts */
+    u8 shieldLevel;              /* 0xdc4 */
     UNKNOWN(0xdc5, 0xed4);
-    int runStats[96];            /* 0xed4, probably the same stats for one run only. Real length unknown */
-    UNKNOWN(0x1054, 0x10a0);
+    int runStats[99];            /* 0xed4, probably the same stats for one run only. Real length unknown */
+    UNKNOWN(0x1060, 0x10a0);
     bool dirty;                  /* 0x10a0, something changed and has to be saved */
 
     void AddBubbles(u32 amount);
     void AddMissionStat(int stat, u32 amount);
     void AddMissionStat(int stat, int amount);
     void SaveState();
+    void CheckStickerCounts();
+
+    bool HasStickerSet(int set) const {
+        int word = set >> 3;
+        return ((stickers[word] >> ((set - (word << 3)) * 4)) & 0xf) == 0xf;
+    }
+    bool HasSpecialStickerSet(int set) const {
+        int word = set >> 3;
+        return ((specialStickers[word] >> ((set - (word << 3)) * 4)) & 0xf) == 0xf;
+    }
 
     /** Counts something in all three places: the run, the total and the missions. */
-    void CountStat(int stat, int amount) {
+    void AddStat(int stat, int amount) {
         if (runStats[stat] >= 0)
             runStats[stat] += amount;
         if (stats[stat] >= 0) {

@@ -122,8 +122,14 @@ struct PrefabPropBehaviourData {
     u16 unknown0;
     u16 kind;                /* 0x2, PropBehaviour */
     UNKNOWN(0x4, 0x14);
-    float parentDistance;    /* 0x14, for BEHAVIOUR_ROPE */
-    float grandparentDistance;  /* 0x18 */
+    union {
+        float parentDistance;     /* 0x14, for BEHAVIOUR_ROPE */
+        float bounceSpeed;        /* 0x14, for BEHAVIOUR_BOUNCE_PAD */
+    };
+    union {
+        float grandparentDistance;  /* 0x18 */
+        float bounceAngle;          /* 0x18: degrees that the pad turns by */
+    };
     UNKNOWN(0x1c, 0x24);
 };
 
@@ -169,7 +175,9 @@ public:
     float baseRotation;      /* 0x10 */
     float baseScale;         /* 0x14 */
     float unknown18;         /* 0x18 */
-    FVec3 basePosition;      /* 0x1c */
+    float baseX;             /* 0x1c */
+    float baseY;             /* 0x20 */
+    float baseZ;             /* 0x24 */
     PrefabPropBehaviourData* behaviour;   /* 0x28 */
     PrefabPropBehaviourData* behaviour2;  /* 0x2c */
     PrefabPropActivateData* activate;     /* 0x30 */
@@ -301,7 +309,7 @@ struct Prefab {
     PrefabMesh* meshes;      /* 0x64 */
     PrefabSurface* surfaces; /* 0x68 */
     Prop* props;             /* 0x6c */
-    Prop* propsBackup;       /* 0x70: how the props were at the start, for the tutorial */
+    char* propsBackup;       /* 0x70: a copy of how the props were at the start, for the tutorial */
     u16* propOrder;          /* 0x74 */
     PrefabPropBehaviourData* behaviours;  /* 0x78 */
     PrefabPropActivateData* activates;    /* 0x7c */

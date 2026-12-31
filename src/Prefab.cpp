@@ -95,7 +95,7 @@ void Prop::InitState(Pak::File* file, PrefabPropBehaviourData* behaviours, Prefa
     memset(this, 0, sizeof(Prop));
     file->Read(this, 40);
     prefab = owner;
-    position = FVec3(basePosition.x, basePosition.y, basePosition.z);
+    position = FVec3(baseX, baseY, baseZ);
     rotation = baseRotation;
     phase = 0.0f;
     unknown68 = 0.0f;
@@ -542,9 +542,9 @@ void Prefab::ToggleActive(Prop* prop) {
     if (prop->active && (prop->flags & PROP_FLAG_LOOSENS)) {
         if (prop->parent >= 0) {
             RemoveChild(prop);
-            prop->basePosition.x = prop->position.x;
-            prop->basePosition.y = prop->position.y;
-            prop->basePosition.z = prop->position.z;
+            prop->baseX = prop->position.x;
+            prop->baseY = prop->position.y;
+            prop->baseZ = prop->position.z;
             if (prop->behaviour2 && prop->behaviour2->unknown0 == BEHAVIOUR_JITTER) {
                 prop->offset.x += VeryRandom::GetRange(-0.05f, 0.1f);
                 prop->offset.y += VeryRandom::GetRange(-0.1f, 0.1f);
@@ -559,7 +559,7 @@ void Prop::ResolveCollision() {
     u32 deadly = propFlags & PROP_FLAG_DEADLY;
     Player* player = AppMain::GetPlayer();
     if (!(propFlags & PROP_FLAG_DEADLY_TOUCH)) {
-        if (!deadly || player->data.deathTicks > 0 || player->data.unknownE0a || player->data.unknownE34 > 0.0f)
+        if (!deadly || player->data.deathTicks > 0 || player->data.unknownE0a || player->data.spawnTime > 0.0f)
             return;
     }
     if (deadly && player->data.shieldTime == 0.0f && type == 106) {
@@ -704,7 +704,8 @@ void PrefabMesh::Init(Pak::File* file, int columns, bool alternative, bool async
     vertices = new VertexBuffer(vertexCount * 24, false, 0);
     indices = new IndexBuffer(indexCount * sizeof(u16), false, 0);
     blendIndices = 0;
-    file->Read(indices->Lock(), indexCount * sizeof(u16));
+    void* data = indices->Lock();
+    file->Read(data, indexCount * sizeof(u16));
     indices->Unlock();
     blendRangeStart = 0;
     blendRangeEnd = 0;
@@ -716,23 +717,23 @@ void PrefabMesh::Init(Pak::File* file, int columns, bool alternative, bool async
     file->Read(rangeEnd, columns * sizeof(u16));
     if (blendIndexCount >= 1) {
         blendIndices = new IndexBuffer(blendIndexCount * sizeof(u16), false, 0);
-        file->Read(blendIndices->Lock(), blendIndexCount * sizeof(u16));
+        data = blendIndices->Lock();
+        file->Read(data, blendIndexCount * sizeof(u16));
         blendIndices->Unlock();
         blendRangeStart = new u16[columns];
         blendRangeEnd = new u16[columns];
         file->Read(blendRangeStart, columns * sizeof(u16));
         file->Read(blendRangeEnd, columns * sizeof(u16));
     }
-    file->Read(vertices->Lock(), vertexCount * 24);
+    data = vertices->Lock();
+    file->Read(data, vertexCount * 24);
     vertices->Unlock();
     vertices->attributeCount = 3;
     vertices->stride = 24;
     vertices->format = VERTEX_FLOAT3 | VERTEX_FLOAT2 << 4 | VERTEX_UBYTE4N << 8;
     Program* program = Shaders::GetProgram(Shaders::PREFAB_VERTEX_SIMPLE)->program;
-    int position = program->GetAttributeIndex("position");
-    int texcoord = program->GetAttributeIndex("texcoord");
-    int color = program->GetAttributeIndex("color");
-    attributes = (position & 15) | (texcoord & 15) << 4 | (color & 15) << 8;
+    attributes = (program->GetAttributeIndex("position") & 15) | (program->GetAttributeIndex("texcoord") & 15) << 4 |
+                 (program->GetAttributeIndex("color") & 15) << 8;
     char path[128];
     if (alternative == true) {
         sprintf(path, "TilesAlt/tile%d", tile);
@@ -768,14 +769,16 @@ void PrefabMesh::Render(int from, int to, bool electricDisabled) {
     int end = to > rangeCount ? indexCount : rangeEnd[to - 1] * 3;
     int count = end - start * 3;
     if (count > 0) {
-        Shaders::ProgramInfo* info;
+        Shaders::ProgramName name;
         if (tile == 1 && !electricDisabled)
-            info = Shaders::GetProgram(Shaders::PREFAB_VERTEX_ELECTRIC);
+            name = Shaders::PREFAB_VERTEX_ELECTRIC;
         else if (tile == 43)
-            info = Shaders::GetProgram(Shaders::PREFAB_VERTEX_GOO);
+            name = Shaders::PREFAB_VERTEX_GOO;
+        else if (GetEnableShadowMap() == 1)
+            name = Shaders::PREFAB_SHADOW_SIMPLE;
         else
-            info = Shaders::GetProgram(GetEnableShadowMap() == true ? Shaders::PREFAB_SHADOW_SIMPLE
-                                                                    : Shaders::PREFAB_VERTEX_SIMPLE);
+            name = Shaders::PREFAB_VERTEX_SIMPLE;
+        Shaders::ProgramInfo* info = Shaders::GetProgram(name);
         info->program->Enable();
         glDisable(GL_BLEND);
         Shaders::SetProgramConstants(info);
@@ -794,8 +797,12 @@ void PrefabMesh::Render(int from, int to, bool electricDisabled) {
         int blendEnd = to > rangeCount ? blendIndexCount : blendRangeEnd[to - 1] * 3;
         int blendCount = blendEnd - blendStart * 3;
         if (blendCount > 0) {
-            Shaders::ProgramInfo* info = Shaders::GetProgram(
-                GetEnableShadowMap() == true ? Shaders::PREFAB_SHADOW_SIMPLE : Shaders::PREFAB_VERTEX_SIMPLE);
+            Shaders::ProgramName name;
+            if (GetEnableShadowMap() == 1)
+                name = Shaders::PREFAB_SHADOW_SIMPLE;
+            else
+                name = Shaders::PREFAB_VERTEX_SIMPLE;
+            Shaders::ProgramInfo* info = Shaders::GetProgram(name);
             info->program->Enable();
             glEnable(GL_BLEND);
             glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
@@ -865,11 +872,12 @@ void Prefab::Init(Pak::File* file, float startX, bool useAlternative, bool async
                     prop.baseRotation -= parent.rotation;
                 }
                 if (!(flags & PROP_FLAG_OWN_POSITION)) {
-                    FVec3 offset = prop.basePosition - parent.position;
-                    FVec2 rotated = Rotate(FVec2(offset.x, offset.y), -parent.rotation);
-                    props[i].basePosition.x = rotated.x / parent.scale;
-                    props[i].basePosition.y = rotated.y / parent.scale;
-                    props[i].basePosition.z = offset.z / parent.scale;
+                    prop.baseZ -= parent.position.z;
+                    FVec2 rotated = Rotate(FVec2(prop.baseX - parent.position.x, prop.baseY - parent.position.y),
+                                           -parent.rotation);
+                    props[i].baseX = rotated.x / parent.scale;
+                    props[i].baseY = rotated.y / parent.scale;
+                    props[i].baseZ = props[i].baseZ / parent.scale;
                 }
                 if (!(flags & PROP_FLAG_OWN_SCALE)) {
                     props[i].scale = props[i].baseScale;
@@ -894,7 +902,7 @@ void Prefab::Init(Pak::File* file, float startX, bool useAlternative, bool async
         for (u32 i = 0; i < propCount; i++)
             Prop::InitGeometry(&props[i], x, alternative, async);
         if (backup == true) {
-            propsBackup = (Prop*)new char[propCount * sizeof(Prop)];
+            propsBackup = new char[propCount * sizeof(Prop)];
             memcpy(propsBackup, props, propCount * sizeof(Prop));
         }
         propOrder = new u16[propCount];
