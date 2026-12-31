@@ -8,7 +8,9 @@ public:
     u32 id;                  /* 0x0 */
     int uniformCount;        /* 0x4 */
     int textureUnitCount;    /* 0x8 */
-    int samplerLocations[1]; /* 0xc: the uniform location for each texture unit; real length unknown */
+    int samplerLocations[8]; /* 0xc: the uniform location for each texture unit */
+
+    Program() : id(0) {}
 
     ~Program();
     bool Init(const char* vertexSource, const char* fragmentSource, bool es3);

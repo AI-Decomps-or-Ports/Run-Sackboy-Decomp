@@ -19,6 +19,10 @@ Worked out from the library itself and confirmed by functions that come out iden
 - **`-O3`**, with run-time type information, without exceptions and without fast math. Settled in two rounds: 11 setups (`-O2`,
   `-O3`, one or two passes, link-time optimization) on about 900 matched functions, then 14 variations of `-O3` on 997. `-O3`
   in one pass came first both times. Only three functions preferred another setup, which points to their source.
+- **Very probably compiled on Windows.** clang sorts some lists with the `qsort` of the computer it runs on, and equal
+  elements come out in another order on Windows than on Linux. `tools/windows-qsort.c` gives the compiler the Windows order.
+  Tested on five versions of the source that were written without it: 7 more functions matched and none stopped matching.
+  A third order, as a control, gained 2 and lost 2.
 - The standard library is GNU libstdc++ 4.8 (`std::string` with a shared empty string).
 
 The library still has the names of its exported functions and global variables, so those names are the original ones.

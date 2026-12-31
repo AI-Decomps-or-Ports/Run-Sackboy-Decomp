@@ -4,6 +4,9 @@
 #include <stdio.h>
 
 #include "AppMain.h"
+#include "IntroStickers.h"
+#include "GameConfig.h"
+#include "Hud.h"
 #include "Player.h"
 #include "ToolTipManager.h"
 
@@ -20,17 +23,71 @@ void SetPage(Page* page, int layer);
 void PushPage(Page* page, int layer, bool immediately);
 void PopPage(int layer, bool immediately);
 }
-namespace AudioFX { void Load(ID sound); void Release(ID sound); }
 namespace AppMain { void PauseAudio(); void SetInitialStickerOn(); }
-namespace Resource { bool FacebookHasPublishPermissions(); int GetLocale(); }
-namespace GameConfig { const char* GetAnalyticsReportCode(); }
-class IntroStickers { public: ~IntroStickers(); void Render(); };
+namespace Resource {
+bool FacebookHasPublishPermissions();
+int GetLocale();
+u64 GetTime();
+float GetTimeInSeconds(u64 time);
+}
+namespace AsyncFile { int GetPendingCount(); }
+void AudioStopMusic();
+void AudioSetMusicVolume(float volume);
 
 enum { SOUND_120 = 0x78 };
 
 void Game::BeginLoad() {
     Reset();
     AppMain::SetRender2d(true);
+}
+
+/** One piece of the loading; true when everything is there. The first steps do nothing. */
+bool Game::LoadStep(int step) {
+    switch (step) {
+        case 4: {
+            AppMain::GetParticleSystem()->Reset();
+            AppMain::GetParticleSystem()->SetAreaMin(FVec2(-10.0f, -0.25f));
+            AppMain::GetParticleSystem()->SetAreaMax(FVec2(10.0f, 30.0f));
+            GameConfig::CheckAdvertLocale();
+            /* Asks the web server now and then. Only the settings are really asked for in the released game. */
+            u64 now = Resource::GetTime();
+if(Resource::GetTimeInSeconds(now - configRequestTime) > 3600.0f){configRequestTime = now; GameConfig::Request(); return false;} else if(Resource::GetTimeInSeconds(now - catalogRequestTime) > 1740.0f){catalogRequestTime = now; GameConfig::RequestAdvertCatalog(); return false;} else if(Resource::GetTimeInSeconds(now - advertRequestTime) > 60.0f){advertRequestTime = now; GameConfig::RequestAdvert();}            break;
+        }
+        case 5:
+            AppMain::ReleaseFeTex();
+            AudioStopMusic();
+            config.SerialiseIn("Config/Game.txt");
+            GameConfig::ProcessSerialiseObject(&config, 1);
+            PostSerialiseSyncConfigVars();
+            break;
+        case 6:
+            commerce.SerialiseIn("Config/Commerce.txt");
+            GameConfig::ProcessSerialiseObject(&commerce, 7);
+            break;
+        case 7:
+            AppMain::CheckSeason();
+            break;
+        case 8:
+            AudioFX::Load((AudioFX::ID)SOUND_120);
+            break;
+        case 9:
+            world = new World(this);
+            break;
+        case 10:
+            introStickers = new IntroStickers();
+            break;
+        case 11:
+            AudioSetMusicVolume(AppMain::GetMusicVolume() * 0.75f);
+            break;
+    }
+    if (step >= 12) {
+        world->CheckParallaxTextures();
+        if (AsyncFile::GetPendingCount() == 0) {
+            unknown3c0 = 0;
+            return true;
+        }
+    }
+    return false;
 }
 
 /** Copies the costume boosts from the settings.
@@ -49,6 +106,113 @@ void Game::PostSerialiseSyncConfigVars() {
     GetCostumeInfo(COSTUME_SANTA)->amounts[0] = config.costumeBoost[10];
     GetCostumeInfo(COSTUME_OWL)->amounts[0] = config.costumeBoost[11];
     GetCostumeInfo(COSTUME_WOLF)->amounts[0] = config.costumeBoost[12];
+}
+
+void Game::Enter() {
+    AppMain::SetCameraUp(FVec3(0.0f, 1.0f, 0.0f));
+    AppMain::SetCameraPos(FVec3(0.0f, 7.5f, 5.0f));
+    AppMain::SetCameraFocus(FVec3(0.0f, 6.5f, -5.0f));
+    camera.focus = config.cameraFocus;
+    camera.position = config.cameraPos;
+    camera.fovY = config.cameraFovY;
+    Menu::SetPage(0, 0);
+    unknown3c0 = 0;
+    unknown8985 = true;
+    introScreenActive = true;
+    Menu::PushPage((Menu::Page*)introScreenPage, 0, false);
+    PlayerState* state = AppMain::GetPlayerState();
+    canHeadStart = !(world->tutorialActive & !AppMain::GetCreditsActive());
+    unknown35 = false;
+    unknown39 = false;
+    unknown38 = false;
+    AppMain::GetTether()->SetPhysics(-0.00001f, 0.3f, 0.1f, 0.91f);
+    isTutorialRun = !(state->progress & PROGRESS_TUTORIAL_DONE);
+    startSpecials.Init();
+    missionOverlayTime = 6.0f;
+    unknown4b0 = 0;
+    startSpecials.selected = -1;
+    unknown4a8 = 0;
+    AppMain::GetToolTipManager()->Flush();
+    shieldBubblesNeeded = state->progress & 0x2000010 ? commerce.shieldPriceNormal : commerce.shieldPriceEasyPrefab;
+    tutorialState = 0;
+    Menu::InGameTutorial* tutorial = (Menu::InGameTutorial*)tutorialPage;
+    tutorial->ResetTutorialValues();
+    tutorial->tickNum[0] = config.tutorialTickNum;
+    tutorial->tickNum[1] = config.tutorialTapJumpTickNum;
+    tutorial->tickNum[2] = config.tutorialHoldJumpTickNum;
+    tutorial->tickNum[3] = config.tutorialSpikesTickNum;
+    tutorial->tickNum[4] = config.tutorialTrundleTickNum;
+    tutorial->tickNum[5] = config.tutorialDashTickNum;
+    if (state->season == 1)
+        AppMain::AddSnow(100, 0.0f, 2.5f);
+}
+
+void Game::Reset() {
+    PlayerState* state = AppMain::GetPlayerState();
+    bestStat24.i = state->bestStats[24].i;
+    unknown27 = true;
+    runTime = 0.0f;
+    unknown3c8 = 0.0f;
+    runBubbles = 0;
+    shieldBubbles = 0;
+    unknown3ec = 0;
+    bonusScore = 0;
+    continuesUsed = 0;
+    for (int i = 0; i < SPECIAL_COUNT; i++)
+        SetSpecial(i, false);
+    missionDisplayActive = false;
+    unknown2c = false;
+    deltaTime = 1.0f / 60.0f;
+    AppMain::SetWhiteOut(0.0f);
+    unknown3dc = 1.0f;
+    unknown3e0 = true;
+    unknown3e4 = 0.9f;
+    unknown3e8 = true;
+    unknown3e9 = true;
+    unknown3d4 = 0;
+    unknown3d8 = 0;
+    state->ResetRunStats();
+    state->missions.ResetInOneGame();
+int costume = -1; if (state->costumeWorn[0] == state->costumeWorn[1] && state->costumeWorn[0] == state->costumeWorn[2]) costume = state->costumeWorn[0];    SetStat(STAT_WHOLE_COSTUME, costume);
+    SetStat(-3, 0);
+    SetStat(-1, 0);
+    SetStat(-4, 0);
+    SetStat(-5, 0);
+    SetStat(-10, 0);
+    SetStat(-11, state->stats[STAT_BUBBLES_SPENT]);
+    int parts = 0;
+    int costumes = 0;
+    for (int i = 1; i < COSTUME_COUNT; i++) {
+for (int part=0;part<3;part++) if (state->costumeOwned[i] & 1 << part) parts++; if ((state->costumeOwned[i] & 7) == 7) costumes++;    }
+    SetStat(STAT_COSTUME_PARTS, parts);
+    SetStat(STAT_COSTUMES, costumes);
+    state->CheckStickerCounts();
+}
+
+/** The boost that was pressed grows and flies up. */
+void Game::RenderPostSpecialsSelection2D(PrimitiveBuffer* buffer) {
+    if (startSpecials.timer <= 0)
+        return;
+    u32 colour = ~0u;
+    if ((startSpecials.timer & 0xff) == 0) {
+        Hud::AddScaledSprite((Hud::Image)42, buffer, startSpecials.pressedPosition.x, startSpecials.pressedPosition.y,
+                             1.0f, 1.0f, true, ~0u);
+    } else {
+        startSpecials.pressedTime += 1.0f / 60.0f;
+        float growth = 1.0125f;
+        if (startSpecials.pressedTime > 0.25f) {
+            growth = 1.025f;
+            startSpecials.timer -= 8;
+            if (startSpecials.timer < 0)
+                startSpecials.timer = 0;
+        }
+        startSpecials.pressedScale *= growth;
+        startSpecials.pressedPosition.y += startSpecials.pressedScale * -4.0f;
+        colour = startSpecials.timer << 24 | 0xffffff;
+    }
+    Hud::AddScaledSprite((Hud::Image)startSpecials.slots[startSpecials.selected].image, buffer,
+                         startSpecials.pressedPosition.x, startSpecials.pressedPosition.y, startSpecials.pressedScale,
+                         startSpecials.pressedScale, true, colour);
 }
 
 void Game::SetIntroScreenActive(bool active) { introScreenActive = active; }

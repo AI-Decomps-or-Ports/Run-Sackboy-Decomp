@@ -8,6 +8,7 @@ import sys
 from concurrent.futures import ThreadPoolExecutor
 
 NDK = "toolchain/android-ndk-r10e"
+QSORT = "toolchain/shim/libwindows-qsort.so"      # the original was very probably compiled on Windows, see BUILD-TARGET.md
 CLANG = NDK + "/toolchains/llvm-3.5/prebuilt/linux-x86_64/bin/clang++"
 FLAGS = ("-target armv7-none-linux-androideabi -mfloat-abi=softfp -mfpu=neon -marm -mcpu=cortex-a8 -O3 "
          "-fomit-frame-pointer -fpic -fno-exceptions -Iinclude -Wno-everything").split()
@@ -18,7 +19,7 @@ for folder in ("include", "libs/armeabi-v7a/include"):
 
 def compile_one(src):
     base = "build/" + os.path.splitext(os.path.basename(src))[0]
-    env = dict(os.environ, LD_LIBRARY_PATH="toolchain/shim")
+    env = dict(os.environ, LD_LIBRARY_PATH="toolchain/shim", LD_PRELOAD=os.path.abspath(QSORT))
     r = subprocess.run([CLANG, *FLAGS, "-c", src, "-o", base + ".o"], env=env, capture_output=True, text=True)
     if r.returncode:
         return src, r.stderr
@@ -27,6 +28,8 @@ def compile_one(src):
 
 def build(sources=None):
     os.makedirs("build", exist_ok=True)
+    if not os.path.exists(QSORT):
+        sys.exit("The compiler is not set up, run scripts/setup-toolchain.sh")
     if not sources:
         sources = sorted(glob.glob("src/*.cpp"))
         for old in glob.glob("build/*.o"):                   # no leftovers of removed source files

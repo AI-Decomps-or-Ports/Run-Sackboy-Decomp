@@ -33,7 +33,7 @@ struct SubImage {
 /** A picture on the graphics card, or a frame buffer to draw into. */
 class Texture {
 public:
-    volatile bool pending;   /* 0x0: the file is still being loaded. The code of the constructor shows the volatile. */
+    volatile bool pending;   /* 0x0: the file is still being loaded. The code of the constructors shows the volatile. */
     int file;                /* 0x4, for AsyncFile */
     Texture* prevPending;    /* 0x8 */
     Texture* nextPending;    /* 0xc */
@@ -75,7 +75,8 @@ public:
         if (nextPending)
             nextPending->prevPending = this;
     }
-    Texture(const void* data, u32 size, bool cubeMap, const void* atlas, u32 atlasSize, const char* name, bool unused) {
+    Texture(const void* data, u32 size, bool cubeMap, const void* atlas, u32 atlasSize, const char* name,
+            bool unused = false) {
         memset(this, 0, sizeof(*this));
         pending = false;
         wrapU = false;
@@ -87,7 +88,6 @@ public:
     Texture(int width, int height, bool createFramebuffer, int existingId, int existingFramebuffer, int existingDepthId,
             bool unused);
     ~Texture();
-    bool IsValid() const { return id != 0 || depthId != 0; }
 
     bool Init(const void* data, u32 size, bool cubeMap, const void* atlas, u32 atlasSize, const char* name, bool unused);
     bool Init(int width, int height, bool createFramebuffer, int existingId, int existingFramebuffer,
@@ -106,6 +106,7 @@ public:
     static void RestoreAll();
     bool LoadPKM(const char* data);
 
+    bool IsValid() const { return id != 0 || depthId != 0; }
     u32 GetWidth() const { return width; }
     u32 GetHeight() const { return height; }
     const SubImage* GetSubImage(u32 index) const { return index < subImageCount ? &subImages[index] : NULL; }

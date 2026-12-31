@@ -16,4 +16,6 @@ for lib in ncurses tinfo; do
   found=$(ls /usr/lib/x86_64-linux-gnu/lib$lib.so.6 /lib/x86_64-linux-gnu/lib$lib.so.6 2>/dev/null | head -1 || true)
   [ -n "$found" ] && ln -sf "$found" "toolchain/shim/lib$lib.so.5"
 done
+# The original was very probably compiled on Windows, whose sort puts equal elements in another order.
+gcc -O2 -shared -fPIC -o toolchain/shim/libwindows-qsort.so tools/windows-qsort.c
 LD_LIBRARY_PATH=toolchain/shim toolchain/android-ndk-r10e/toolchains/llvm-3.5/prebuilt/linux-x86_64/bin/clang --version | head -1

@@ -45,15 +45,55 @@ struct MenuColours {
     u32 values[38];              /* 0x0, see MenuColour */
     int loadingFrame;            /* 0x98, of the spinning loading picture */
     FVec4 tether;                /* 0x9c */
-    UNKNOWN(0xac, 0x1f0);
+    UNKNOWN(0xac, 0xf0);
+    char cantAffordText[0x100];  /* 0xf0: written by AppMain::GetCantAffordNeedBubblesString */
     MenuColours();
 };
 static MenuColours g_menuColours;
+
+/** Makes a dialog pop up with a little bounce, and shrink again when it goes. */
+struct PopAnim {
+    enum Phase { GROW, BOUNCE, SHRINK, DONE };
+    float scale;
+    float speed;
+    int phase;                   /* Phase */
+
+    PopAnim() : scale(0), speed(2.4f), phase(GROW) {}
+    /** Returns whether it has finished. */
+    bool Update(float deltaTime) {
+        switch (phase) {
+            case GROW:
+                scale += speed * deltaTime;
+                if (!(scale > 1.0f))
+                    break;
+                phase = BOUNCE;
+                /* fallthrough */
+            case BOUNCE:
+                scale += speed * deltaTime;
+                speed -= deltaTime * 18.0f;
+                if (scale < 1.0f) {
+                    scale = 1.0f;
+                    speed = 2.4f;
+                    phase = DONE;
+                }
+                break;
+            case SHRINK:
+                scale -= speed * deltaTime;
+                if (scale <= 0.05f) {
+                    scale = 0.05f;
+                    phase = DONE;
+                }
+                break;
+        }
+        return phase == DONE;
+    }
+};
 
 /** Index into MenuColours::values. */
 enum MenuColour {
     COLOUR_BLUE,                 /* a button */
     COLOUR_PINK,                 /* a button that is being pressed */
+    COLOUR_SPECIAL = 2,          /* the buttons that skip a mission and take a reward */
     COLOUR_OFFER = 6             /* texts of a sale */
 };
 static inline const u32& Colour(MenuColour colour) { return g_menuColours.values[colour]; }
@@ -88,6 +128,27 @@ const u32 COLOUR_WHITE = 0xffffffff;
 const u32 COLOUR_BLACK = 0xff000000;
 
 enum AwardAnimHighlightType { HIGHLIGHT_0, HIGHLIGHT_BUBBLES, HIGHLIGHT_WHOLE };
+
+/** A widget that moves and grows with another one. */
+struct AttachedWidget {
+    Widget* parent;              /* 0x0 */
+    Widget* widget;              /* 0x4 */
+    FVec2 offset;                /* 0x8, from the parent */
+    float scale;                 /* 0x10 */
+    int ticks;                   /* 0x14, for animations */
+
+    AttachedWidget() : widget(0), scale(1.0f), ticks(0) {}
+    void Update() {
+        widget->SetScale(scale * parent->scale);
+        widget->SetPosition(FVec2(parent->position.x + parent->scale * offset.x, parent->position.y + parent->scale * offset.y));
+    }
+    void Update(u16 alpha) {
+        Update();
+        u32 colour = (alpha << 24) | 0xffffff;
+        widget->textColour = colour;
+        widget->colour = colour;
+    }
+};
 
 /** Lets a picture light up for a second. */
 struct AwardAnimHighlight {
@@ -126,6 +187,16 @@ struct StashWidgets {
     AwardAnimHighlight highlight; /* 0x1c */
     int extraMultiplier;         /* 0x4c */
 
+    void SetTransition(u32 transition) {
+        heartText->transition = transition;
+        multiplierText->transition = transition;
+        bubbleText->transition = transition;
+        heartImage->transition = transition;
+        bubbleImage->transition = transition;
+        heartBox->transition = transition;
+        bubbleBox->transition = transition;
+    }
+
     /** ORIGINAL BEHAVIOR: "Multipler" is the original spelling. The three texts are shared by all pages. */
     static char* GetBubbleString() {
         static char sString[32];
@@ -158,10 +229,10 @@ struct Poppit {
     bool visible;                /* 0x4 */
     float moveTime;              /* 0x8 */
     float fade;                  /* 0xc */
-    UNKNOWN(0x10, 0x14);
+    float shown;                 /* 0x10: 0 hidden, 1 at its place */
     FVec2 position, size;        /* 0x14 */
     FVec2 targetPosition, targetSize;   /* 0x24 */
-    UNKNOWN(0x34, 0x44);
+    FVec2 hiddenPosition, hiddenSize;   /* 0x34: where it comes from */
     FVec2 movePosition, moveSize;       /* 0x44: what is left to go */
 
     void Render(PrimitiveBuffer* buffer);
@@ -178,21 +249,6 @@ struct Poppit {
         movePosition = newPosition - position;
         moveSize = newSize - size;
     }
-};
-
-/** The list of the three missions. */
-struct MissionWidgets {
-    UNKNOWN(0x0, 0xb40);
-
-    MissionWidgets();
-    void Init(Page* page, float x, float y, bool flag, u32 transition, u32 unknown);
-    void OnBeginEnter(u32 unknown);
-    void OnUpdate(float deltaTime);
-    void OnRelease(Widget* widget);
-    void SetVisible(bool visible);
-    void CenterBackgroundX(bool centre);
-    void SetAllSkipButtonsEnabled(bool enabled);
-    bool HandlePurchase();
 };
 
 }

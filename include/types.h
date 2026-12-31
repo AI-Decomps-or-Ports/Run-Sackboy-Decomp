@@ -1,6 +1,6 @@
 #pragma once
+#include <arm_neon.h>
 #include <math.h>
-
 
 typedef unsigned char u8;
 typedef unsigned short u16;
@@ -41,6 +41,8 @@ inline float Max(float a, float b) {
     return b;
 }
 inline float Min(float a, float b) { return a < b ? a : b; }
+inline float Abs(float value) { return value < 0.0f ? -value : value; }
+
 /** Four 0..255 numbers that stand for 0..1. */
 struct UBNVec4 {
     union {
@@ -61,21 +63,70 @@ inline FVec2 Rotate(const FVec2& v, float angle) {
     float c = cosf(angle);
     return FVec2(v.x * c - v.y * s, v.x * s + v.y * c);
 }
+/** A row of a matrix. Like the original's it only needs the alignment of a float. */
+typedef float32x4_t MatrixRow __attribute__((aligned(4)));
+
+/** A point is a row vector to the left of a matrix. */
 struct Matrix44 {
-    float m[4][4];
+    union {
+        float m[4][4];
+        MatrixRow row[4];
+    };
 
     void LookAt(const FVec3& eye, const FVec3& target, const FVec3& up);
     void PointYAt(const FVec3& eye, const FVec3& target, const FVec3& up);
 
-    static Matrix44 Translation(const FVec3& position) {
+    /** The first three numbers of a row, for a direction or the position. */
+    FVec3 GetRow3(int i) const {
+        float32x4_t v = row[i];
+        return FVec3(v[0], v[1], v[2]);
+    }
+
+    static Matrix44 Identity() {
         Matrix44 r;
-        r.m[0][0] = 1.0f; r.m[0][1] = 0.0f; r.m[0][2] = 0.0f; r.m[0][3] = 0.0f;
-        r.m[1][0] = 0.0f; r.m[1][1] = 1.0f; r.m[1][2] = 0.0f; r.m[1][3] = 0.0f;
-        r.m[2][0] = 0.0f; r.m[2][1] = 0.0f; r.m[2][2] = 1.0f; r.m[2][3] = 0.0f;
-        r.m[3][0] = position.x; r.m[3][1] = position.y; r.m[3][2] = position.z; r.m[3][3] = 1.0f;
+        r.row[0] = (float32x4_t){1.0f, 0.0f, 0.0f, 0.0f};
+        r.row[1] = (float32x4_t){0.0f, 1.0f, 0.0f, 0.0f};
+        r.row[2] = (float32x4_t){0.0f, 0.0f, 1.0f, 0.0f};
+        r.row[3] = (float32x4_t){0.0f, 0.0f, 0.0f, 1.0f};
+        return r;
+    }
+    static Matrix44 Translation(FVec3 position) {
+        Matrix44 r;
+        r.row[0] = (float32x4_t){1.0f, 0.0f, 0.0f, 0.0f};
+        r.row[1] = (float32x4_t){0.0f, 1.0f, 0.0f, 0.0f};
+        r.row[2] = (float32x4_t){0.0f, 0.0f, 1.0f, 0.0f};
+        r.row[3] = (float32x4_t){position.x, position.y, position.z, 1.0f};
+        return r;
+    }
+    static Matrix44 RotationY(float radians) {
+        float s = sinf(radians);
+        float c = cosf(radians);
+        Matrix44 r;
+        r.row[0] = (float32x4_t){c, 0.0f, -s, 0.0f};
+        r.row[1] = (float32x4_t){0.0f, 1.0f, 0.0f, 0.0f};
+        r.row[2] = (float32x4_t){s, 0.0f, c, 0.0f};
+        r.row[3] = (float32x4_t){0.0f, 0.0f, 0.0f, 1.0f};
+        return r;
+    }
+    static Matrix44 RotationZ(float radians) {
+        float s = sinf(radians);
+        float c = cosf(radians);
+        Matrix44 r;
+        r.row[0] = (float32x4_t){c, s, 0.0f, 0.0f};
+        r.row[1] = (float32x4_t){-s, c, 0.0f, 0.0f};
+        r.row[2] = (float32x4_t){0.0f, 0.0f, 1.0f, 0.0f};
+        r.row[3] = (float32x4_t){0.0f, 0.0f, 0.0f, 1.0f};
         return r;
     }
 };
+inline Matrix44 operator*(const Matrix44& a, const Matrix44& b) {
+    Matrix44 r;
+    for (int i = 0; i < 4; i++)
+        r.row[i] = vaddq_f32(vaddq_f32(vaddq_f32(vmulq_n_f32(b.row[0], a.m[i][0]), vmulq_n_f32(b.row[1], a.m[i][1])),
+                                       vmulq_n_f32(b.row[2], a.m[i][2])),
+                             vmulq_n_f32(b.row[3], a.m[i][3]));
+    return r;
+}
 
 /** Keeps an inline function in the object file even if nothing there calls it, as in the original. */
 #ifndef EMIT

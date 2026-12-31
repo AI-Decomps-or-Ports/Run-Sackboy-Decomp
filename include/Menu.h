@@ -13,7 +13,6 @@ float GetLogicalHeight();
 bool TouchTestRect(const FVec2& position, const FVec2& size, FVec2* outPosition, bool allowHeld);
 }
 
-inline float Abs(float x) { return x < 0 ? -x : x; }
 
 /** Number 0 means "no picture" for the menus. */
 const Hud::Image IMAGE_NONE = (Hud::Image)0;
@@ -196,6 +195,7 @@ struct Widget {
         UpdateBounds();
     }
     void SetWidth(float width) { SetSize(FVec2(width, GetSize().y)); }
+    void SetHeight(float height) { SetSize(FVec2(GetSize().x, height)); }
     void SetAnchor(u32 anchor) {
         anchors |= anchor;
         UpdateBounds();

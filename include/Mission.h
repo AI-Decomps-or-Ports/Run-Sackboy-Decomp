@@ -6,7 +6,8 @@ enum MissionCompare { COMPARE_EQUAL, COMPARE_NOT_EQUAL, COMPARE_GREATER, COMPARE
 
 /** A row of the mission table. */
 struct MissionInfo {
-    UNKNOWN(0x0, 0x3);
+    u16 textId;         /* 0x0: description, with places for the three targets */
+    u8 stars;           /* 0x2: earned by doing it, 1 to 3 */
     u8 partCount;       /* 0x3 */
     u8 conditional;     /* 0x4: 1 when the first part only counts while the second one is met */
     bool inOneGame;     /* 0x5, has to be done in a single run */
@@ -14,6 +15,37 @@ struct MissionInfo {
     u8 compare[3];      /* 0xc, MissionCompare */
     UNKNOWN(0xf, 0x10);
     int targets[3];     /* 0x10 */
+
+    MissionInfo(u16 textId, u8 stars, bool inOneGame, int stat, MissionCompare compare0, int target)
+        : textId(textId), stars(stars), conditional(false), inOneGame(inOneGame) {
+        partCount = 1;
+        stats[0] = stat;
+        compare[0] = compare0;
+        targets[0] = target;
+    }
+    MissionInfo(u16 textId, u8 stars, bool inOneGame, int stat, MissionCompare compare0, int target, bool conditional,
+                int stat1, MissionCompare compare1, int target1)
+        : textId(textId), stars(stars), partCount(2), conditional(conditional), inOneGame(inOneGame) {
+        stats[0] = stat;
+        compare[0] = compare0;
+        targets[0] = target;
+        stats[1] = stat1;
+        compare[1] = compare1;
+        targets[1] = target1;
+    }
+
+    /** Whether a value reaches the target of a part. */
+    bool IsMet(int part, int value) const {
+        switch (compare[part]) {
+            case COMPARE_EQUAL: return value == targets[part];
+            case COMPARE_NOT_EQUAL: return value != targets[part];
+            case COMPARE_GREATER: return value > targets[part];
+            case COMPARE_LESS: return value < targets[part];
+            case COMPARE_LESS_EQUAL: return value <= targets[part];
+            case COMPARE_GREATER_EQUAL: return value >= targets[part];
+        }
+        return false;
+    }
 };
 
 MissionInfo* _GetMission(u32 id, u32* outValue);

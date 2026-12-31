@@ -10,6 +10,7 @@
 #include "Player.h"
 #include "PlayerState.h"
 #include "Prefab.h"
+#include "PrimitiveBuffer.h"
 
 PrefabQueue* World::g_pPrefabQueue;
 PrefabQueueData World::g_prefabQueueData;
@@ -480,12 +481,14 @@ void World::RenderConfetti() {
     glDisable(GL_CULL_FACE);
     int frameCount = confettiModel->meshes->frameCount;
     for (int i = 0; i < 4; i++) {
-        if (confettiFrames[i] >= 0) {
-            int frame = confettiFrames[i] >> 2;
-            if (frame < frameCount && frame + 1 < frameCount) {
+        int ticks = confettiFrames[i];
+        if (ticks >= 0) {
+            int frame = ticks >> 2;
+            int next = 1 + (ticks >> 2);
+            if (frame < frameCount && next < frameCount) {
                 AppMain::SetModelMatrix(Matrix44::Translation(confettiPositions[i]), 1.0f / 16.0f);
-                confettiModel->RenderModelBlend(PROGRAM_OF_MESH, 0xff, 0, frame, frame + 1,
-                                                (float)(confettiFrames[i] & 3) * 0.25f, 0xffffffff);
+                confettiModel->RenderModelBlend(PROGRAM_OF_MESH, 0xff, 0, frame, next, (float)(ticks & 3) * 0.25f,
+                                                0xffffffff);
             }
         }
     }
@@ -517,7 +520,7 @@ void World::DisableDangers() {
 /** The player has done what the tutorial asked. After enough times the next stage starts. */
 void World::TutorialTrigger() {
     tutorialTriggerCount++;
-    if (tutorialTriggerCount >= AppMain::GetGame()->GetTutorialMenu()->triggersNeeded) {
+    if (tutorialTriggerCount >= AppMain::GetGame()->GetTutorialMenu()->tickNum[0]) {
         for (int i = 0; i < 4; i++)
             if (slots[i].prefab)
                 slots[i].prefab->HideTutorialTriggers();
@@ -732,4 +735,32 @@ void World::CleanUpBubbleSequence() {
 void World::CheckParallaxTextures() {
     if (parallax)
         parallax->CheckInitTextures();
+}
+
+template <class T> static inline void SafeDelete(T*& pointer) {
+    if (pointer) {
+        delete pointer;
+        pointer = 0;
+    }
+}
+
+World::~World() {
+    for (int i = 0; i < 4; i++)
+        SafeDelete(slots[i].prefab);
+    SafeDelete(groundModel);
+    SafeDelete(bounceBeamModel);
+    SafeDelete(pickupStarModel);
+    SafeDelete(missileNoseModel);
+    SafeDelete(gardensBoardModel);
+    SafeDelete(facebookBoardModel);
+    SafeDelete(buffer25fc);
+    SafeDelete(confettiModel);
+    SafeDelete(unknownModel25e4);
+    SafeDelete(player);
+    SafeDelete(parallax);
+    SafeDelete(nextParallax);
+    SafeDelete(buffer25f8);
+    SafeDelete(buffer2604);
+    SafeDelete(buffer2608);
+    SafeDelete(buffer2600);
 }

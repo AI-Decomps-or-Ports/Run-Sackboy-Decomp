@@ -27,6 +27,13 @@ bool IapPurchaseFailed();
 bool IapPurchaseCancelled();
 void IapResetPurchase();
 const char* IapGetLastProduct();
+bool IsInternetAvailable();
+bool IapAvailable();
+bool IapProductDataAvailable();
+void ShowSystemNoInternet();
+void ShowSystemIapUnavailable();
+void ShowSystemIapNoProductData();
+void ShowSystemGenericIapError();
 }
 const char* GetLoc(int stringId, int locale);
 int FindLocale(const char* code, bool unknown1, bool unknown2);
@@ -48,6 +55,16 @@ extern Texture* g_pLoadingTex;
 inline Menu::Poppit* GetPoppit() { return (Menu::Poppit*)g_pPoppit; }
 
 inline Player* GetPlayer() { return g_pGame && g_pGame->world ? g_pGame->world->player : 0; }
+
+/** Bubbles to skip a mission; each skip makes the next one dearer. */
+inline int CalcSkipCost() {
+    if (!g_pGame)
+        return 1000;
+    u32 cost = g_pGame->commerce.skipCostInitial + g_pGame->commerce.skipCostStep * g_playerState.skipCount;
+    if (cost > (u32)g_pGame->commerce.skipCostMax)
+        cost = g_pGame->commerce.skipCostMax;
+    return cost;
+}
 
 /** Takes bubbles away, but never more than the player has. */
 inline void SpendBubbles(u32 amount) {
@@ -151,6 +168,13 @@ inline void ResumeAudio() {
 }
 inline void StopAudio() { AudioManager::g_audioManager.Stop(); }
 
+
+/** Leaves for another screen; takes the pointer itself because it is read late. */
+template <class T> inline void RequestScreen(T* const& screen) {
+    StartTransition();
+    g_pPendingScreen = screen;
+    g_bScreenChangeRequested = true;
+}
 
 /** Ends the run; the credits are left by starting the game screen again. */
 inline void EndRun() {

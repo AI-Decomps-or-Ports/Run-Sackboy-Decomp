@@ -2,21 +2,15 @@
 #include <GLES2/gl2.h>
 #include <string>
 
+#include "AsyncFile.h"
 #include "BufferObject.h"
 #include "FrustumClip.h"
 #include "Pak.h"
+#include "Resource.h"
 #include "Shaders.h"
 #include "Texture.h"
 #include "Vectormath.h"
 #include "types.h"
-
-namespace AsyncFile {
-bool IsReady(int request);
-char* GetData(int request);
-u32 GetSize(int request);
-void Release(int request);
-void Cancel(int request);
-}
 
 namespace Resource { Pak::File* OpenFile(const char* path); }
 
@@ -111,15 +105,13 @@ public:
     int request;                     /* 0xc: number of the AsyncFile request */
     GenericModel* previousPending;   /* 0x10: list of the models that are still loading */
     GenericModel* nextPending;       /* 0x14 */
-    u32 meshCount;                   /* 0x18 */
+    int meshCount;                   /* 0x18 */
     int unknown1c;                   /* 0x1c */
     int textureCount;                /* 0x20 */
     bool bumpMapped;                 /* 0x24: otherwise bump maps are left out */
     bool alwaysReflect;              /* 0x25: also on slow devices */
     bool plainTexture;               /* 0x26: use the plain texture shader */
-    int unknown28;                   /* 0x28 */
-    int unknown2c;                   /* 0x2c */
-    int unknown30;                   /* 0x30 */
+    FVec3 unknown28;                 /* 0x28 */
     GenericMesh* meshes;             /* 0x34 */
     Texture** textures;              /* 0x38 */
     FVec3 unknown3c, unknown48;      /* 0x3c: the same as the bounds */
@@ -127,6 +119,30 @@ public:
 
     static GenericModel* g_pFirstPending;
 
+    GenericModel(const char* path, bool plainTexture, bool bumpMapped, bool alwaysReflect, AsyncFile::Priority priority) {
+        request = -1;
+        pending = priority != AsyncFile::PRIORITY_0;
+        filePosition = -1;
+        nextMesh = 0;
+        meshStep = 0;
+        meshes = NULL;
+        textures = NULL;
+        meshCount = 0;
+        previousPending = NULL;
+        nextPending = NULL;
+        this->bumpMapped = bumpMapped;
+        this->plainTexture = plainTexture;
+        this->alwaysReflect = alwaysReflect;
+        if (priority != AsyncFile::PRIORITY_0) {
+            request = Resource::RequestFile(path, NULL, priority);
+            nextPending = g_pFirstPending;
+            g_pFirstPending = this;
+            if (nextPending)
+                nextPending->previousPending = this;
+        } else {
+            Init(path);
+        }
+    }
     ~GenericModel() {
         if (pending)
             AsyncFile::Cancel(request);
@@ -142,6 +158,15 @@ public:
     bool Init(const char* path);
     bool Init(Pak::File* file);
     static void UpdateAsync();
+
+    /** Chooses the layer of every mesh that has a text in its name. */
+    void SetLayer(const char* text, int layer) {
+        for (int i = 0; i < meshCount; i++) {
+            GenericMesh& mesh = meshes[i];
+            if (mesh.NameContains(text) == true)
+                mesh.layer = layer;
+        }
+    }
 
     /** Takes the model out of the list of those that are still loading. */
     void RemoveFromPending() {
@@ -180,7 +205,7 @@ struct ModelFileHeader {
     int textureCount;    /* 0xc */
     u32 meshCount;       /* 0x10 */
     UNKNOWN(0x14, 0x1c);
-    int unknown1c, unknown20, unknown24;  /* 0x1c */
+    FileVec3 unknown1c;  /* 0x1c */
     UNKNOWN(0x28, 0x38);
 
     ModelFileHeader() { memset(this, 0, sizeof(*this)); }
@@ -223,16 +248,16 @@ EMIT inline bool GenericModel::Init(Pak::File* file) {
         meshCount = header.meshCount;
         textureCount = header.textureCount;
         unknown1c = 0;
-        unknown28 = header.unknown1c;
-        unknown2c = header.unknown20;
-        unknown30 = header.unknown24;
+        unknown28.x = header.unknown1c.x;
+        unknown28.y = header.unknown1c.y;
+        unknown28.z = header.unknown1c.z;
         meshes = new GenericMesh[meshCount];
         textures = new Texture*[textureCount];
         memset(textures, 0, textureCount * sizeof(Texture*));
         nextMesh = 0;
         meshStep = 0;
     }
-    for (int i = nextMesh; i < (int)meshCount; i++) {
+    for (int i = nextMesh; i < meshCount; i++) {
         filePosition = file->Tell();
         meshStep = meshes[i].InitBinaryMesh(file, plainTexture, bumpMapped, alwaysReflect);
         if (meshStep == -1) {
@@ -346,7 +371,7 @@ EMIT inline void GenericModel::RenderModelBlend(Shaders::ProgramName program, u3
                                                 int fromFrame, int toFrame, float blend, u32 meshMask) {
     if (pending)
         return;
-    for (int i = 0; i < (int)meshCount; i++) {
+    for (int i = 0; i < meshCount; i++) {
         const GenericMesh& mesh = meshes[i];
         if (!IsInGroups(mesh, flags))
             continue;
@@ -390,7 +415,7 @@ EMIT inline void GenericModel::RenderModelBlend2Way(Shaders::ProgramName program
                                                     int toFrame2, float blend2, float blendBetween, u32 meshMask) {
     if (pending)
         return;
-    for (int i = 0; i < (int)meshCount; i++) {
+    for (int i = 0; i < meshCount; i++) {
         const GenericMesh& mesh = meshes[i];
         if (!IsInGroups(mesh, flags))
             continue;

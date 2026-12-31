@@ -58,6 +58,12 @@ public:
 
     Tether(bool loose);
     ~Tether();
+    void SetPhysics(float newGravity, float newStiffness, float newRestLength, float newDamping) {
+        gravity = newGravity;
+        stiffness = newStiffness;
+        restLength = newRestLength;
+        damping = newDamping;
+    }
     void SetRgba(const FVec4& value);
     const FVec4& GetRgba() const;
     void SetStartPos(const FVec3& position);

@@ -422,12 +422,14 @@ bool GameConfig::HaveAdvertImage() {
 }
 
 bool GameConfig::LoadAdvertFromCache(int advert) {
-    if (!g_bAdvertDownloaded[advert])
-        return false;
-    const char* name = g_advertCatalog.adverts[advert].GetFilename();
-    delete[] g_pCurrentAdvertData;
-    g_pCurrentAdvertData = Resource::DocumentFileLoad(name, &g_pCurrentAdvertSize);
-    return g_pCurrentAdvertData != 0;
+    if (g_bAdvertDownloaded[advert]) {
+        const char* name = g_advertCatalog.adverts[advert].GetFilename();
+        delete[] g_pCurrentAdvertData;
+        g_pCurrentAdvertData = Resource::DocumentFileLoad(name, &g_pCurrentAdvertSize);
+        if (g_pCurrentAdvertData)
+            return true;
+    }
+    return false;
 }
 
 /** Picks an advert at random and makes a texture of its picture. */

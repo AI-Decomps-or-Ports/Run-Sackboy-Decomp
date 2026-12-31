@@ -7,7 +7,6 @@
 
 namespace Resource {
 int GetDevice();
-Pak::File* OpenFile(const char* path);
 }
 
 FVec3 g_specTint(0.1f, 0.1f, 0.3f);
