@@ -3,7 +3,11 @@
 #include "Screen.h"
 #include "SerialiseObject.h"
 #include "GameCamera.h"
-#include "MenuPages.h"
+#include "MenuContinue.h"
+#include "MenuInGameTutorial.h"
+#include "MenuIntroScreen.h"
+#include "MenuPause.h"
+#include "MenuPauseCredits.h"
 #include "PlayerState.h"
 #include "World.h"
 #include "types.h"
@@ -249,12 +253,12 @@ public:
     bool isTutorialRun;          /* 0x4ac */
     u32 gaugeBlinkTicks;         /* 0x4b0: pickups that are nearly over blink */
     /* The pages, each with its real layout in the header of its own. */
-    Menu::MissionOverlayStorage missionOverlay;   /* 0x4b4 */
-    Menu::PauseStorage pausePage;                 /* 0x103c */
-    Menu::PauseCreditsStorage pauseCreditsPage;   /* 0x1fc0 */
-    Menu::IntroScreenStorage introScreenPage;     /* 0x2080 */
-    Menu::ContinueStorage continuePage;           /* 0x5e04 */
-    Menu::TutorialStorage tutorialPage;           /* 0x8f44 */
+    Menu::MissionOverlay missionOverlay;   /* 0x4b4 */
+    Menu::Pause pausePage;                 /* 0x103c */
+    Menu::PauseCredits pauseCreditsPage;   /* 0x1fc0 */
+    Menu::IntroScreen introScreenPage;     /* 0x2080 */
+    Menu::Continue continuePage;           /* 0x5e04 */
+    Menu::InGameTutorial tutorialPage;           /* 0x8f44 */
 
     static bool m_bEnableDrawDebug;
 

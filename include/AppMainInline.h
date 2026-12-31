@@ -276,4 +276,24 @@ inline void EndRun() {
         g_pGame->EndRun();
     }
 }
+
+inline bool FacebookHasConnection() {
+    if (g_pCurrentScreen && g_pCurrentScreen == g_pGame && g_pGame->world)
+        return g_pGame->world->FacebookHasConnection();
+    return false;
 }
+inline void SetPostRaceScreenActive(bool active) {
+    if (IsGameScreen())
+        g_pGame->SetPostRaceScreenActive(active);
+}
+inline void SetIntroScreenActive(bool active) {
+    if (IsGameScreen())
+        g_pGame->SetIntroScreenActive(active);
+}
+inline void SetGameStart(bool start) {
+    if (IsGameScreen())
+        g_pGame->SetGameStart(start);
+}
+}
+
+#include "MenuPagesInline.h"

@@ -1,4 +1,5 @@
 #include "MenuCountdown.h"
+#include "AppMainInline.h"
 
 namespace Menu {
 

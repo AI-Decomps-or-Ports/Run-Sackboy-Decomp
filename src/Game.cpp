@@ -140,6 +140,8 @@ void Game::PostSerialiseSyncConfigVars() {
     GetCostumeInfo(COSTUME_WOLF)->amounts[0] = config.costumeBoost[12];
 }
 
+Game::~Game() {}
+
 void Game::Enter() {
     AppMain::SetCameraUp(FVec3(0.0f, 1.0f, 0.0f));
     AppMain::SetCameraPos(FVec3(0.0f, 7.5f, 5.0f));
@@ -149,9 +151,9 @@ void Game::Enter() {
     camera.fovY = config.cameraFovY;
     Menu::SetPage(0, 0);
     timeError = 0.0f;
-    continuePage.unknown2b81 = true;
+    continuePage.canContinue = true;
     introScreenActive = true;
-    Menu::PushPage((Menu::Page*)&introScreenPage, 0, false);
+    Menu::PushPage(&introScreenPage, 0, false);
     PlayerState* state = AppMain::GetPlayerState();
     canHeadStart = !(world->tutorialActive & !AppMain::GetCreditsActive());
     unknown35 = false;
@@ -167,21 +169,21 @@ void Game::Enter() {
     AppMain::GetToolTipManager()->Flush();
     shieldBubblesNeeded = state->progress & 0x2000010 ? commerce.shieldPriceNormal : commerce.shieldPriceEasyPrefab;
     tutorialPage.lastState = 0;
-    Menu::InGameTutorial* tutorial = (Menu::InGameTutorial*)&tutorialPage;
+    Menu::InGameTutorial* tutorial = &tutorialPage;
     tutorial->ResetTutorialValues();
-    tutorial->tickNum[0] = config.tutorialTickNum;
-    tutorial->tickNum[1] = config.tutorialTapJumpTickNum;
-    tutorial->tickNum[2] = config.tutorialHoldJumpTickNum;
-    tutorial->tickNum[3] = config.tutorialSpikesTickNum;
-    tutorial->tickNum[4] = config.tutorialTrundleTickNum;
-    tutorial->tickNum[5] = config.tutorialDashTickNum;
+    tutorial->wanted = config.tutorialTickNum;
+    tutorial->ticksByStage[0] = config.tutorialTapJumpTickNum;
+    tutorial->ticksByStage[1] = config.tutorialHoldJumpTickNum;
+    tutorial->ticksByStage[2] = config.tutorialSpikesTickNum;
+    tutorial->ticksByStage[3] = config.tutorialTrundleTickNum;
+    tutorial->ticksByStage[4] = config.tutorialDashTickNum;
     if (state->season == 1)
         AppMain::AddSnow(100, 0.0f, 2.5f);
 }
 
 void Game::Reset() {
     PlayerState* state = AppMain::GetPlayerState();
-    continuePage.bestScore.i = state->bestStats[STAT_SCORE].i;
+    continuePage.bestScore = state->bestStats[STAT_SCORE].i;
     unknown27 = true;
     runTime = 0.0f;
     frameCount = 0;
@@ -273,12 +275,12 @@ void Game::ShowMissionOverlay() {
     if (creditsActive)
         return;
     if ((world->tutorialActive & !AppMain::GetCreditsActive()) || !(state->progress & PROGRESS_TUTORIAL_DONE)) {
-        if (Menu::GetPage(0) != (Menu::Page*)&pausePage && Menu::GetPage(0) != (Menu::Page*)&continuePage &&
-            Menu::GetPage(0) != (Menu::Page*)&tutorialPage && world->player->data.deathTicks <= 0)
-            Menu::PushPage((Menu::Page*)&tutorialPage, 0, true);
+        if (Menu::GetPage(0) != &pausePage && Menu::GetPage(0) != &continuePage &&
+            Menu::GetPage(0) != &tutorialPage && world->player->data.deathTicks <= 0)
+            Menu::PushPage(&tutorialPage, 0, true);
         return;
     }
-    Menu::Page* tutorial = (Menu::Page*)&tutorialPage;
+    Menu::Page* tutorial = &tutorialPage;
     int tutorialMenuState = tutorialPage.state;
     if (tutorialMenuState == 0 || tutorialMenuState == 5) {
         if (Menu::GetPage(0) != tutorial)
@@ -291,7 +293,7 @@ void Game::ShowMissionOverlay() {
         }
         return;
     }
-    if (Menu::GetPage(0) == (Menu::Page*)&missionOverlay || missionDisplayActive)
+    if (Menu::GetPage(0) == &missionOverlay || missionDisplayActive)
         return;
     missionDisplayActive = true;
     if (missionOverlay.timeLeft == 0.0f)
@@ -300,7 +302,7 @@ void Game::ShowMissionOverlay() {
         missionOverlay.timeLeft = 0.0f;
         return;
     }
-    Menu::PushPage((Menu::Page*)&missionOverlay, 0, missionOverlay.timeLeft != 6.0f);
+    Menu::PushPage(&missionOverlay, 0, missionOverlay.timeLeft != 6.0f);
 }
 
 int Game::GetCurrentMultiplier() { return multiplier; }
@@ -314,7 +316,7 @@ double Game::CalculateScore() {
     return scale * result;
 }
 
-bool Game::HasShownMissionDisplay() { return missionDisplayActive && Menu::GetPage(0) != (Menu::Page*)&missionOverlay; }
+bool Game::HasShownMissionDisplay() { return missionDisplayActive && Menu::GetPage(0) != &missionOverlay; }
 
 void Game::SetPaused(bool pause, bool showMenu) {
     if (pause == true && !paused) {
@@ -329,19 +331,19 @@ void Game::SetPaused(bool pause, bool showMenu) {
             return;
         AppMain::PauseAudio();
         AudioFX::Play((AudioFX::ID)0, 1.0f, 1.0f, false, false);
-        if (Menu::GetPage(0) == (Menu::Page*)&missionOverlay && missionOverlay.timeLeft > 0.35f)
+        if (Menu::GetPage(0) == &missionOverlay && missionOverlay.timeLeft > 0.35f)
             missionDisplayActive = false;
-        if (Menu::GetPage(0) == (Menu::Page*)&tutorialPage) {
+        if (Menu::GetPage(0) == &tutorialPage) {
             Menu::Flush(false, 0);
             Menu::Flush(false, 1);
         }
         if (showMenu == true) {
             if (creditsActive) {
-                if (Menu::GetPage(0) == (Menu::Page*)&pauseCreditsPage)
+                if (Menu::GetPage(0) == &pauseCreditsPage)
                     return;
-                Menu::PushPage((Menu::Page*)&pauseCreditsPage, 0, false);
+                Menu::PushPage(&pauseCreditsPage, 0, false);
             } else {
-                Menu::PushPage((Menu::Page*)&pausePage, 0, false);
+                Menu::PushPage(&pausePage, 0, false);
             }
         }
     }
@@ -392,7 +394,7 @@ void Game::RenderFramePostCopy3D() {
 }
 
 void Game::EndRun() {
-    continuePage.unknown2b81 = false;
+    continuePage.canContinue = false;
     world->player->DumpShield();
     world->player->DumpAllPickups();
     Game* game = AppMain::GetGame();
@@ -401,12 +403,12 @@ void Game::EndRun() {
     world->player->DeadlyTouch((DeathType)5);
     if (isTutorialRun) {
         AppMain::GetGame()->tutorialPage.lastState = 0;
-        ((Menu::InGameTutorial*)&tutorialPage)->ResetTutorialValues();
+        tutorialPage.ResetTutorialValues();
     }
     missionDisplayActive = true;
 }
 
-Menu::InGameTutorial* Game::GetTutorialMenu() { return (Menu::InGameTutorial*)&tutorialPage; }
+Menu::InGameTutorial* Game::GetTutorialMenu() { return &tutorialPage; }
 
 void Game::SetStat(int stat, int value) { AppMain::GetPlayerState()->SetStat(stat, value); }
 
@@ -607,19 +609,6 @@ void Game::AddTime(float time) {
     }
 }
 
-/** The part of Menu::Continue that is set from here. */
-struct ContinuePage {
-    UNKNOWN(0x0, 0xeec);
-    int score;               /* 0xeec */
-    UNKNOWN(0xef0, 0x1c1d);
-    bool unknown1c1d;        /* 0x1c1d */
-
-    void SetScore(int newScore) {
-        unknown1c1d = false;
-        score = newScore;
-    }
-};
-
 /** The boosts that begin with a flight to a later part of the level. */
 inline bool Game::HasHeadStart() { return specialActive[SPECIAL_HEAD_START] | specialActive[SPECIAL_MEGA_HEAD_START]; }
 
@@ -635,7 +624,7 @@ void Game::UpdateFrame(float time) {
         running = false;
         if (player->data.deathTicks > 0 || player->data.unknownE0a)
             AppMain::AddWhiteOut(time * -2.0f);
-        if (Menu::GetPage(0) == (Menu::Page*)(continuePage.unknown_0 + 0x44))
+        if (Menu::GetPage(0) == &continuePage.missionComplete)
             AppMain::GetToolTipManager()->Update(time);
     } else {
         AppMain::AddAdvertTime(time);
@@ -681,7 +670,7 @@ void Game::UpdateFrame(float time) {
                         }
                     }
                 } else if (startSpecials.opensShop) {
-                    if (Menu::GetPage(0) == (Menu::Page*)&pausePage)
+                    if (Menu::GetPage(0) == &pausePage)
                         startSpecials.opensShop = false;
                 }
             }
@@ -733,10 +722,10 @@ void Game::UpdateFrame(float time) {
                     world->ResetTutorial();
                     world->UseContinue(false);
                 } else {
-                    *(bool*)&continuePage.unknown_0[0x1c1d] = false;
-                    *(int*)&continuePage.unknown_0[0xeec] = score;
+                    continuePage.missionComplete.results.nagsChecked = false;
+                    continuePage.missionComplete.results.score = score;
                     AppMain::GetToolTipManager()->Flush();
-                    Menu::PushPage((Menu::Page*)&continuePage, 0, false);
+                    Menu::PushPage(&continuePage, 0, false);
                     unknown2c = true;
                 }
                 return;
@@ -801,8 +790,8 @@ void Game::RenderFrame2D(PrimitiveBuffer* buffer) {
     buffer->SetBlendMode(PrimitiveBuffer::BLEND_ALPHA);
     int deathTicks = world->player->data.deathTicks;
     float spawnTime = world->player->data.spawnTime;
-    if (Menu::GetPage(0) && Menu::GetPage(0) != (Menu::Page*)&tutorialPage && !creditsActive) {
-        if (Menu::GetPage(0) == (Menu::Page*)&missionOverlay && deathTicks <= 0 && !(spawnTime > 0.0f) &&
+    if (Menu::GetPage(0) && Menu::GetPage(0) != &tutorialPage && !creditsActive) {
+        if (Menu::GetPage(0) == &missionOverlay && deathTicks <= 0 && !(spawnTime > 0.0f) &&
             world->player->data.negativitronState != 1) {
             Hud::AddScaledSprite((Hud::Image)2, buffer, 64.0f, 64.0f, 1.0f, 1.0f, true, 0xffffffff);
             if (!isTutorialRun && state->playerLevel != 0)

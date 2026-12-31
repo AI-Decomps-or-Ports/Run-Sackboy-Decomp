@@ -1,4 +1,5 @@
 #include "MenuMissionWidgets.h"
+#include "AppMainInline.h"
 #include <math.h>
 
 namespace Menu {

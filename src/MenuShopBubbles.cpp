@@ -1,4 +1,5 @@
 #include "MenuShop.h"
+#include "AppMainInline.h"
 
 #include <math.h>
 

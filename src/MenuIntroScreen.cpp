@@ -1,4 +1,5 @@
 #include "MenuIntroScreen.h"
+#include "AppMainInline.h"
 #include "DailyPlayTime.h"
 #include "Player.h"
 #include "PrimitiveBuffer.h"

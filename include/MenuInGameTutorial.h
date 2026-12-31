@@ -1,6 +1,4 @@
 #pragma once
-#define MENU_REAL_TUTORIAL
-#include "AppMainInline.h"
 #include "MenuParts.h"
 
 namespace Menu {
@@ -123,14 +121,7 @@ struct InGameTutorial : Page {
         }
     }
     /** The tutorial counts as done from now on. */
-    void MarkDone() {
-        AppMain::g_pGame->world->SetTutorialActive(false);
-        if (!(AppMain::g_playerState.progress & PROGRESS_TUTORIAL_DONE)) {
-            AppMain::g_playerState.progress |= PROGRESS_TUTORIAL_DONE | 1 << 15;
-            AppMain::g_playerState.dirty = true;
-            AppMain::g_playerState.SaveState();
-        }
-    }
+    void MarkDone();
     static float GetFade(float scale) {
         float fade = (scale - 0.25f) * 2.0f;
         if (fade > 1.0f)

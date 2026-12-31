@@ -1,4 +1,5 @@
 #include "MenuResults.h"
+#include "AppMainInline.h"
 #include "Player.h"
 #include "ToolTipManager.h"
 #include <math.h>

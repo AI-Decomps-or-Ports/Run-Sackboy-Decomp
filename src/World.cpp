@@ -500,7 +500,7 @@ void World::ResetWorldAfterDeath() {
     int best = GetMostSuitablePrefabByPos(playerX);
     if (AppMain::GetTutorialActive() == true) {
         AppMain::GetGame()->GetTutorialMenu()->ResetTutorialValues();
-        tutorialStage = AppMain::GetGame()->GetTutorialMenu()->state;
+        tutorialStage = AppMain::GetGame()->GetTutorialMenu()->lastState;
         unknown2568 = true;
         AppMain::GetGame()->GetTutorialMenu()->SetState((Menu::InGameTutorialState)tutorialStage);
         for (int i = best; i < best + 4; i++) {
@@ -547,7 +547,7 @@ void World::ResetWorldFromOptions() {
     bool tutorial = AppMain::GetTutorialActive();
     if (tutorial == true) {
         tutorialStage = 0;
-        AppMain::GetGame()->GetTutorialMenu()->state = 0;
+        AppMain::GetGame()->GetTutorialMenu()->lastState = 0;
         AppMain::GetGame()->GetTutorialMenu()->OnBeginEnter();
         AppMain::GetGame()->GetTutorialMenu()->ResetTutorialValues();
         Prefab* start = new Prefab("Prefabs/Gardens/Jumping/prefab_start_fast.pfb", 0.0f,
@@ -770,7 +770,7 @@ void World::DisableDangers() {
 /** The player has done what the tutorial asked. After enough times the next stage starts. */
 void World::TutorialTrigger() {
     tutorialTriggerCount++;
-    if (tutorialTriggerCount >= AppMain::GetGame()->GetTutorialMenu()->tickNum[0]) {
+    if (tutorialTriggerCount >= (int)AppMain::GetGame()->GetTutorialMenu()->wanted) {
         for (int i = 0; i < 4; i++)
             if (slots[i].prefab)
                 slots[i].prefab->HideTutorialTriggers();
@@ -784,8 +784,8 @@ void World::SetTutorialDashAllowed(bool allowed) { tutorialDashAllowed = allowed
 void World::ResetTutorialTrigger() { tutorialTriggerCount = 0; }
 
 void World::ResetTutorial() {
-    if (AppMain::GetGame()->GetTutorialMenu()->state == 2)
-        tutorialPrefabCount = AppMain::GetGame()->GetTutorialMenu()->unknown250;
+    if (AppMain::GetGame()->GetTutorialMenu()->lastState == Menu::TUTORIAL_TRUNDLE)
+        tutorialPrefabCount = AppMain::GetGame()->GetTutorialMenu()->trundleCount;
     else
         tutorialPrefabCount = tutorialTriggerCount;
 }
@@ -1405,7 +1405,7 @@ void World::LoadPrefabSlot(int slot, bool async) {
             break;
         case 2:
             tutorialPrefabCount++;
-            if (tutorialPrefabCount >= AppMain::GetGame()->GetTutorialMenu()->tickNum[4]) {
+            if (tutorialPrefabCount >= AppMain::GetGame()->GetTutorialMenu()->ticksByStage[3]) {
                 tutorialPrefabCount = 0;
                 tutorialStage++;
             }

@@ -88,7 +88,7 @@ struct Continue : Page {
     virtual void OnRelease(Widget* widget);
     void CheckNagStatus();
 
-    static u32 GetHeartsNeeded() { return AppMain::g_pGame->continuesUsed + 1; }
+    static u32 GetHeartsNeeded();
     /** Closes everything; the run goes on. */
     void GoOn(bool immediately) {
         Flush(immediately, 0);

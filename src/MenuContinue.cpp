@@ -1,4 +1,5 @@
 #include "MenuContinue.h"
+#include "AppMainInline.h"
 #include "Engine.h"
 #include "MenuShop.h"
 #include "Tether.h"

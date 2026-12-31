@@ -1,4 +1,5 @@
 #include "MenuShopCostumes.h"
+#include "AppMainInline.h"
 
 #include <math.h>
 #include <time.h>
