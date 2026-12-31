@@ -347,7 +347,12 @@ void ShopItems<COUNT, UNKNOWN_CHOICE, PAGES>::Layout() {
             item.image->SetPosition(item.back->GetPosition() + FVec2(width * -0.5f + 10.0f, -25.0f));
             item.image->align = ALIGN_CENTRE_Y;
         } else {
-            item.image->SetPosition(item.back->GetPosition() + FVec2(i == 1 ? -98.0f : -108.0f, -20.0f));
+            float x = 0;
+            if (i == 0)
+                x = -108.0f;
+            else if (i == 1)
+                x = -98.0f;
+            item.image->SetPosition(item.back->GetPosition() + FVec2(x, -20.0f));
         }
         upgradeImages[i]->SetPosition(item.back->GetPosition() + FVec2(108.0f, -10.0f));
         upgradeTexts[i]->SetPosition(upgradeImages[i]->GetPosition() + FVec2(0.0f, upgradeImages[i]->size.y * -0.5f - 7.0f));
@@ -487,8 +492,9 @@ void ShopItems<COUNT, UNKNOWN_CHOICE, PAGES>::InitAllDynamicText() {
         if (level < 5)
             seconds = (int)(AppMain::GetPickupTime(i + 1, level + 1) - AppMain::GetPickupTime(i + 1, level));
         snprintf(upgradeStrings[i], sizeof upgradeStrings[i], GetLoc(0x163, Resource::GetLocale()), seconds);
-        items[i + 13].saleBox->SetText(upgradeStrings[i]);
-        Widget* box = items[i + 13].saleBox;
+        ShopItem& item = (items + 13)[i];
+        item.saleBox->SetText(upgradeStrings[i]);
+        Widget* box = item.saleBox;
         box->SetWidth(box->textSize.x + 40.0f);
         box->textOffset.x = 4.0f;
     }
