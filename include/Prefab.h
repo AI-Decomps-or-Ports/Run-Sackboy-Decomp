@@ -81,9 +81,15 @@ enum PropType {
     PROP_BUBBLE = 0,
     PROP_BIG_BUBBLE = 180,          /* what the Double Bubble upgrade turns bubbles into */
     PROP_BIG_BUBBLE_2 = 181,        /* probably another size of it */
+    PROP_JETPACK_PICKUP = 5,
     PROP_SPIKES = 20,               /* 20 and 21, probably */
     PROP_SPIKES_2 = 21,
-    PROP_SPECIAL_PICKUP = 329,      /* probably */
+    PROP_HEART = 189,               /* a Save-Me Heart */
+    PROP_GLIDER_PICKUP = 329,
+    PROP_MAGNET_PICKUP = 330,
+    PROP_JAMMED_MISSILE = 401,      /* probably: a missile while the jammer boost is active */
+    PROP_FREEBIE = 460,             /* gives a boost for free, once */
+    PROP_CREDITS_SCOREBOARD = 599,
     PROP_TUTORIAL_TRIGGER = 434,
     PROP_FIRST_COSTUME_PICKUP = 474,
     PROP_LAST_COSTUME_PICKUP = 478
@@ -104,10 +110,19 @@ enum PropFlag {
     PROP_FLAG_KEEP = 1 << 13,          /* not popped when Sackboy jumps on the enemy that it is a part of */
     PROP_FLAG_DEADLY_TOUCH = 1 << 14,  /* probably */
     PROP_FLAG_LOOSENS = 1 << 12,       /* comes off its parent when switched on */
-    PROP_FLAG_ROPE = 1 << 21,          /* probably: the lengths to its parents are stored */
+    PROP_FLAG_HIDDEN = 1 << 15,        /* never drawn */
+    PROP_FLAG_ROPE = 1 << 21,          /* a piece of rope: drawn from here to its first child */
     PROP_FLAG_TUTORIAL = 1 << 27,      /* only there for the tutorial */
     PROP_FLAG_ONLY_GLIDING = 1 << 30,  /* only touched with the glider */
-    PROP_FLAG_RANDOM_PHASE = 1 << 31
+    PROP_FLAG_RANDOM_PHASE = 1 << 31,
+
+    /* What may be put in its place. */
+    PROP_FLAG_MAYBE_GLIDER = 1 << 16,
+    PROP_FLAG_MAYBE_GOODY = 1 << 17,   /* a sticker, a heart or something free */
+    PROP_FLAG_ELECTRIC = 1 << 20,      /* drawn with electricity running over it */
+    PROP_FLAG_MAYBE_MAGNET = 1 << 24,
+    PROP_FLAG_PICKUP = 1 << 25,        /* one of the costume pickups; they turn around */
+    PROP_FLAG_MAYBE_JETPACK = 1 << 29
 };
 
 /** Ids of PrefabPropBehaviourData::kind that are known. */
@@ -187,7 +202,7 @@ public:
     FVec3 velocity;          /* 0x50, probably */
     float scale;             /* 0x5c */
     float radius;            /* 0x60, probably: unknown18 * scale / 20 */
-    float unknown64;         /* 0x64, starts at 1 */
+    float swell;             /* 0x64: 1, and up to 1.5 when it is touched, probably; above 1 it glows */
     float unknown68;         /* 0x68 */
     float rotation;          /* 0x6c, in radians */
     float phase;             /* 0x70: random from 0 to 1 with PROP_FLAG_RANDOM_PHASE */
@@ -197,16 +212,18 @@ public:
     short firstChild;        /* 0x7c, -1 if none */
     short nextSibling;       /* 0x7e, -1 if none */
     short model;             /* 0x80: index in PropManager */
-    UNKNOWN(0x82, 0x84);
-    u8 alpha;                /* 0x84, probably */
+    short unknown82;         /* 0x82 */
+    u8 rippleIndex;          /* 0x84: where the wave that runs through the bubbles gets to it */
     bool visible;            /* 0x85 */
     bool active;             /* 0x86 */
     bool unknown87;          /* 0x87 */
     bool released;           /* 0x88: a sticky prop that Sackboy has left */
     bool unknown89;          /* 0x89 */
-    bool unknown8a;          /* 0x8a */
-    bool unknown8b;          /* 0x8b */
-    bool unknown8c;          /* 0x8c */
+    bool noseGlows;          /* 0x8a: a missile whose nose flickers */
+    bool ownLight;           /* 0x8b: not lit like the prefab. For bubbles, stickers and pickups */
+    bool darkLight;          /* 0x8c: lit by the ambient light only */
+    bool ripples;            /* 0x8d */
+    bool isSticker;          /* 0x8e */
     AudioSource* sound;      /* 0x90: only ours while its playId is soundId */
     u32 soundId;             /* 0x94 */
 
@@ -220,11 +237,32 @@ public:
     }
 
     void InitState(Pak::File* file, PrefabPropBehaviourData* behaviours, PrefabPropActivateData* activates, Prefab* owner);
-    static void InitGeometry(Prop* prop, float x, bool alternative, bool async);
+    void InitGeometry(Prop* props, float prefabX, bool alternative, bool async);
     FVec3 GetPosWorldSpace();
     static int PosToRippleIndex(float x, float y);
     int RayTest(const FVec2& from, const FVec2& to, FVec2& outHit) const;
     void ResolveCollision();
+
+    /** Hides it, and those of its children that are not worth anything (or, with all, every one). */
+    void Hide(Prop* props, bool all) {
+        visible = false;
+        active = false;
+        for (int i = firstChild; i >= 0; i = props[i].nextSibling) {
+            if (all || props[i].unknownC == 0) {
+                props[i].visible = false;
+                props[i].active = false;
+            }
+        }
+    }
+    /** Lets it move with the wave that runs through the bubbles. */
+    void StartRipple() {
+        ownLight = true;
+        ripples = true;
+        rippleIndex = PosToRippleIndex(baseX, baseY);
+    }
+
+    /** How big it is drawn, with the wave that runs through the bubbles. */
+    float GetDrawScale() const;
 
     PrefabPropBehaviourData* CurrentBehaviour() const { return active ? behaviour2 : behaviour; }
 };
@@ -316,7 +354,7 @@ struct Prefab {
     int gooTile;             /* 0x80: index in TileManager */
     int electricTile;        /* 0x84 */
     int electricUvTile;      /* 0x88 */
-    int unknown8c;
+    float pickupSpin;        /* 0x8c: how far the pickups have turned, in radians */
     bool electricDisabled;   /* 0x90 */
     bool alternative;        /* 0x91 */
     bool keepBackup;         /* 0x92 */
@@ -391,14 +429,19 @@ struct Prefab {
         int index = (u32)((char*)prop - (char*)props) / sizeof(Prop);
         Prop* self = &props[index];
         if (self->parent != -1) {
-            short* link = &props[self->parent].firstChild;
-            while (*link != index) {
-                Prop* child = &props[*link];
-                link = child ? &child->nextSibling : 0;
-                if (!child || *link == -1)
-                    break;
+            Prop& parent = props[self->parent];
+            if (parent.firstChild == index) {
+                parent.firstChild = props[index].nextSibling;
+            } else {
+                int i = parent.firstChild;
+                while (&props[i] && props[i].nextSibling != -1) {
+                    if (props[i].nextSibling == index) {
+                        props[i].nextSibling = props[index].nextSibling;
+                        break;
+                    }
+                    i = props[i].nextSibling;
+                }
             }
-            *link = props[index].nextSibling;
         }
         self->parent = -1;
     }
@@ -432,11 +475,12 @@ struct Prefab {
 
     float GetCollisionPos(const FVec2& from, const FVec2& to, Prop*& outProp, BoxIntersection* outIntersection, bool, u32 flags);
     float GetCollisionPosH(float prefabX, float fromX, float toX, float y, int& outSurface);
-    float GetCollisionPosV(float prefabX, float x, float top, float bottom, int& outSurface, float& outSlope);
+    float GetCollisionPosV(float prefabX, float x, float fromY, float toY, int& outSurface, float& outSlope);
 
     Texture* GetElectricTexture();
     Texture* GetElectricTextureUV();
     void Render(const FVec2& from, const FVec2& to);
+    bool IsPropDrawn(const Prop& prop, const FVec3& position, GenericModel* model, const FVec2& clipMin, const FVec2& clipMax);
     void RenderOpaque(const FVec2& from, const FVec2& to);
     void RenderBlend(const FVec2& from, const FVec2& to);
     void RenderRefract(const FVec2& from, const FVec2& to);

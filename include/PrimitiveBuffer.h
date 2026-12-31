@@ -125,6 +125,14 @@ public:
         clipMin = topLeft;
         clipMax = bottomRight;
     }
+    /** Nothing is drawn outside of this rectangle by the functions with Clip in their name. */
+    void SetClip(float minX, float minY, float maxX, float maxY) {
+        clipMin.x = minX;
+        clipMin.y = minY;
+        clipMax.x = maxX;
+        clipMax.y = maxY;
+    }
+
     Command* GetCommand() { return (Command*)&vertices[command]; }
 
     EMIT void AddTriangle(const FVec2& p0, const FVec2& p1, const FVec2& p2, u32 colour0, u32 colour1, u32 colour2) {
