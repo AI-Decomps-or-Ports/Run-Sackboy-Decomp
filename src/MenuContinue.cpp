@@ -12,6 +12,41 @@ namespace Menu {
 
 EMIT static Continue* CreateContinue() { return new Continue; }
 
+/** Hints about things that the player doesn't use. */
+EMIT inline void Continue::CheckNagStatus() {
+    if (!(AppMain::g_playerState.progress & 1 << 11)) {
+        AppMain::g_playerState.progress |= 1 << 11;
+        AppMain::g_playerState.stats[82] = 0;
+        AppMain::g_playerState.stats[74] = 10;
+        AppMain::g_playerState.stats[76] = 10;
+        AppMain::g_playerState.stats[78] = 10;
+        AppMain::g_playerState.stats[81] = 5;
+        AppMain::g_playerState.stats[84] = 3;
+        AppMain::g_playerState.stats[86] = 20;
+        AppMain::g_playerState.stats[92] = 10;
+        AppMain::g_playerState.dirty = true;
+    }
+    if (!(AppMain::g_playerState.progress & 1 << 12) && AppMain::g_playerState.stats[95] > 0) {
+        if (ShowNag(NAG_MISSILE_JAMMER, -1, 0x55, 0, false, -1, 0, 0x54)) {
+            AppMain::g_playerState.progress |= 1 << 12;
+            AppMain::g_playerState.dirty = true;
+        }
+    } else if (AppMain::g_playerState.stats[88] >= 4) {
+        if (ShowNag(NAG_SHIELD, -1, 0x2c, 0, false, -1, 0, 0x2b))
+            SetCounter(88, 0);
+    } else if (AppMain::g_playerState.stats[91] >= AppMain::g_playerState.stats[92]) {
+        if (ShowNag(NAG_SAVE_ME, -1, 0x30, 0, false, -1, 0, 0x2f))
+            SetCounter(91, 0);
+        RaiseLimit(92);
+    } else if (AppMain::g_playerState.stats[89] >= 5) {
+        if (ShowNag(NAG_ENEMIES, 0x40, -1, 0, false, -1, 0, 0x3f))
+            SetCounter(89, 0);
+    } else if (AppMain::g_playerState.stats[90] >= 5) {
+        if (ShowNag(NAG_JUMP_HIGH, -1, 0x32, 0, false, -1, 0, 0x31))
+            SetCounter(90, 0);
+    }
+}
+
 void Continue::OnBeginEnter() {
     continueButton->colour = Colour(COLOUR_BLUE);
     iconTime = 0;
@@ -27,14 +62,12 @@ void Continue::OnBeginEnter() {
     avatarEnters = true;
     avatarLeaves = false;
     avatarPosition = FVec2(avatarTargetX, -50.0f);
-    if (!canContinue || !(AppMain::g_playerState.stats[49] > 0 || AppMain::g_playerState.hearts ||
-                          AppMain::g_playerState.stats[STAT_HEARTS_USED] > 0)) {
-        /* Someone who never had a heart isn't asked. */
+    /* Someone who never had a heart isn't asked. */
+    if (!canContinue || !(AppMain::g_playerState.stats[49] > 0 || AppMain::g_playerState.hearts || AppMain::g_playerState.stats[STAT_HEARTS_USED] > 0)) {
         canContinue = true;
         PushPage(&missionComplete, 0, true);
         return;
     }
-
     int continuesUsed = AppMain::g_pGame->continuesUsed;
     u32 needed = continuesUsed + 1;
     snprintf(heartCountString, sizeof heartCountString, " x%u ", needed);
@@ -46,6 +79,7 @@ void Continue::OnBeginEnter() {
         heartImage->SetImage((Hud::Image)0x75);
         continueButton->SetVisible(false);
         panel->SetBorder((Hud::Image)0xe);
+        timeChart->colour = BUY_COLOUR;
     } else {
         tooFewHearts = false;
         continueIcon.widget->SetVisible(true);
@@ -53,11 +87,11 @@ void Continue::OnBeginEnter() {
         heartImage->SetImage((Hud::Image)0x74);
         continueButton->SetVisible(true);
         panel->SetBorder((Hud::Image)0x4);
+        timeChart->colour = 0xfffda633;
     }
-    timeChart->colour = 0xfffda633;
 
-    /* ORIGINAL BEHAVIOR: whether an advert is ready is asked but not used, so the button may do nothing. */
-    if (AppMain::g_pGame->config.saveMeHeartAdverts == 1 && (Resource::AdvertIsReady(1), continuesUsed == 0)) {
+    /* The first time, and if an advert is there, the page also offers a free heart. */
+    if (AppMain::g_pGame->config.saveMeHeartAdverts == 1 && Resource::AdvertIsReady(1) == true && continuesUsed == 0) {
         heartImage->SetPosition(FVec2(centreX - 180.0f, heartY));
         buyButton->SetPosition(FVec2(centreX - 150.0f, heartY + 100.0f));
         continueButton->SetPosition(FVec2(centreX - 150.0f, heartY + 100.0f));
@@ -147,10 +181,16 @@ void Continue::OnBeginEnter() {
         if (AppMain::g_playerState.hearts < needed) {
             PushPage(&missionComplete, 0, true);
             avatarLeaves = true;
-        } else if (purchase.succeeded) {
-            GoOn(true);
         } else {
-            GoOn(false);
+            if (purchase.succeeded) {
+                Flush(true, 0);
+                Flush(true, 1);
+            } else {
+                Flush(false, 0);
+                Flush(false, 1);
+            }
+            AppMain::g_bUsedHeart = true;
+            avatarLeaves = true;
         }
     }
     if (confirming) {
@@ -158,8 +198,10 @@ void Continue::OnBeginEnter() {
         if (confirm.confirmed && !confirm.refused) {
             if (Resource::IapRequestPurchase(Resource::IapFindProduct(productId)) == true) {
                 purchasing = true;
-                purchase.oldHearts = packHearts;
-                purchase.hearts = promoHearts;
+                u32 oldHearts = packHearts;
+                u32 hearts = promoHearts;
+                purchase.oldHearts = oldHearts;
+                purchase.hearts = hearts;
                 purchase.bubbles = 0;
                 purchase.spinnerImage->SetImage(confirm.previewImage->images[0]);
                 purchase.specialImage = 0xffff;
@@ -399,41 +441,6 @@ void Continue::OnRelease(Widget* widget) {
     }
     if (closeButton == widget)
         timeLeft = 0;
-}
-
-/** Hints about things that the player doesn't use. */
-void Continue::CheckNagStatus() {
-    if (!(AppMain::g_playerState.progress & 1 << 11)) {
-        AppMain::g_playerState.progress |= 1 << 11;
-        AppMain::g_playerState.stats[82] = 0;
-        AppMain::g_playerState.stats[74] = 10;
-        AppMain::g_playerState.stats[76] = 10;
-        AppMain::g_playerState.stats[78] = 10;
-        AppMain::g_playerState.stats[81] = 5;
-        AppMain::g_playerState.stats[84] = 3;
-        AppMain::g_playerState.stats[86] = 20;
-        AppMain::g_playerState.stats[92] = 10;
-        AppMain::g_playerState.dirty = true;
-    }
-    if (!(AppMain::g_playerState.progress & 1 << 12) && AppMain::g_playerState.stats[95] > 0) {
-        if (ShowNag(NAG_MISSILE_JAMMER, -1, 0x55, 0, false, -1, 0, 0x54)) {
-            AppMain::g_playerState.progress |= 1 << 12;
-            AppMain::g_playerState.dirty = true;
-        }
-    } else if (AppMain::g_playerState.stats[88] >= 4) {
-        if (ShowNag(NAG_SHIELD, -1, 0x2c, 0, false, -1, 0, 0x2b))
-            SetCounter(88, 0);
-    } else if (AppMain::g_playerState.stats[91] >= AppMain::g_playerState.stats[92]) {
-        if (ShowNag(NAG_SAVE_ME, -1, 0x30, 0, false, -1, 0, 0x2f))
-            SetCounter(91, 0);
-        RaiseLimit(92);
-    } else if (AppMain::g_playerState.stats[89] >= 5) {
-        if (ShowNag(NAG_ENEMIES, 0x40, -1, 0, false, -1, 0, 0x3f))
-            SetCounter(89, 0);
-    } else if (AppMain::g_playerState.stats[90] >= 5) {
-        if (ShowNag(NAG_JUMP_HIGH, -1, 0x32, 0, false, -1, 0, 0x31))
-            SetCounter(90, 0);
-    }
 }
 
 }
