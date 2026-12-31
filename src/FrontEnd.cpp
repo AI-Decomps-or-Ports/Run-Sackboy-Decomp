@@ -20,7 +20,7 @@ bool TouchTestRect(const FVec2& position, const FVec2& size, FVec2* outPosition,
 FVec2 TouchGetDragDelta(bool allowRear);
 }
 namespace Menu {
-class Page;
+struct Page;
 Page* GetPage(u32 layer);
 bool RestoreState();
 void Flush(bool immediately, int layer);
@@ -34,8 +34,6 @@ void PushPage(Page* page, int layer, bool immediately);
         pointer = 0;    \
     }
 
-/** What the camera of the main menu looks at. */
-enum FESceneFocus { SCENE_FOCUS_MAIN };
 FESceneFocus g_sceneFocus;
 void FrontendSetSceneFocus(FESceneFocus focus) { g_sceneFocus = focus; }
 

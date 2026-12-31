@@ -27,7 +27,7 @@ enum Special {
 typedef unsigned long long u64;
 
 class IntroStickers;
-namespace Menu { class InGameTutorial; }
+namespace Menu { struct InGameTutorial; }
 /** Something that Sackboy wears for a while. */
 enum CostumePickup {
     PICKUP_RANDOM = -1,

@@ -14,7 +14,7 @@ class Player;
 class Prop;
 class PrimitiveBuffer;
 class Texture;
-struct Game;
+class Game;
 struct Prefab;
 
 /** A theme of the run (Gardens, Avalonia, Canyons...) in Config/PrefabQueue. All names are offsets into its text. */

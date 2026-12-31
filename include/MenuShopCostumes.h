@@ -1,11 +1,11 @@
 #pragma once
 #include "MenuShop.h"
+#include "Resource.h"
 
 namespace Resource {
 u32 GetNetworkTime();
 void CheckNetworkTime();
 bool FacebookGetCostumeBragStatus(int costume);
-void FacebookShare(int kind, const char* title, const char* text, const char* picture);
 }
 
 namespace Menu {

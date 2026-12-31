@@ -1,6 +1,10 @@
 #pragma once
 #include "MenuParts.h"
 
+/** What the camera of the main menu looks at. */
+enum FESceneFocus { SCENE_FOCUS_MAIN };
+void FrontendSetSceneFocus(FESceneFocus focus);
+
 namespace Menu {
 
 #ifdef MENU_REAL_SHOPPIT

@@ -103,6 +103,7 @@ extern u32 g_uCompanionAppCertDataSize;
 extern LineInfo g_tempLineInfo[10];
 extern int g_formatLineCount, g_formatLineHeight, g_formatBoundWidth, g_formatBoundHeight;
 
+bool Init();
 bool ClosePak();
 /** What a notification of the phone is about. */
 enum NotificationMessageType { NOTIFICATION_0, NOTIFICATION_STICKERS, NOTIFICATION_COSTUMES, NOTIFICATION_DAILY_PRIZE = 4 };
@@ -115,9 +116,11 @@ char* LoadFile(const char* name, const char* extension);
 char* LoadFile(const char* name, const char* extension, u32& outSize);
 int GetLocale();
 void SetSystemFramebuffer();
+u32 GetDepthTextureIndex();
 void DetectGpuCapabilities();
 void UpdateLocale();
 void InvalidateFacebookTexures();
+bool FacebookShare(int type, const char* title, const char* text, const char* picture);
 void OnTouchBegan(u32 touch, float x, float y, bool rear);
 void OnTouchMoved(u32 touch, float x, float y);
 void OnTouchEnded(u32 touch, float x, float y);

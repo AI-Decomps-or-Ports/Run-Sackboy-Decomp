@@ -22,7 +22,7 @@ class StickerBook;
 class Tether;
 class Texture;
 class ToolTipManager;
-namespace Menu { class NagPage; struct Poppit; }
+namespace Menu { struct NagPage; struct Poppit; }
 namespace Particle { class Manager; }
 
 namespace Resource {
@@ -143,6 +143,7 @@ bool GetCreditsActive();
 bool GetPaused();
 void SetPaused(bool pause);
 void SetRender2d(bool render2d);
+bool ShowNag(int kind);
 bool IsEnteringTransition();
 bool IsInTransition();
 void StartTransition();

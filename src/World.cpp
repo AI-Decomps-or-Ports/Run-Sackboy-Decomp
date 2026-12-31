@@ -24,7 +24,6 @@ namespace AppMain {
 void FormatKNumberString(int number, char* out);
 bool TouchTestRect(const FVec2& position, const FVec2& size, FVec2* outPosition, bool allowHeld);
 void EndRun();
-void ShowNag(int nag);
 Font* GetFont(FontStyle style);
 FVec2 GetLogicalScreenSize();
 FVec2 TouchGetDragDelta(bool allowRear);

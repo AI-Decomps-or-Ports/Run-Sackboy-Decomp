@@ -6,6 +6,7 @@
 #include "GameConfig.h"
 #include "GenericMesh.h"
 #include "Hud.h"
+#include "Locale.h"
 #include "Matrix44.h"
 #include "ParamTable.h"
 #include "Particle.h"
@@ -14,6 +15,7 @@
 #include "PostEffects.h"
 #include "Prefab.h"
 #include "PrimitiveBuffer.h"
+#include "Resource.h"
 #include "Tether.h"
 #include "Texture.h"
 #include "ToolTipManager.h"
@@ -21,10 +23,8 @@
 #include <GLES2/gl2.h>
 #include <string.h>
 
-int GetCachedLocalesFormatDecMark();
-void LoadLocaleStrings(const char* path);
 namespace Menu {
-class Page;
+struct Page;
 Page* GetPage(u32 layer);
 void ClearState();
 void Flush(bool immediately, int layer);
@@ -33,7 +33,6 @@ int UpdatePage(float deltaTime, u32 layer);
 void RenderPage(PrimitiveBuffer* buffer, u32 layer);
 }
 namespace Resource {
-void Init();
 void SetSearchPath(const char* path);
 void UpdateLocale();
 void FacebookResetScore();
@@ -46,7 +45,6 @@ void ShowSystemIapNoProductData();
 void ShowSystemGenericIapError();
 int GetScreenWidth();
 int GetScreenHeight();
-int GetDepthTextureIndex();
 void SetPrimaryFramebuffer();
 int IapFindProduct(const char* id);
 const char* IapGetProductPriceString(int product);
