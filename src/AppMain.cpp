@@ -391,6 +391,47 @@ void RestoreProduct(const char* product) {
     }
 }
 
+/** Gives the player what they have paid for. */
+void ExplicitAwardPurchase(const char* product) {
+    if (!strcmp(product, kProductBubblePack1String)) {
+        g_playerState.AwardBubbles(10000);
+    } else if (!strcmp(product, kProductBubblePack2String)) {
+        g_playerState.AwardBubbles(30000);
+    } else if (!strcmp(product, kProductBubblePack3String)) {
+        g_playerState.AwardBubbles(50000);
+    } else if (!strcmp(product, kProductBubblePack4String)) {
+        g_playerState.AwardBubbles(100000);
+    } else if (!strcmp(product, kProductBubblePack5String)) {
+        g_playerState.AwardBubbles(250000);
+    } else if (!strcmp(product, kProductBubblePack6String)) {
+        g_playerState.AwardBubbles(500000);
+    } else if (!strcmp(product, kProductHeartPack1String)) {
+        g_playerState.AwardHearts(GetPromoHeartsPackValue(0));
+    } else if (!strcmp(product, kProductHeartPack2String)) {
+        g_playerState.AwardHearts(GetPromoHeartsPackValue(1));
+    } else if (!strcmp(product, kProductHeartPack3String)) {
+        g_playerState.AwardHearts(GetPromoHeartsPackValue(2));
+    } else if (!strcmp(product, kProductHeartPack4String)) {
+        g_playerState.AwardHearts(GetPromoHeartsPackValue(3));
+    } else if (!strcmp(product, kProductHeartPack5String)) {
+        g_playerState.AwardHearts(GetPromoHeartsPackValue(4));
+    } else if (!strcmp(product, kProductHeartPack6String)) {
+        g_playerState.AwardHearts(GetPromoHeartsPackValue(5));
+    } else if (!strcmp(product, kProductBumperpack)) {
+        g_playerState.AwardHearts(15);
+        g_playerState.AwardBubbles(30000);
+        g_playerState.AddStickers(4);
+        g_playerState.AwardChests(0, 10);
+    } else if (!strcmp(product, kProductMegaPack)) {
+        g_playerState.AwardHearts(25);
+        g_playerState.AwardBubbles(195000);
+        g_playerState.AddStickers(4);
+        g_playerState.AwardChests(1, 10);
+    } else {
+        RestoreProduct(product);
+    }
+}
+
 void EnableIAPChecking() { m_EnableIAPChecking = true; }
 void DisableIAPChecking() { m_EnableIAPChecking = false; }
 
@@ -1181,7 +1222,7 @@ void FormatKNumberString(int number, char* outText) {
 /** Asks whether the player wants to buy the smallest pack of bubbles that is enough. */
 const char* GetCantAffordNeedBubblesString(u32 needed, const char*& outProduct, int& outBubbles) {
     static char s_text[0x100];
-    static const u32 packValues[] = {10000, 30000, 75000, 200000, 500000, 1000000};
+    static const u32 packValues[] = {10000, 30000, 50000, 100000, 250000, 500000};
     char neededText[16];
     FormatKNumberString(needed, neededText);
     int pack = -1;

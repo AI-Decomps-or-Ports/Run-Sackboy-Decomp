@@ -240,6 +240,23 @@ struct PlayerState {
         }
     }
 
+    /** Bubbles that were bought: they count as collected, but not for the missions. */
+    void AwardBubbles(u32 amount) {
+        bubbles += amount;
+        bubblesCollected += amount;
+        if (stats[STAT_BUBBLES_COLLECTED] >= 0)
+            stats[STAT_BUBBLES_COLLECTED] += amount;
+        CheckBubbleMilestones();
+    }
+    void AwardHearts(u32 amount) {
+        hearts += amount;
+        dirty = true;
+    }
+    void AwardChests(int kind, int amount) {
+        chests[kind] += amount;
+        dirty = true;
+    }
+
     bool OwnsDoubleBubble() const { return (progress & PROGRESS_DOUBLE_BUBBLE) != 0; }
     void SpendBubbles(u32 amount) {
         if (amount > bubbles)
