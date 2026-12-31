@@ -75,7 +75,7 @@ public:
 
     Program() : id(0) {}
     ~Program();
-    bool Init(const char* vertexSource, const char* fragmentSource, bool es3);
+    int Init(const char* vertexSource, const char* fragmentSource, bool es3);
 };
 
 struct VoucherServiceURL {
@@ -275,10 +275,10 @@ const char* GetResourcePath(const char* name, const char* extension) {
 bool OpenPak(const char* mainName, const char* patchName) {
     if (g_pArchive[0])
         return false;
-    g_pArchive[0] = 0;
-    g_pArchive[1] = 0;
-    g_pArchiveFile[0] = 0;
-    g_pArchiveFile[1] = 0;
+    for (int i = 0; i < 2; i++) {
+        g_pArchive[i] = 0;
+        g_pArchiveFile[i] = 0;
+    }
 
     g_pArchiveFile[0] = new Pak::File(GetResourcePath(mainName, "obb"), true);
     g_pArchive[0] = new Pak::Archive(g_pArchiveFile[0], 0xbaff1ed, 773);
@@ -307,8 +307,8 @@ bool ClosePak() {
         g_pArchiveFile[i]->Close();
         delete g_pArchiveFile[i];
         delete g_pArchive[i];
-        g_pArchiveFile[i] = 0;
         g_pArchive[i] = 0;
+        g_pArchiveFile[i] = 0;
     }
     return true;
 }
@@ -632,11 +632,12 @@ bool FormatString(const char* font, const char* text, int fontSize) {
             g_formatBoundWidth = width;
         g_formatLineCount++;
         if (text[position] == '\n') {
-            if (g_formatLineCount >= 10) {
+            if (g_formatLineCount < 10) {
+                position++;
+            } else {
                 fits = false;
                 break;
             }
-            position++;
         } else if (!text[position]) {
             break;
         }
