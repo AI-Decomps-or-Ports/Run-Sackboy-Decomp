@@ -218,6 +218,7 @@ int RewardPage::OnUpdate(float deltaTime) {
         if (amount == 1)
             shownAmount = 1;
         PrintNumber(shownAmount, amountString);
+        char nessieNumber[32], wolfNumber[32];
         switch (reward) {
             case REWARD_BUBBLES:
                 snprintf(detailString, 0x40, GetLoc(0x208, Resource::GetLocale()), amountString);
@@ -244,9 +245,8 @@ int RewardPage::OnUpdate(float deltaTime) {
                 if (missing <= 0) {
                     snprintf(detailString, sizeof detailString, "%s\n%s", GetLoc(0x2a2, Resource::GetLocale()), GetLoc(0x230, Resource::GetLocale()));
                 } else {
-                    char number[32];
-                    PrintNumber(missing + amount - shownAmount, number);
-                    snprintf(detailString, sizeof detailString, GetLoc(0x2a6, Resource::GetLocale()), number);
+                    PrintNumber(missing + amount - shownAmount, wolfNumber);
+                    snprintf(detailString, sizeof detailString, GetLoc(0x2a6, Resource::GetLocale()), wolfNumber);
                 }
                 detailText->SetText(detailString);
                 break;
@@ -258,9 +258,8 @@ int RewardPage::OnUpdate(float deltaTime) {
                 if (missing <= 0) {
                     snprintf(detailString, sizeof detailString, "%s\n%s", GetLoc(0x22f, Resource::GetLocale()), GetLoc(0x230, Resource::GetLocale()));
                 } else {
-                    char number[32];
-                    PrintNumber(missing + amount - shownAmount, number);
-                    snprintf(detailString, sizeof detailString, GetLoc(0x21b, Resource::GetLocale()), number);
+                    PrintNumber(missing + amount - shownAmount, nessieNumber);
+                    snprintf(detailString, sizeof detailString, GetLoc(0x21b, Resource::GetLocale()), nessieNumber);
                 }
                 detailText->SetText(detailString);
                 break;
