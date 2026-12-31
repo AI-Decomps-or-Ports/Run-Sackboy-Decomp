@@ -19,6 +19,21 @@ enum TextAlign {
     TEXT_ALIGN_BOTTOM = 8
 };
 
+/** Finds the point between two corners that lies on an edge of the clip rectangle, and what the texture shows there. */
+inline void CutEdge(float limit, bool vertical, const FVec2& from, const FVec2& to, const FVec2& uvFrom,
+                    const FVec2& uvTo, FVec2& outPosition, FVec2& outUv) {
+    FVec2 step = to - from;
+    FVec2 uvStep = uvTo - uvFrom;
+    float part;
+    if (vertical == true)
+        part = (limit - from.y) / step.y;
+    else
+        part = (limit - from.x) / step.x;
+    part = Abs(part);
+    outPosition = from + step * part;
+    outUv = uvFrom + uvStep * part;
+}
+
 /** Collects 2D triangles and draws them all at once. Commands sit between the vertices, in the same array: each one says
  *  how to draw the vertices behind it. */
 class PrimitiveBuffer {
@@ -248,6 +263,83 @@ public:
         return countB;
     }
 
-    int ClipTri(float limit, bool isMax, bool vertical, const FVec2& p0, const FVec2& p1, const FVec2& p2,
-                FVec2* outPositions, const FVec2& uv0, const FVec2& uv1, const FVec2& uv2, FVec2* outUvs);
+    /** Cuts a triangle off at one edge of the clip rectangle. What is left is nothing, one triangle or two; returns how many. */
+    EMIT int ClipTri(float limit, bool isMax, bool vertical, const FVec2& p0, const FVec2& p1, const FVec2& p2,
+                     FVec2* outPositions, const FVec2& uv0, const FVec2& uv1, const FVec2& uv2, FVec2* outUvs) {
+        float c0, c1, c2;
+        if (vertical) {
+            c0 = p0.y;
+            c1 = p1.y;
+            c2 = p2.y;
+        } else {
+            c0 = p0.x;
+            c1 = p1.x;
+            c2 = p2.x;
+        }
+        bool out0 = (c0 < limit) ^ isMax;
+        bool out1 = (c1 < limit) ^ isMax;
+        bool out2 = (c2 < limit) ^ isMax;
+        if (out0 == true && out1 == true && out2 == true)
+            return 0;
+        if (!out0 && !out1 && !out2) {
+            outPositions[0] = p0;
+            outPositions[1] = p1;
+            outPositions[2] = p2;
+            outUvs[0] = uv0;
+            outUvs[1] = uv1;
+            outUvs[2] = uv2;
+            return 1;
+        }
+
+        /* The corner that is alone on its side of the edge, the one after it and the one before it. */
+        const FVec2 *alone, *next, *previous, *uvAlone, *uvNext, *uvPrevious;
+        bool aloneInside;
+        if (out0 == true) {
+            if (out2 == true) {
+                alone = &p1, next = &p2, previous = &p0;
+                uvAlone = &uv1, uvNext = &uv2, uvPrevious = &uv0;
+                aloneInside = true;
+            } else if (out1 == true) {
+                alone = &p2, next = &p0, previous = &p1;
+                uvAlone = &uv2, uvNext = &uv0, uvPrevious = &uv1;
+                aloneInside = true;
+            } else {
+                alone = &p0, next = &p1, previous = &p2;
+                uvAlone = &uv0, uvNext = &uv1, uvPrevious = &uv2;
+                aloneInside = false;
+            }
+        } else if (out1 == true) {
+            if (out2 == true) {
+                alone = &p0, next = &p1, previous = &p2;
+                uvAlone = &uv0, uvNext = &uv1, uvPrevious = &uv2;
+                aloneInside = true;
+            } else {
+                alone = &p1, next = &p2, previous = &p0;
+                uvAlone = &uv1, uvNext = &uv2, uvPrevious = &uv0;
+                aloneInside = false;
+            }
+        } else {
+            alone = &p2, next = &p0, previous = &p1;
+            uvAlone = &uv2, uvNext = &uv0, uvPrevious = &uv1;
+            aloneInside = false;
+        }
+        if (aloneInside) {
+            CutEdge(limit, vertical, *alone, *next, *uvAlone, *uvNext, outPositions[0], outUvs[0]);
+            CutEdge(limit, vertical, *alone, *previous, *uvAlone, *uvPrevious, outPositions[1], outUvs[1]);
+            outPositions[2] = *alone;
+            outUvs[2] = *uvAlone;
+            return 1;
+        }
+        CutEdge(limit, vertical, *next, *alone, *uvNext, *uvAlone, outPositions[0], outUvs[0]);
+        outPositions[1] = *next;
+        outUvs[1] = *uvNext;
+        CutEdge(limit, vertical, *previous, *alone, *uvPrevious, *uvAlone, outPositions[2], outUvs[2]);
+        outPositions[3] = outPositions[2];
+        outUvs[3] = outUvs[2];
+        outPositions[4] = *next;
+        outUvs[4] = *uvNext;
+        outPositions[5] = *previous;
+        outUvs[5] = *uvPrevious;
+        return 2;
+    }
 };
