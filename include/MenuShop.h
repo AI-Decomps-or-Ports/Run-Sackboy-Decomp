@@ -470,13 +470,14 @@ template <u32 COUNT, bool UNKNOWN_CHOICE, int PAGES>
 void ShopItems<COUNT, UNKNOWN_CHOICE, PAGES>::InitAllDynamicText() {
     char text[32];
     snprintf(text, sizeof text, "%s", GetLoc(28, Resource::GetLocale()));
-    /* Cuts the text at the first space or hyphen; the hyphen gets lost. */
+    /* Two lines, cut at the first space or hyphen, which gets lost. */
     int length = 0;
     bool upper = true;
     for (u32 i = 0; i < sizeof text; i++) {
         if (upper) {
             if (text[i] == ' ' || text[i] == '-') {
                 upperLine[length] = 0;
+                length = 0;
                 upper = false;
                 continue;
             }
