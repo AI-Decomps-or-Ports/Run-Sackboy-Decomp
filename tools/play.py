@@ -1007,6 +1007,9 @@ class Phone:
         if kind == "queue" and number == 0:                  # Enqueue
             self.write("sound Enqueue", self.data(self.argument(1), self.argument(2)))
             return 0
+        if kind == "queue" and number == 3:                  # RegisterCallback: the address differs, the function must not
+            self.write("sound RegisterCallback", self.name_of(self.argument(1)))
+            return 0
         self.write("sound", kind, number, signed(self.argument(1)) if number < 2 or kind != "other" else "")
         return 0
 

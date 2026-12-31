@@ -2211,7 +2211,7 @@ void World::RenderNextLeaderboardScore(float x, float y) {
 void World::RenderCredits(float deltaTime) {
     float width = AppMain::GetLogicalWidth();
     float height = AppMain::GetLogicalHeight();
-    creditsBuffer->SetClip(-400.0f, -350.0f, 400.0f, 300.0f);
+    creditsBuffer->SetClip(FVec2(-400.0f, -350.0f), FVec2(400.0f, 300.0f));
     FreeTypeFont* font = AppMain::GetTrueTypeFont((AppMain::FontStyle)28);
     FreeTypeFont* headingFont = AppMain::GetTrueTypeFont((AppMain::FontStyle)27);
     creditsBuffer->SetBlendMode(PrimitiveBuffer::BLEND_ALPHA);
@@ -2254,12 +2254,10 @@ void World::RenderCredits(float deltaTime) {
                 AddConfetti(FVec3(position.x - random, position.y - random, position.z - random));
             }
         } else {
-            float step;
             if (AppMain::TouchTestRect(FVec2(0.0f, 0.0f), FVec2(width, height), 0, false) == true)
-                step = deltaTime * 12.0f;
+                creditsTime += deltaTime * 12.0f;
             else
-                step = deltaTime * 2.0f;
-            creditsTime += step;
+                creditsTime += deltaTime * 2.0f;
             if (creditsEnding && creditsTime > creditsEndTime)
                 AppMain::EndRun();
             else if (creditsTime < creditsEndTime - 10.0f)
@@ -2319,11 +2317,12 @@ void World::RenderAfterCopy(float deltaTime) {
         float nameX;
         if (size.x > 126.0f) {
             float tooLong = size.x - 126.0f;
+            float limit = -tooLong;
             nameX = tooLong * 0.5f;
             if (nameScrollsLeft[0]) {
                 nameScroll[0] -= deltaTime * 40.0f;
-                if (nameScroll[0] < -tooLong) {
-                    nameScroll[0] = -tooLong;
+                if (nameScroll[0] < limit) {
+                    nameScroll[0] = limit;
                     nameScrollsLeft[0] = false;
                 }
             } else {
@@ -2336,7 +2335,7 @@ void World::RenderAfterCopy(float deltaTime) {
         } else {
             nameX = 0.0f;
         }
-        boardBuffer->SetClip(-70.0f, -70.0f, 70.0f, 70.0f);
+        boardBuffer->SetClip(FVec2(-70.0f, -70.0f), FVec2(70.0f, 70.0f));
         PrintNumber(boardScore, boardScoreText);
         boardBuffer->PrintClip(AppMain::GetTrueTypeFont((AppMain::FontStyle)21), FVec2(0.0f, -26.0f),
                                AppMain::GetTrueTypeFontSize((AppMain::FontStyle)20), 1.0f, 0xffffffff, TEXT_ALIGN_CENTRE, "%s",
