@@ -6,7 +6,8 @@ enum MissionCompare { COMPARE_EQUAL, COMPARE_NOT_EQUAL, COMPARE_GREATER, COMPARE
 
 /** A row of the mission table. */
 struct MissionInfo {
-    UNKNOWN(0x0, 0x3);
+    u16 textId;         /* 0x0: description, with places for the three targets */
+    u8 stars;           /* 0x2: earned by doing it, 1 to 3 */
     u8 partCount;       /* 0x3 */
     u8 conditional;     /* 0x4: 1 when the first part only counts while the second one is met */
     bool inOneGame;     /* 0x5, has to be done in a single run */

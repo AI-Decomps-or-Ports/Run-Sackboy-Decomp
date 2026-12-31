@@ -14,6 +14,7 @@ union StatValue {
 struct MissionSlot {
     u32 id;
     bool done[3];    /**< per part, for missions that have to be done in several worlds or runs */
+    bool celebrated; /**< the menu has shown that it is done */
     StatValue progress[3];
 };
 
@@ -125,7 +126,9 @@ struct PlayerState {
     UNKNOWN(0x557, 0x578);
     MissionState missions;       /* 0x578 */
     int playerLevel;             /* 0x5b4 */
-    UNKNOWN(0x5b8, 0xdc0);
+    int levelStars;              /* 0x5b8: stars earned on this level, 0 to 5 */
+    u8 missionsDone;             /* 0x5bc: a bit for each of the three missions, as the menu last saw them */
+    UNKNOWN(0x5bd, 0xdc0);
     u8 upgradeLevel[5];          /* 0xdc0: glider, magnet, 2 unknown, jetpack; real length unknown */
     UNKNOWN(0xdc5, 0xe10);
     u32 randomId;                /* 0xe10 */
@@ -215,6 +218,20 @@ struct PlayerState {
             if (!missions.slots[slot].done[part])
                 return false;
         return true;
+    }
+
+    /** Counts the bought costume parts and whole costumes; the one from the start does not count. */
+    void CheckCostumeCounts() {
+        int costumes = 0, parts = 0;
+        for (int i = 1; i < COSTUME_COUNT; i++) {
+            for (int part = 0; part < 3; part++)
+                if (costumeOwned[i] & (1 << part))
+                    parts++;
+            if ((costumeOwned[i] & 7) == 7)
+                costumes++;
+        }
+        SetStat(-6, parts);
+        SetStat(-7, costumes);
     }
 
     void SetDeviceId(const char* id) {

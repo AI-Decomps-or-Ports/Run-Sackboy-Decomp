@@ -2,6 +2,11 @@
 #include "MenuDisplayOffer.h"
 #include "MenuParts.h"
 
+namespace AppMain {
+void FormatKNumberString(int number, char* out);
+const char* GetCantAffordNeedBubblesString(u32 missing, const char*& outProductId, int& outBubbles);
+}
+
 namespace Menu {
 
 /** Asks "buy this?" before bubbles are spent, and shows a new costume part flying to Sackboy. */
@@ -50,6 +55,13 @@ struct ConfirmPurchase : Page {
     virtual int OnUpdate(float deltaTime);
     virtual void RenderFramePostMenu2D(PrimitiveBuffer* buffer);
     virtual void OnRelease(Widget* widget);
+    /** Shows the price, in bubbles. */
+    void SetCost(int bubbles) {
+        cost = bubbles;
+        AppMain::FormatKNumberString(bubbles, costString);
+        costImage->SetVisible(true);
+        costText->SetText(costString);
+    }
     void InitCostumeAnim(bool hideButtons);
     void TriggerUpgradePurchase();
     void InitLayout();

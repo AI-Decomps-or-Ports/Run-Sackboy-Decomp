@@ -53,7 +53,8 @@ struct MenuColours {
     u32 values[38];              /* 0x0, see MenuColour */
     int loadingFrame;            /* 0x98, of the spinning loading picture */
     FVec4 tether;                /* 0x9c */
-    UNKNOWN(0xac, 0x1f0);
+    UNKNOWN(0xac, 0xf0);
+    char cantAffordText[0x100];  /* 0xf0: written by AppMain::GetCantAffordNeedBubblesString */
     MenuColours();
 };
 static MenuColours g_menuColours;
@@ -62,6 +63,7 @@ static MenuColours g_menuColours;
 enum MenuColour {
     COLOUR_BLUE,                 /* a button */
     COLOUR_PINK,                 /* a button that is being pressed */
+    COLOUR_SKIP = 2,             /* the button that skips a mission */
     COLOUR_OFFER = 6             /* texts of a sale */
 };
 static inline const u32& Colour(MenuColour colour) { return g_menuColours.values[colour]; }
@@ -134,6 +136,16 @@ struct StashWidgets {
     AwardAnimHighlight highlight; /* 0x1c */
     int extraMultiplier;         /* 0x4c */
 
+    void SetTransition(u32 transition) {
+        heartText->transition = transition;
+        multiplierText->transition = transition;
+        bubbleText->transition = transition;
+        heartImage->transition = transition;
+        bubbleImage->transition = transition;
+        heartBox->transition = transition;
+        bubbleBox->transition = transition;
+    }
+
     /** ORIGINAL BEHAVIOR: "Multipler" is the original spelling. The three texts are shared by all pages. */
     static char* GetBubbleString() {
         static char sString[32];
@@ -186,21 +198,6 @@ struct Poppit {
         movePosition = newPosition - position;
         moveSize = newSize - size;
     }
-};
-
-/** The list of the three missions. */
-struct MissionWidgets {
-    UNKNOWN(0x0, 0xb40);
-
-    MissionWidgets();
-    void Init(Page* page, float x, float y, bool flag, u32 transition, u32 unknown);
-    void OnBeginEnter(u32 unknown);
-    void OnUpdate(float deltaTime);
-    void OnRelease(Widget* widget);
-    void SetVisible(bool visible);
-    void CenterBackgroundX(bool centre);
-    void SetAllSkipButtonsEnabled(bool enabled);
-    bool HandlePurchase();
 };
 
 }
