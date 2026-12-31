@@ -10,15 +10,34 @@ static inline bool IsConditionMet(const MissionInfo* mission, const MissionSlot&
         value = (int)slot.progress[1].f;
     else
         value = slot.progress[1].i;
+    bool met = false;
     switch (mission->compare[1]) {
-        case COMPARE_EQUAL: return mission->targets[1] == value;
-        case COMPARE_NOT_EQUAL: return mission->targets[1] != value;
-        case COMPARE_GREATER: return mission->targets[1] < value;
-        case COMPARE_LESS: return mission->targets[1] > value;
-        case COMPARE_LESS_EQUAL: return mission->targets[1] >= value;
-        case COMPARE_GREATER_EQUAL: return mission->targets[1] <= value;
+        case COMPARE_EQUAL:
+            if (mission->targets[1] == value)
+                met = true;
+            break;
+        case COMPARE_NOT_EQUAL:
+            if (mission->targets[1] != value)
+                met = true;
+            break;
+        case COMPARE_GREATER:
+            if (mission->targets[1] < value)
+                met = true;
+            break;
+        case COMPARE_LESS:
+            if (mission->targets[1] > value)
+                met = true;
+            break;
+        case COMPARE_LESS_EQUAL:
+            if (mission->targets[1] >= value)
+                met = true;
+            break;
+        case COMPARE_GREATER_EQUAL:
+            if (mission->targets[1] <= value)
+                met = true;
+            break;
     }
-    return false;
+    return met;
 }
 
 /** Adds bubbles to every counter that tracks them and saves when a collecting milestone is passed. */
@@ -26,27 +45,8 @@ void PlayerState::AddBubbles(u32 amount) {
     bubbles += amount;
     bubblesCollected += amount;
     bubblesCounter28 += amount;
-    if (runStats[STAT_BUBBLES_COLLECTED] >= 0)
-        runStats[STAT_BUBBLES_COLLECTED] += amount;
-    if (stats[STAT_BUBBLES_COLLECTED] >= 0) {
-        stats[STAT_BUBBLES_COLLECTED] += amount;
-        dirty = true;
-    }
-    AddMissionStat(25, amount);
-    if (bubblesCollected >= 1000000) {
-        if (!(flags & FLAG_COLLECTED_1000000_BUBBLES)) {
-            flags |= FLAG_COLLECTED_1000000_BUBBLES;
-            dirty = true;
-            SaveState();
-        }
-    }
-    if (bubblesCollected >= 10000) {
-        if (!(flags & FLAG_COLLECTED_10000_BUBBLES)) {
-            flags |= FLAG_COLLECTED_10000_BUBBLES;
-            dirty = true;
-            SaveState();
-        }
-    }
+    AddStat(STAT_BUBBLES_COLLECTED, amount);
+    CheckBubbleMilestones();
 }
 
 void PlayerState::AddMissionStat(int stat, float amount) {
@@ -168,16 +168,16 @@ void PlayerState::AddStickers(int count) {
         for (int i = 0; i < 64; i++)
             if (!HasSticker(i))
                 missing++;
-        if (missing > 0) {
-            int pick = VeryRandom::Get() % missing;
-            int seen = 0;
-            for (u32 i = 0; i < 64; i++) {
-                if (!HasSticker(i)) {
-                    seen++;
-                    if (seen >= pick) {
-                        CollectSticker(i);
-                        break;
-                    }
+        if (missing <= 0)
+            return;
+        int pick = VeryRandom::Get() % missing;
+        int seen = 0;
+        for (u32 i = 0; i < 64; i++) {
+            if (!HasSticker(i)) {
+                seen++;
+                if (seen >= pick) {
+                    CollectSticker(i);
+                    break;
                 }
             }
         }

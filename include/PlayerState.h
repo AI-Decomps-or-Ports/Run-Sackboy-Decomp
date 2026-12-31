@@ -197,6 +197,20 @@ struct PlayerState {
         SetMissionStat(stat, value);
     }
 
+    /** Saves when a milestone for collecting is passed. */
+    void CheckBubbleMilestones() {
+        if (bubblesCollected >= 1000000 && !(flags & FLAG_COLLECTED_1000000_BUBBLES)) {
+            flags |= FLAG_COLLECTED_1000000_BUBBLES;
+            dirty = true;
+            SaveState();
+        }
+        if (bubblesCollected >= 10000 && !(flags & FLAG_COLLECTED_10000_BUBBLES)) {
+            flags |= FLAG_COLLECTED_10000_BUBBLES;
+            dirty = true;
+            SaveState();
+        }
+    }
+
     /** Puts a mission into one of the three places and clears its progress. */
     void SetMission(int slot, u32 id) {
         missions.slots[slot].id = id;
