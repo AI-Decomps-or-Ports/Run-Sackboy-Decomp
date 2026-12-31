@@ -738,7 +738,7 @@ void Game::UpdateFrame(float time) {
         }
         AppMain::SetParticleScrollX(scroll);
     }
-    if (player->data.unknownE0a || (world->tutorialActive & !AppMain::GetCreditsActive()))
+    if (player->data.unknownE0a || (world->tutorialActive & !AppMain::GetCreditsActive()) || introScreenActive)
         return;
     UpdateStatsInOneGame();
     UpdateMission(true);
