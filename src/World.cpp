@@ -923,7 +923,7 @@ void World::LoadPrefabSlot(int slot, bool async) {
             break;
         case 2:
             tutorialPrefabCount++;
-            if (tutorialPrefabCount >= AppMain::GetGame()->GetTutorialMenu()->unknown288) {
+            if (tutorialPrefabCount >= AppMain::GetGame()->GetTutorialMenu()->tickNum[4]) {
                 tutorialPrefabCount = 0;
                 tutorialStage++;
             }

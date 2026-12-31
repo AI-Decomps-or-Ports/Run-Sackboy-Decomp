@@ -63,8 +63,17 @@ inline FVec2 Rotate(const FVec2& v, float angle) {
     float c = cosf(angle);
     return FVec2(v.x * c - v.y * s, v.x * s + v.y * c);
 }
-/** A row of a matrix. Like the original's it only needs the alignment of a float. */
-typedef float32x4_t MatrixRow __attribute__((aligned(4)));
+/** A row of a matrix as one NEON register. Unlike a plain float32x4_t it may lie at any float: the packed struct is what
+ *  makes the compiler use that alignment when it stores a row (World::RenderConfetti). */
+struct __attribute__((packed, aligned(4))) MatrixRow {
+    float32x4_t v;
+
+    operator float32x4_t() const { return v; }
+    MatrixRow& operator=(float32x4_t value) {
+        v = value;
+        return *this;
+    }
+};
 
 /** A point is a row vector to the left of a matrix. */
 struct Matrix44 {
