@@ -473,6 +473,11 @@ static inline float GetFade(float scale) {
     return fade;
 }
 
+/** The copy byte by byte is how the original must have done it: the compiler reads the pressed widget again after it. */
+static inline void ColourButton(Page* page, Widget* button) {
+    memcpy(&button->colour, &(page->pressedWidget == button ? Colour(COLOUR_PINK) : Colour(COLOUR_SPECIAL)), sizeof(button->colour));
+}
+
 int NagPage::OnUpdate(float deltaTime) {
     if (closeNext) {
         closeNext = false;
@@ -483,8 +488,8 @@ int NagPage::OnUpdate(float deltaTime) {
     timeShown += deltaTime;
     if (closesItself && timeShown >= duration)
         Flush(false, 1);
-    buttons[0]->colour = pressedWidget == buttons[0] ? Colour(COLOUR_PINK) : Colour(COLOUR_SPECIAL);
-    buttons[1]->colour = pressedWidget == buttons[1] ? Colour(COLOUR_PINK) : Colour(COLOUR_SPECIAL);
+    ColourButton(this, buttons[0]);
+    ColourButton(this, buttons[1]);
     if (shown) {
         if (textureRequested && textureChanged && texture) {
             textureChanged = false;
@@ -562,8 +567,13 @@ int NagPage::OnUpdate(float deltaTime) {
             frame[1]->SetPosition(FVec2(centreX + (halfWidth - 10.0f) * box.scale, centreY - 2.0f));
             frame[3]->SetPosition(FVec2(centreX, centreY + (halfHeight - 10.0f) * box.scale));
             closeButton->SetPosition(FVec2(centreX + (halfWidth - 25.0f) * box.scale, centreY - box.scale * (halfHeight - 25.0f)));
-            titleText->SetPosition(FVec2(centreX, centreY + box.scale * -220.0f));
-            text->SetPosition(FVec2(centreX, kind == NAG_LEGAL ? centreY : centreY + box.scale * -150.0f));
+            if (kind == NAG_LEGAL) {
+                titleText->SetPosition(FVec2(centreX, centreY + box.scale * -220.0f));
+                text->SetPosition(FVec2(centreX, centreY));
+            } else {
+                titleText->SetPosition(FVec2(centreX, centreY + box.scale * -220.0f));
+                text->SetPosition(FVec2(centreX, centreY + box.scale * -150.0f));
+            }
         }
         if (kind == NAG_58) {
             wobble += 0.1f;
@@ -583,16 +593,18 @@ int NagPage::OnUpdate(float deltaTime) {
             buttonImages[0]->SetScale(box.scale / 1.5f);
             buttons[0]->SetScale(box.scale / 1.5f);
             if (kind >= NAG_LBP3 && kind <= NAG_LBP3_LAST) {
-                buttonImages[1]->SetScale(box.scale * 0.4f);
-                buttons[1]->SetScale(box.scale * 0.6f);
+                buttons[0]->SetScale(box.scale * 0.7f);
+                buttons[1]->SetScale(box.scale * 0.7f);
             } else if (buttonCount == 2) {
                 buttonImages[0]->SetScale(box.scale);
                 buttons[0]->SetScale(box.scale * 0.6f);
                 buttonImages[1]->SetScale(box.scale * 0.4f);
                 buttons[1]->SetScale(box.scale * 0.6f);
             }
+            lowerText->SetPosition(FVec2(centreX, centreY + box.scale * 170.0f));
+        } else {
+            lowerText->SetPosition(FVec2(centreX, centreY + box.scale * 220.0f));
         }
-        lowerText->SetPosition(FVec2(centreX, centreY + box.scale * 170.0f));
         if (kind == NAG_38)
             pictures[0]->SetScale(box.scale);
         if (kind == NAG_42) {
@@ -604,14 +616,14 @@ int NagPage::OnUpdate(float deltaTime) {
         closeButton->SetScale(box.scale);
     } else {
         shadeAnim.Update(deltaTime * 2.0f);
-        int alpha = (int)(GetFade(shadeAnim.scale) * 255.0f);
+        int alpha = (u8)(GetFade(shadeAnim.scale) * 255.0f);
         shade->colour = (int)(alpha / 1.5f) << 24;
         if (shadeAnim.phase == PopAnim::DONE) {
             if (kind != NAG_ADVERT) {
                 if (strlen(texturePath) <= 4) {
                     ActivateNag();
                     shown = true;
-                    return 1;
+                    return 0;
                 }
                 if (!textureRequested) {
                     texture = Resource::LoadTexture(texturePath, false, false);
@@ -678,37 +690,25 @@ void NagPage::OnRelease(Widget* widget) {
     }
     if (buttons[0] == widget) {
         if (kind == NAG_LEGAL)
-            Resource::OpenURL("http://us.playstation.com/support/privacypolicy/mobile.htm");
-        else {
+            goto legal;
         if (kind >= NAG_LBP3 && kind <= NAG_LBP3_LAST)
             PopPage(1, false);
         switch (kind) {
-            case NAG_FREE_BOOSTS:
-            case NAG_AUTO_SHIELD:
-            case NAG_PACK_FOOTBALLER:
-            case NAG_PACK_HORSE_RIDER:
-            case NAG_PACK_CROC:
-                openPacks = true;
-                GoToShop();
-                break;
             case NAG_LEGAL:
+            legal:
                 Resource::OpenURL("http://us.playstation.com/support/privacypolicy/mobile.htm");
-                break;
-            case NAG_NEW_COSTUME:
-            case NAG_BEATEN_ODDSOCK:
-                openCostumes = true;
-                GoToShop();
-                break;
-            case NAG_STICKER_GROUP_STARTED:
-            case NAG_STICKER_GROUP_COMPLETED:
-                GoToStickerBook();
                 break;
             case NAG_ANALYTICS:
                 AppMain::g_playerState.progress |= 1 << 14 | 1 << 10;
                 AppMain::g_analytics.Enable(false);
                 AppMain::g_playerState.dirty = true;
                 break;
-            case 5:
+            case NAG_5:
+                GoToShop();
+                break;
+            case NAG_NEW_COSTUME:
+            case NAG_BEATEN_ODDSOCK:
+                openCostumes = true;
                 GoToShop();
                 break;
             case NAG_FACEBOOK:
@@ -724,13 +724,16 @@ void NagPage::OnRelease(Widget* widget) {
                 AppMain::g_playerState.dirty = true;
                 GoToStickerBook();
                 break;
+            case NAG_STICKER_GROUP_STARTED:
+            case NAG_STICKER_GROUP_COMPLETED:
+                GoToStickerBook();
+                break;
             case NAG_FACEBOOK_LOGIN:
                 Resource::FacebookLogin(!(AppMain::g_playerState.progress & 1 << 16));
                 closeNext = true;
                 break;
             case NAG_MORE_BUBBLES_FACEBOOK:
                 openBubbles = true;
-                closeNext = true;
                 break;
             case NAG_DOUBLE_BUBBLE:
                 Flush(false, 1);
@@ -748,15 +751,15 @@ void NagPage::OnRelease(Widget* widget) {
                     AppMain::g_playerState.dirty = true;
                 }
                 break;
+            case NAG_BOOSTS:
+                openBoosts = true;
+                GoToShop();
+                break;
             case NAG_FACEBOOK_SHARE:
                 Flush(false, 1);
                 Resource::FacebookRequestPublishPermissions();
                 AppMain::g_playerState.progress |= 1 << 16;
                 AppMain::g_playerState.dirty = true;
-                break;
-            case NAG_BOOSTS:
-                openBoosts = true;
-                GoToShop();
                 break;
             case NAG_OPTIONS:
                 Flush(false, 1);
@@ -789,26 +792,34 @@ void NagPage::OnRelease(Widget* widget) {
                 Resource::FacebookLogin(!(AppMain::g_playerState.progress & 1 << 16));
                 closeNext = true;
                 break;
-            case 44:
+            case NAG_44:
                 openBoosts = true;
                 GoToShop();
                 break;
-            case 45:
+            case NAG_LBP3:
                 Resource::OpenURL("http://uk.playstation.com/home/news/articles/detail/item747995/LittleBigPlanet-3-Meet-Sackboy/?smcid=sceapp_rsr_sb");
                 break;
-            case 46:
+            case NAG_LBP3 + 1:
                 Resource::OpenURL("http://uk.playstation.com/home/news/articles/detail/item712046/LittleBigPlanet-3-Introducing-your-heroes/?smcid=sceapp_rsr_gang");
                 break;
-            case 47:
+            case NAG_LBP3 + 2:
                 Resource::OpenURL("http://uk.playstation.com/ps4/games/detail/item711974/LittleBigPlanet%E2%84%A2-3/?smcid=sceapp_rsr_lbp");
                 break;
-            case 48:
+            case NAG_LBP3 + 3:
                 GoToStickerBook();
                 break;
-            case 49:
+            case NAG_LBP3_LAST:
                 Resource::OpenURL("https://secure.eu.playstation.com/registration/sign-up/?showInterests=true&sub_source=RSR_APP&interests=FAMILY&smcid=sceapp_rsr_email");
                 break;
             case NAG_WHATS_NEW:
+                GoToShop();
+                break;
+            case NAG_FREE_BOOSTS:
+            case NAG_AUTO_SHIELD:
+            case NAG_PACK_FOOTBALLER:
+            case NAG_PACK_HORSE_RIDER:
+            case NAG_PACK_CROC:
+                openPacks = true;
                 GoToShop();
                 break;
             case NAG_58:
@@ -827,7 +838,6 @@ void NagPage::OnRelease(Widget* widget) {
                 break;
             }
         }
-        }
     }
     if (kind >= NAG_MISSION_1 && kind <= NAG_MISSION_3) {
         Flush(false, 1);
@@ -839,24 +849,24 @@ void NagPage::OnRelease(Widget* widget) {
 void NagPage::RefreshNagPage() {
     textureChanged = true;
     switch (kind) {
-        case 46:
+        case NAG_LBP3 + 1:
             titleText->SetText(0x257);
             text->SetText(0x258);
             lowerText->SetText(0x259);
             break;
-        case 47:
+        case NAG_LBP3 + 2:
             titleText->SetText(0x25a);
             text->SetText(0x25b);
             lowerText->SetText(0x25c);
             break;
-        case 48:
+        case NAG_LBP3 + 3:
             titleText->SetText(0x25d);
             text->SetText(0x25e);
             lowerText->SetText(0x25f);
             buttons[0]->SetText(0x263);
             FitToText(buttons[0]);
             break;
-        case 49:
+        case NAG_LBP3_LAST:
             titleText->SetText(0x260);
             text->SetText(0x261);
             lowerText->SetText(0x262);
@@ -889,13 +899,13 @@ static inline void ShowMissionSkip(MissionWidgets& missions, int mission, bool s
 
 /** Shows everything that this kind of box has. */
 void NagPage::ActivateNag() {
-    if (kind == NAG_MISSION_3) {
+    if (kind == NAG_MISSION_1) {
         missions.titleLine.widget->SetVisible(true);
         missions.titleText.widget->SetVisible(true);
         missions.OnBeginEnter(missions.showFinished);
-        ShowMissionSkip(missions, 0, false);
+        ShowMissionSkip(missions, 0, true);
         ShowMissionSkip(missions, 1, false);
-        ShowMissionSkip(missions, 2, true);
+        ShowMissionSkip(missions, 2, false);
         missions.OnBeginEnter(0);
     } else if (kind == NAG_MISSION_2) {
         missions.titleLine.widget->SetVisible(true);
@@ -905,13 +915,13 @@ void NagPage::ActivateNag() {
         ShowMissionSkip(missions, 1, true);
         ShowMissionSkip(missions, 2, false);
         missions.OnBeginEnter(0);
-    } else if (kind == NAG_MISSION_1) {
+    } else if (kind == NAG_MISSION_3) {
         missions.titleLine.widget->SetVisible(true);
         missions.titleText.widget->SetVisible(true);
         missions.OnBeginEnter(missions.showFinished);
-        ShowMissionSkip(missions, 0, true);
+        ShowMissionSkip(missions, 0, false);
         ShowMissionSkip(missions, 1, false);
-        ShowMissionSkip(missions, 2, false);
+        ShowMissionSkip(missions, 2, true);
         missions.OnBeginEnter(0);
     }
     if (buttonCount > 0) {
@@ -973,12 +983,14 @@ void NagPage::ActivateNag() {
     }
     if (kind == NAG_58) {
         for (int i = 0; i < 4; i++) {
-            pictures[i]->SetScale(box.scale);
-            pictures[i]->SetVisible(true);
+            Widget* w = pictures[i];
+            w->SetScale(box.scale);
+            w->SetVisible(true);
         }
         for (int i = 0; i < 2; i++) {
-            boxes[i]->SetScale(box.scale);
-            boxes[i]->SetVisible(true);
+            Widget* w = boxes[i];
+            w->SetScale(box.scale);
+            w->SetVisible(true);
         }
     }
 }

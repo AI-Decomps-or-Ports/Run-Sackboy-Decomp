@@ -16,6 +16,7 @@ enum NagKind {
     NAG_ANALYTICS = 1,           /**< asks whether statistics may be sent */
     NAG_MORE_BUBBLES = 2,
     NAG_COSTUMES = 3,
+    NAG_5 = 5,
     NAG_SHIELD = 6,
     NAG_NEW_COSTUME = 7,
     NAG_FACEBOOK = 11,
@@ -40,6 +41,7 @@ enum NagKind {
     NAG_MEGA_CHEST = 40,
     NAG_42 = 42,
     NAG_FACEBOOK_REWARDS = 43,
+    NAG_44 = 44,
     NAG_LBP3 = 45,               /**< LittleBigPlanet 3, five pages */
     NAG_LBP3_LAST = 49,
     NAG_WHATS_NEW = 50,
