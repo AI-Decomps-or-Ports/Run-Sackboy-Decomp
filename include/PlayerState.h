@@ -110,7 +110,9 @@ struct PlayerState {
     UNKNOWN(0x557, 0x578);
     MissionState missions;       /* 0x578 */
     int playerLevel;             /* 0x5b4 */
-    UNKNOWN(0x5b8, 0xe10);
+    UNKNOWN(0x5b8, 0xdc0);
+    u8 upgradeLevel[5];          /* 0xdc0: glider, magnet, 2 unknown, jetpack; real length unknown */
+    UNKNOWN(0xdc5, 0xe10);
     u32 randomId;                /* 0xe10 */
     char deviceId[0x80];         /* 0xe14: a save game only loads on the device it was made on */
     UNKNOWN(0xe94, 0xed4);

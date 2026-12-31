@@ -181,14 +181,41 @@ public:
     int continuesUsed;           /* 0x3f4, a continue costs one Save-Me Heart more than this */
     int multiplier;              /* 0x3f8 */
     UNKNOWN(0x3fc, 0x41c);
-    /** The boosts offered when the run begins, drawn next to the start button. */
+
+    /** The boosts that can be bought in the first seconds of a run. */
     struct StartSpecials {
-        UNKNOWN(0x0, 0x84);
+        struct Slot {
+            UNKNOWN(0x0, 0x20);
+            int special;             /* 0x20 */
+            UNKNOWN(0x24, 0x30);
+        };
+        Slot slots[2];               /* 0x0 */
+        UNKNOWN(0x60, 0x68);
+        u32 slotState[2];            /* 0x68 */
+        int timer;                   /* 0x70 */
+        UNKNOWN(0x74, 0x84);
+        bool unknown84;              /* 0x84 */
+        int selected;                /* 0x88: the slot that was pressed, -1 for none */
+
         void Init();
+        /** Starts again with the same two boosts. */
+        void Restart() {
+            Slot oldSlots[2];
+            u32 oldState[2];
+            for (int i = 0; i < 2; i++) {
+                oldSlots[i] = slots[i];
+                oldState[i] = slotState[i];
+            }
+            Init();
+            for (int i = 0; i < 2; i++) {
+                slots[i] = oldSlots[i];
+                slotState[i] = oldState[i];
+            }
+            unknown84 = false;
+            timer = 0;
+            selected = -1;
+        }
     } startSpecials;             /* 0x41c */
-    bool unknown4a0;             /* 0x4a0 */
-    UNKNOWN(0x4a1, 0x4a4);
-    int specialPressed;          /* 0x4a4: which of the two offers was taken, or -1 */
     int unknown4a8;              /* 0x4a8 */
     bool isTutorialRun;          /* 0x4ac */
     int unknown4b0;              /* 0x4b0 */

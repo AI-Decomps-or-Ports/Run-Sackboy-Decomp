@@ -147,7 +147,7 @@ void Game::SetPaused(bool pause, bool showMenu) {
             }
         }
     }
-    unknown4a0 = false;
+    startSpecials.unknown84 = false;
     paused = pause;
 }
 
