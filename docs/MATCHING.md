@@ -49,6 +49,11 @@ What has been learned about how the original was written and compiled. Add to th
 - **Loop unswitching has a budget for the whole source file.** The original compiled `AppMain.cpp` and all menu pages as
   one file, so the later functions there have loops with a constant condition left inside, which the compiler moves out
   in our smaller files. `-mllvm -loop-unswitch-threshold=0` on such a file gives the original's form.
+  The budget is 100 and each duplicated loop takes its size away. It can also be used up in part:
+  `World::PropExistsInQueue` matches when 25 to 66 are left at that point (and `Prefab::FindProp` is one loop with the
+  test of `visibleOnly` inside, which compares the type as a `u16`). So another function of World.cpp has a loop that the
+  compiler duplicated, and ours has that loop written twice or in another form. To test a function, try limits from 15 to
+  90 with that option.
 - **`if (!call())`** gives `cmp #0; beq`, `if (call() == true)` gives `cmp #1; bne`. `cmp #0` on a flag right after branches
   join means that the variable is an `int`, not a `bool`.
 - **`!found && count < 4` and `count < 4 && !found`** come out differently (`eor #1; tst #1` against `tst; addeq`): try
