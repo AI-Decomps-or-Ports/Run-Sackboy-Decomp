@@ -14,8 +14,6 @@
 
 class PrimitiveBuffer;
 float g_feCameraOffset;
-void AudioStopMusic();
-void AudioSetMusicVolume(float volume);
 namespace AppMain {
 void LoadFeTex();
 bool TouchTestRect(const FVec2& position, const FVec2& size, FVec2* outPosition, bool allowRear);

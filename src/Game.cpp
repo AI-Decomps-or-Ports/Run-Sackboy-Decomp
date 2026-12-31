@@ -55,8 +55,6 @@ float GetTimeInSeconds(u64 time);
 void ResetTouches();
 }
 namespace AsyncFile { int GetPendingCount(); }
-void AudioStopMusic();
-void AudioSetMusicVolume(float volume);
 
 enum { SOUND_120 = 0x78 };
 

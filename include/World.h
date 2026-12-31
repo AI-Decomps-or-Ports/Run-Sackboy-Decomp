@@ -3,10 +3,10 @@
 #include <vector>
 
 #include "AnimBlend.h"
+#include "Audio.h"
 #include "BoxIntersection.h"
 #include "types.h"
 
-class AudioSource;
 class GenericModel;
 class LeaderboardManager;
 class Parallax;
@@ -296,8 +296,8 @@ struct World {
     Prop* creditsScoreboard;     /* 0x2610 */
     BubbleSequence bubbleSequence;  /* 0x2614 */
     NegativitronTutorial negativitronTutorial;  /* 0x2648 */
-    u32 startTextSoundId;        /* 0x267c */
-    AudioSource* startTextSound; /* 0x2680: only ours while its playId is startTextSoundId */
+    const AudioEffect* startTextEffect;  /* 0x267c: the sound that startTextSound plays for us */
+    AudioSource* startTextSound; /* 0x2680: only ours while it plays startTextEffect */
     void* boardSound;            /* 0x2684, probably */
     Credits credits;             /* 0x2688 */
     bool creditsLoaded;          /* 0x2694 */

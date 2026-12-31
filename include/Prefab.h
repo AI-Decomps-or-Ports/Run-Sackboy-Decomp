@@ -285,8 +285,8 @@ public:
     bool darkLight;          /* 0x8c: lit by the ambient light only */
     bool ripples;            /* 0x8d */
     bool isSticker;          /* 0x8e */
-    AudioSource* sound;      /* 0x90: only ours while its playId is soundId */
-    u32 soundId;             /* 0x94 */
+    AudioSource* sound;      /* 0x90: only ours while it plays soundEffect */
+    const AudioEffect* soundEffect;  /* 0x94 */
 
     Prop() {}
     ~Prop() {

@@ -12,9 +12,7 @@
 #include "Tether.h"
 #include "Texture.h"
 
-bool AudioStopMusic();
 namespace AsyncFile { void Init(); }
-namespace AudioFX { void Load(ID group); }
 namespace Resource {
 void PerformInitialLogins();
 u64 GetTime();

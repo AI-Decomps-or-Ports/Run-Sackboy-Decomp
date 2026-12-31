@@ -2,6 +2,7 @@
 /* What can be known of AppMain without the layout of the screens. The pages that a screen contains include this one, and
  * everything else includes AppMain.h. */
 #include "Analytics.h"
+#include "Audio.h"
 #include "AudioFX.h"
 #include "PlayerState.h"
 #include "types.h"
@@ -23,16 +24,6 @@ class Texture;
 class ToolTipManager;
 namespace Menu { class NagPage; struct Poppit; }
 namespace Particle { class Manager; }
-
-struct AudioManager {
-    static AudioManager g_audioManager;
-    void Init();
-    void Pause();
-    void Resume();
-    void SetMasterGain(float gain);
-    void Stop();
-    void Release();
-};
 
 namespace Resource {
 void IapRequestProductData();
@@ -69,11 +60,6 @@ void ShowSystemGenericIapError();
 }
 const char* GetLoc(int stringId, int locale);
 int FindLocale(const char* code, bool unknown1, bool unknown2);
-
-
-void AudioPauseMusic();
-void AudioResumeMusic();
-void AudioSetMusicVolume(float volume);
 
 namespace AppMain {
 enum FontStyle { FONT_STYLE_0, FONT_COUNT = 29 };
