@@ -389,13 +389,11 @@ inline int Pak::File::Seek(u32 offset, bool fromEnd) {
     if (!handle)
         return 0;
     if (inArchive) {
-        if (fromEnd)
-            position = end - offset - start;
-        else
-            position = offset;
+        position = fromEnd ? end - offset - start : offset;
+        u32 target = start + position;
         if (ownHandle)
-            return Obb_Seek(ownHandle, start + position, fromEnd ? SEEK_END : SEEK_SET);
-        return archive->file->Seek(start + position, false);
+            return Obb_Seek(ownHandle, target, fromEnd ? SEEK_END : SEEK_SET);
+        return archive->file->Seek(target, false);
     }
     if (fromEnd)
         position = end - offset - start;
