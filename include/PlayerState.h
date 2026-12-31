@@ -21,8 +21,11 @@ enum PurchaseFlag {
     PURCHASE_SANTA_COSTUME = 1 << 10
 };
 
-/** Bits of PlayerState::boostPurchases. */
-enum { PURCHASE_DOUBLE_BUBBLE = 1 << 1 };
+/** Bits of PlayerState::progress. */
+enum ProgressFlag {
+    PROGRESS_DOUBLE_BUBBLE = 1 << 1,   /**< bought */
+    PROGRESS_TUTORIAL_DONE = 1 << 2
+};
 
 /** Bits of PlayerState::flags. */
 enum PlayerFlag {
@@ -30,26 +33,81 @@ enum PlayerFlag {
     FLAG_COLLECTED_1000000_BUBBLES = 1 << 4
 };
 
-/** Everything that is saved about the player. */
-struct PlayerState {
-    UNKNOWN(0x0, 0x4);
-    u32 purchases;               /* 0x4, PurchaseFlag bits */
-    UNKNOWN(0x8, 0x1c);
-    u32 bubbles;                 /* 0x1c, probably the balance: AddBubbles raises it with the two counters below */
-    UNKNOWN(0x20, 0x24);
-    u32 bubblesCollected;        /* 0x24, probably the lifetime total: the 10,000 and 1,000,000 checks use it */
-    u32 bubblesCounter28;        /* 0x28, a third counter raised with them; meaning unknown */
-    UNKNOWN(0x2c, 0x3c);
-    u32 boostPurchases;          /* 0x3c, PURCHASE_DOUBLE_BUBBLE; other bits unknown */
-    u32 flags;                   /* 0x40, PlayerFlag bits */
-    UNKNOWN(0x44, 0xc0);
-    int counterC0;               /* 0xc0, only counts while it is 0 or more; meaning unknown */
-    UNKNOWN(0xc4, 0xf38);
-    int counterF38;              /* 0xf38, only counts while it is 0 or more; meaning unknown */
-    UNKNOWN(0xf3c, 0x10a0);
-    bool dirty;                  /* 0x10a0, something changed and has to be saved */
+/** Statistics that missions count. Most are kept twice: for the whole save game and for the current run. */
+enum PlayerStat {
+    STAT_BUBBLES_COLLECTED = 25,
+    STAT_BUBBLES_SPENT = 26,
+    STAT_MONEY_SPENT = 97,       /**< a float */
+    STAT_DAILY_PLAY_DAY = 99,
+    STAT_DAILY_PLAY_START = 100,
+    STAT_COUNT = 102,
+    STATE_STAT_COUNT = 13        /**< numbered -1, -2, ...: these describe the moment, for example the costume worn */
+};
 
+enum { COSTUME_COUNT = 13, COSTUME_PART_COUNT = 3 };
+
+/** Everything that is remembered about the player. The first SAVED_SIZE bytes are the save game. */
+struct PlayerState {
+    enum { VERSION = 45, SAVED_SIZE = 0xed4 };
+
+    u32 version;                 /* 0x0 */
+    u32 purchases;               /* 0x4, PurchaseFlag bits */
+    u8 season;                   /* 0x8: 0 none, 1 Christmas (it snows), 2 Valentine */
+    UNKNOWN(0x9, 0xc);
+    char keptOnReset[0x10];      /* 0xc: survives starting a new game, so probably settings */
+    u32 bubbles;                 /* 0x1c: the balance */
+    u32 bubblesSpent;            /* 0x20 */
+    u32 bubblesCollected;        /* 0x24: the lifetime total */
+    u32 bubblesCounter28;        /* 0x28, a third counter raised with them; meaning unknown */
+    int multiplier;              /* 0x2c: raised by completing missions */
+    int unknown30;               /* 0x30, starts at 1 */
+    int multiplierBonus;         /* 0x34 */
+    int unknown38;               /* 0x38, starts at -1 */
+    u32 progress;                /* 0x3c, ProgressFlag bits */
+    u32 flags;                   /* 0x40, PlayerFlag bits */
+    UNKNOWN(0x44, 0x5c);
+    int stats[99];               /* 0x5c, PlayerStat; negative ones are not counted */
+    int dailyPlayDay;            /* 0x1e8 */
+    int dailyPlayStart;          /* 0x1ec, in seconds since 1970 */
+    int stat101;                 /* 0x1f0 */
+    int stateStats[STATE_STAT_COUNT];  /* 0x1f4 */
+    UNKNOWN(0x228, 0x288);
+    int unknown288;              /* 0x288 */
+    UNKNOWN(0x28c, 0x434);
+    u32 hearts;                  /* 0x434: Save-Me Hearts */
+    int skipCount;               /* 0x438: missions skipped for bubbles, probably */
+    UNKNOWN(0x43c, 0x440);
+    u8 costumeWorn[COSTUME_PART_COUNT];  /* 0x440 */
+    UNKNOWN(0x443, 0x444);
+    u8 costumeOwned[COSTUME_COUNT];      /* 0x444: a bit for each part */
+    UNKNOWN(0x451, 0x484);
+    bool costumeBragged[COSTUME_COUNT];  /* 0x484: shared on Facebook */
+    UNKNOWN(0x491, 0x4c4);
+    u32 stickers[18];            /* 0x4c4, bits */
+    u32 specialStickers[1];      /* 0x50c, bits */
+    UNKNOWN(0x510, 0x556);
+    bool analyticsOn;            /* 0x556 */
+    UNKNOWN(0x557, 0x578);
+    MissionState missions;       /* 0x578 */
+    int playerLevel;             /* 0x5b4 */
+    UNKNOWN(0x5b8, 0xe10);
+    u32 randomId;                /* 0xe10 */
+    char deviceId[0x80];         /* 0xe14: a save game only loads on the device it was made on */
+    UNKNOWN(0xe94, 0xed4);
+    int runStats[STAT_COUNT];    /* 0xed4: the same statistics for this run */
+    int runStateStats[STATE_STAT_COUNT];  /* 0x106c */
+    bool dirty;                  /* 0x10a0: something changed and has to be saved */
+
+    void Reset();
+    bool LoadState();
+    bool SaveState();
     void AddBubbles(u32 amount);
+    void AddStickers(int count);
+    void AddMissionStat(int stat, int amount);
     void AddMissionStat(int stat, u32 amount);
-    void SaveState();
+    void AddMissionStat(int stat, float amount);
+    void SetMissionStat(int stat, int value);
+    void SetMissionStat(int stat, float value);
+    void AdvanceCompletedMissions();
+    void CheckStickerCounts();
 };

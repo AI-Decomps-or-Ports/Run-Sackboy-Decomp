@@ -94,7 +94,7 @@ void ImplicitRequestProductData() {
         Resource::IapRequestProductData();
 }
 
-bool OwnsDoubleBubble() { return (g_playerState.boostPurchases & PURCHASE_DOUBLE_BUBBLE) != 0; }
+bool OwnsDoubleBubble() { return (g_playerState.progress & PROGRESS_DOUBLE_BUBBLE) != 0; }
 bool OwnsFreeBoosts() { return (g_playerState.purchases & PURCHASE_FREE_BOOSTS) != 0; }
 bool OwnsMoreGoodies() { return (g_playerState.purchases & PURCHASE_MORE_GOODIES) != 0; }
 bool OwnsAutoShield() { return (g_playerState.purchases & PURCHASE_AUTO_SHIELD) != 0; }

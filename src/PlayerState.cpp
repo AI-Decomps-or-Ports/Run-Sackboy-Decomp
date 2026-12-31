@@ -5,10 +5,10 @@ void PlayerState::AddBubbles(u32 amount) {
     bubbles += amount;
     bubblesCollected += amount;
     bubblesCounter28 += amount;
-    if (counterF38 >= 0)
-        counterF38 += amount;
-    if (counterC0 >= 0) {
-        counterC0 += amount;
+    if (runStats[STAT_BUBBLES_COLLECTED] >= 0)
+        runStats[STAT_BUBBLES_COLLECTED] += amount;
+    if (stats[STAT_BUBBLES_COLLECTED] >= 0) {
+        stats[STAT_BUBBLES_COLLECTED] += amount;
         dirty = true;
     }
     AddMissionStat(25, amount);
