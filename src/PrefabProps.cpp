@@ -386,6 +386,138 @@ void Prefab::HideDangers() {
     }
 }
 
+/** After a prop was switched on or off, or was popped: starts what waits for that in its parent and in its children. */
+void Prefab::CheckIndirectTriggers(Prop* prop, bool activeChanged, bool visibleChanged) {
+    if (pending)
+        return;
+    bool appears = (prop->flags & PROP_FLAG_APPEARS) != 0;
+    bool active = prop->active;
+    bool visible = prop->visible;
+    if (appears)
+        visible &= active;
+    if (prop->parent >= 0) {
+        Prop* parent = &props[prop->parent];
+        if ((parent->flags & PROP_FLAG_ACTIVATE) && parent->activate->onKind) {
+            u16 kind = parent->activate->onKind;
+            const float* kindDelay = &parent->activate->onDelay;
+            if (parent->active) {
+                kind = parent->activate->offKind;
+                kindDelay = &parent->activate->offDelay;
+            }
+            bool fire = false;
+            float delay = 0.0f;
+            if (activeChanged == true) {
+                if (kind == TRIGGER_ANY_CHILD_ON && active) {
+                    fire = true;
+                    delay = *kindDelay;
+                    if (parent->flags & PROP_FLAG_APPEARS)
+                        CheckSpawnAppearParticle(parent, x);
+                }
+                if (kind == TRIGGER_ANY_CHILD_OFF && !active) {
+                    fire = true;
+                    delay = *kindDelay;
+                }
+                if (kind == TRIGGER_ALL_CHILDREN_ON && active && CheckChildActivateStateAll(parent, true)) {
+                    fire = true;
+                    delay = *kindDelay;
+                }
+                if (kind == TRIGGER_ALL_CHILDREN_OFF && !active && CheckChildActivateStateAll(parent, false)) {
+                    fire = true;
+                    delay = *kindDelay;
+                }
+                if (appears) {
+                    if (kind == TRIGGER_ANY_CHILD_VISIBLE && active) {
+                        fire = true;
+                        delay = *kindDelay;
+                    }
+                    if (kind == TRIGGER_ANY_CHILD_POPPED && !active) {
+                        fire = true;
+                        delay = *kindDelay;
+                    }
+                    if (kind == TRIGGER_ALL_CHILDREN_VISIBLE && active && CheckChildVisibleStateAll(parent, true)) {
+                        fire = true;
+                        delay = *kindDelay;
+                    }
+                    if (kind == TRIGGER_ALL_CHILDREN_POPPED && !active && CheckChildVisibleStateAll(parent, false)) {
+                        fire = true;
+                        delay = *kindDelay;
+                    }
+                }
+            }
+            if (visibleChanged == true) {
+                if (kind == TRIGGER_ANY_CHILD_VISIBLE && visible) {
+                    fire = true;
+                    delay = *kindDelay;
+                }
+                if (kind == TRIGGER_ANY_CHILD_POPPED && !visible) {
+                    fire = true;
+                    delay = *kindDelay;
+                }
+                if (kind == TRIGGER_ALL_CHILDREN_VISIBLE && visible && CheckChildVisibleStateAll(parent, true)) {
+                    fire = true;
+                    delay = *kindDelay;
+                }
+                if (kind == TRIGGER_ALL_CHILDREN_POPPED && !visible && CheckChildVisibleStateAll(parent, false)) {
+                    fire = true;
+                    delay = *kindDelay;
+                    CheckSpawnAppearParticle(parent, x);
+                }
+            }
+            if (fire == true) {
+                if (delay > 0.0f)
+                    parent->unknown74 = delay;
+                else
+                    ToggleActive(parent);
+            }
+        }
+    }
+    Prop* child;
+    for (int i = prop->firstChild; i != -1; i = child->nextSibling) {
+        child = &props[i];
+        if (!child->activate || !child->activate->onKind)
+            continue;
+        PrefabPropActivateData* activate = child->activate;
+        u16 kind = activate->onKind;
+        const float* kindDelay;
+        if (child->active) {
+            kindDelay = &activate->offDelay;
+            kind = activate->offKind;
+        } else {
+            kindDelay = &activate->onDelay;
+        }
+        bool fire = false;
+        float delay = 0.0f;
+        if (activeChanged == true) {
+            if (kind == TRIGGER_PARENT_ON && active) {
+                fire = true;
+                delay = *kindDelay;
+                if (child->flags & PROP_FLAG_APPEARS)
+                    CheckSpawnAppearParticle(child, x);
+            }
+            if (kind == TRIGGER_PARENT_OFF && !active) {
+                fire = true;
+                delay = *kindDelay;
+            }
+        }
+        if (visibleChanged == true) {
+            if (kind == TRIGGER_PARENT_VISIBLE && visible) {
+                fire = true;
+                delay = *kindDelay;
+            }
+            if (kind == TRIGGER_PARENT_POPPED && !visible) {
+                fire = true;
+                delay = *kindDelay;
+            }
+        }
+        if (fire == true) {
+            if (delay > 0.0f)
+                child->unknown74 = delay;
+            else
+                ToggleActive(child);
+        }
+    }
+}
+
 /** Switches a prop on or off. Some come off their parent then. */
 void Prefab::ToggleActive(Prop* prop) {
     if (pending)
