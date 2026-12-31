@@ -72,7 +72,7 @@ extern PrimitiveBuffer* g_pPrimBufferCopy;
 extern Texture *g_pParticleTex, *g_pHudTex0, *g_pRefractTex, *g_pLoadingBackTex, *g_pSplashTex;
 extern float g_nearZ, g_farZ;
 extern FVec3 g_lightdir, g_extrudedir;
-extern Matrix44 g_shadowBias;
+extern Vectormath::Aos::Matrix4 g_shadowBias;
 extern u32 g_frameOutCounter;
 extern int g_loadTip;
 
@@ -720,7 +720,7 @@ void SetCameraWobble(float wobble) { g_cameraWobble = wobble; }
 float GetCameraFov() { return g_fovY; }
 const Matrix44& GetView() { return g_view; }
 const Matrix44& GetProj() { return (const Matrix44&)g_proj; }
-const Matrix44& GetViewProj() { return g_viewproj; }
+const Matrix44& GetViewProj() { return *(const Matrix44*)&g_viewproj; }
 const FVec3& GetEyePos() { return g_eyePos; }
 const FVec3& GetEyeDir() { return g_eyeDir; }
 const FrustumClip& GetFrustumClip() { return g_frustumClip; }
@@ -739,8 +739,8 @@ void SetShadowSize(float halfWidth, float halfHeight) {
     g_shadowHalfY = halfHeight;
 }
 
-const Matrix44& GetLightViewProj() { return g_lightViewProj; }
-const Matrix44& GetShadowViewProj() { return g_shadowViewProj; }
+const Matrix44& GetLightViewProj() { return *(const Matrix44*)&g_lightViewProj; }
+const Matrix44& GetShadowViewProj() { return *(const Matrix44*)&g_shadowViewProj; }
 
 void SetCubeMap(const char* path) {
     delete g_pCubeMapTex;
@@ -1216,6 +1216,79 @@ bool Unproject(const FVec3& screenPosition, FVec3& outPoint) {
     return true;
 }
 
+/** Sets where the next model is, for all shaders: its matrix, and the light and the eye as they are for the model. */
+void SetModelMatrix(const Matrix44& matrix, float scale) {
+    using namespace Vectormath::Aos;
+    static Matrix4 s_world;
+    static Matrix4 s_scaledWorld;
+    static Matrix4 s_inverseWorld;
+    static Matrix4 s_shadow;
+    static Vector4 s_lightDir(0.0f, 0.0f, 0.0f, 0.0f);
+    static Vector4 s_extrudeDir(0.0f, 0.0f, 0.0f, 0.0f);
+    static Vector4 s_eyePos(0.0f, 0.0f, 0.0f, 0.0f);
+    static Vector4 s_eyeDir(0.0f, 0.0f, 0.0f, 0.0f);
+    s_world = Matrix4(matrix);
+    s_inverseWorld = OrthoInverse(s_world);
+    if (scale != 1.0f)
+        s_scaledWorld = Matrix4::Scale(scale) * s_world;
+    else
+        s_scaledWorld = s_world;
+    if (g_bShadowPass) {
+        g_worldviewproj = s_scaledWorld * g_lightViewProj;
+    } else {
+        g_worldviewproj = s_scaledWorld * g_viewproj;
+        s_shadow = s_scaledWorld * g_shadowViewProj;
+    }
+    s_lightDir = TransformDirection(s_inverseWorld, g_lightdir);
+    s_extrudeDir = s_lightDir * -10.0f;
+    s_eyePos = TransformPoint(s_inverseWorld, g_eyePos) * (1.0f / scale);
+    /* ORIGINAL BEHAVIOR: turns and moves the direction as if it were a point. */
+    s_eyeDir = TransformPoint(s_inverseWorld, g_eyeDir);
+    g_paramTable.Set(ParamTable::kWorld, &s_world);
+    g_paramTable.Set(ParamTable::kWorldViewProj, &g_worldviewproj);
+    g_paramTable.Set(ParamTable::kShadowViewProj, &s_shadow);
+    g_paramTable.Set(ParamTable::kShadowMap, g_pShadowBuffer);
+    g_paramTable.Set(ParamTable::kEyePos, &s_eyePos);
+    g_paramTable.Set(ParamTable::kEyeDir, &s_eyeDir);
+    g_paramTable.Set(ParamTable::kLightDir, &s_lightDir);
+    g_paramTable.Set(ParamTable::kExtrudeDir, &s_extrudeDir);
+}
+
+/** The same with a camera of its own. ORIGINAL BEHAVIOR: here the shaders get the matrix with the scale, and no direction of
+ *  the eye. */
+void SetModelMatrix(const Matrix44& matrix, const Matrix44& view, const Matrix44& projection, float scale) {
+    using namespace Vectormath::Aos;
+    static Matrix4 s_world;
+    static Matrix4 s_inverseWorld;
+    static Matrix4 s_shadow;
+    static Matrix4 s_viewProj;
+    static Vector4 s_lightDir(0.0f, 0.0f, 0.0f, 0.0f);
+    static Vector4 s_extrudeDir(0.0f, 0.0f, 0.0f, 0.0f);
+    static Vector4 s_eyePos(0.0f, 0.0f, 0.0f, 0.0f);
+    s_viewProj = Matrix4(view * projection);
+    s_world = Matrix4(matrix);
+    s_inverseWorld = OrthoInverse(s_world);
+    if (scale != 1.0f)
+        s_world = Matrix4::Scale(scale) * s_world;
+    if (g_bShadowPass) {
+        g_worldviewproj = s_world * g_lightViewProj;
+    } else {
+        g_worldviewproj = s_world * s_viewProj;
+        s_shadow = s_world * g_shadowViewProj;
+    }
+    s_lightDir = TransformDirection(s_inverseWorld, g_lightdir);
+    s_extrudeDir = s_lightDir * -10.0f;
+    s_eyePos = TransformPoint(s_inverseWorld, g_eyePos) * (1.0f / scale);
+    g_paramTable.Set(ParamTable::kWorld, &s_world);
+    g_paramTable.Set(ParamTable::kViewProj, &s_viewProj);
+    g_paramTable.Set(ParamTable::kWorldViewProj, &g_worldviewproj);
+    g_paramTable.Set(ParamTable::kShadowViewProj, &s_shadow);
+    g_paramTable.Set(ParamTable::kShadowMap, g_pShadowBuffer);
+    g_paramTable.Set(ParamTable::kEyePos, &s_eyePos);
+    g_paramTable.Set(ParamTable::kLightDir, &s_lightDir);
+    g_paramTable.Set(ParamTable::kExtrudeDir, &s_extrudeDir);
+}
+
 /** A small model that shows where a point is. */
 void DrawDebugLocator(const FVec3& position) {
     SetModelMatrix(Matrix44::Translation(position), 0.05f);
@@ -1372,7 +1445,7 @@ void SetLightDirection(const FVec3& direction, const FVec3& focus) {
     view.LookAt(focus + g_lightdir * 15.0f, focus, FVec3(0.0f, 1.0f, 0.0f));
     Matrix44 projection =
         Vectormath::Aos::Orthographic(-halfX, halfX, -halfY, halfY, 0.1f, 30.0f).ToMatrix44();
-    g_lightViewProj = view * projection;
+    g_lightViewProj = Vectormath::Aos::Matrix4(view * projection);
     g_shadowViewProj = g_lightViewProj * g_shadowBias;
 }
 
