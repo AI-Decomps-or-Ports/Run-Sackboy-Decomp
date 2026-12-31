@@ -152,9 +152,16 @@ struct PlayerState {
         int word = set >> 3;
         return ((stickers[word] >> ((set - (word << 3)) * 4)) & 0xf) == 0xf;
     }
-    bool HasSpecialStickerSet(int set) const {
+    u32 GetSpecialStickerSet(int set) const {
         int word = set >> 3;
-        return ((specialStickers[word] >> ((set - (word << 3)) * 4)) & 0xf) == 0xf;
+        return (specialStickers[word] >> ((set - (word << 3)) * 4)) & 0xf;
+    }
+    bool HasSpecialStickerSet(int set) const { return GetSpecialStickerSet(set) == 0xf; }
+    void ClearProgress(u32 flag) {
+        if (progress & flag) {
+            progress -= flag;
+            dirty = true;
+        }
     }
 
     int& RunStat(int stat) { return stat >= 0 ? runStats[stat] : runStateStats[~stat]; }

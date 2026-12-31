@@ -140,6 +140,15 @@ public:
     bool Init(Pak::File* file);
     static void UpdateAsync();
 
+    /** Chooses the layer of every mesh that has a text in its name. */
+    void SetLayer(const char* text, int layer) {
+        for (int i = 0; i < meshCount; i++) {
+            GenericMesh& mesh = meshes[i];
+            if (mesh.NameContains(text) == true)
+                mesh.layer = layer;
+        }
+    }
+
     /** Takes the model out of the list of those that are still loading. */
     void RemoveFromPending() {
         pending = false;

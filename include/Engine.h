@@ -1,5 +1,6 @@
 #pragma once
 /* The parts of the engine that the gameplay code uses. */
+#include "Analytics.h"
 #include "AsyncFile.h"
 #include "BufferObject.h"
 #include "Game.h"
@@ -55,6 +56,7 @@ inline float GetRange(float low, float high) { return (float)(Get() & 0x7fff) * 
 
 u32 StringCrc32(const char* text);
 const char* FindString(u32 hash);
+void InitAnimClip(AnimData& data, const char* file);
 int LoadAnimClip(AnimData& data, const char* path, AsyncFile::Priority priority);
 
 const char* GetLoc(int stringId, int locale);
@@ -112,6 +114,10 @@ bool GetEnableOffscreenRender();
 bool GetCreditsActive();
 bool GetTutorialActive();
 bool GetGameRunning();
+float GetLogicalWidth();
+bool GetGodModeEnabled();
+bool GetSpecialActive(int special);
+Analytics* GetAnalytics();
 void SetModelMatrix(const Matrix44& matrix, float scale);
 void SetDefaultLights();
 }

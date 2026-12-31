@@ -41,6 +41,8 @@ inline float Max(float a, float b) {
     return b;
 }
 inline float Min(float a, float b) { return a < b ? a : b; }
+inline float Abs(float value) { return value < 0.0f ? -value : value; }
+
 /** Four 0..255 numbers that stand for 0..1. */
 struct UBNVec4 {
     union {
@@ -74,7 +76,21 @@ struct Matrix44 {
     void LookAt(const FVec3& eye, const FVec3& target, const FVec3& up);
     void PointYAt(const FVec3& eye, const FVec3& target, const FVec3& up);
 
-    static Matrix44 Translation(const FVec3& position) {
+    /** The first three numbers of a row, for a direction or the position. */
+    FVec3 GetRow3(int i) const {
+        float32x4_t v = row[i];
+        return FVec3(v[0], v[1], v[2]);
+    }
+
+    static Matrix44 Identity() {
+        Matrix44 r;
+        r.row[0] = (float32x4_t){1.0f, 0.0f, 0.0f, 0.0f};
+        r.row[1] = (float32x4_t){0.0f, 1.0f, 0.0f, 0.0f};
+        r.row[2] = (float32x4_t){0.0f, 0.0f, 1.0f, 0.0f};
+        r.row[3] = (float32x4_t){0.0f, 0.0f, 0.0f, 1.0f};
+        return r;
+    }
+    static Matrix44 Translation(FVec3 position) {
         Matrix44 r;
         r.row[0] = (float32x4_t){1.0f, 0.0f, 0.0f, 0.0f};
         r.row[1] = (float32x4_t){0.0f, 1.0f, 0.0f, 0.0f};
@@ -89,6 +105,16 @@ struct Matrix44 {
         r.row[0] = (float32x4_t){c, 0.0f, -s, 0.0f};
         r.row[1] = (float32x4_t){0.0f, 1.0f, 0.0f, 0.0f};
         r.row[2] = (float32x4_t){s, 0.0f, c, 0.0f};
+        r.row[3] = (float32x4_t){0.0f, 0.0f, 0.0f, 1.0f};
+        return r;
+    }
+    static Matrix44 RotationZ(float radians) {
+        float s = sinf(radians);
+        float c = cosf(radians);
+        Matrix44 r;
+        r.row[0] = (float32x4_t){c, s, 0.0f, 0.0f};
+        r.row[1] = (float32x4_t){-s, c, 0.0f, 0.0f};
+        r.row[2] = (float32x4_t){0.0f, 0.0f, 1.0f, 0.0f};
         r.row[3] = (float32x4_t){0.0f, 0.0f, 0.0f, 1.0f};
         return r;
     }

@@ -148,6 +148,33 @@ public:
         subFrameScale = 1.0f / (float)(1 << shift);
     }
 
+    /** One frame further. At its end an animation starts again if it loops, or else stays there. */
+    void Advance(const AnimData& data, float deltaTime) {
+        if (from.clip != ANIM_CLIP_NONE) {
+            const AnimClip& clip = data.clips[from.clip];
+            int frameCount = clip.frameCount;
+            int shift = subFrameShift;
+            if (clip.loops)
+                from.ticks = (from.ticks + 1) % (frameCount << shift);
+            else if (from.ticks < (u32)((frameCount - 1) << shift))
+                from.ticks++;
+        }
+        if (to.clip != ANIM_CLIP_NONE) {
+            const AnimClip& clip = data.clips[to.clip];
+            int frameCount = clip.frameCount;
+            int shift = subFrameShift;
+            if (clip.loops)
+                to.ticks = (to.ticks + 1) % (frameCount << shift);
+            else if (to.ticks < (u32)((frameCount - 1) << shift))
+                to.ticks++;
+            else
+                finished = true;
+        }
+        blend += blendRate * deltaTime;
+        if (blend > 1.0f)
+            blend = 1.0f;
+    }
+
     /** Blends into an animation from its start. If it is playing already, that needs restart. */
     void SetClip(int clip, bool restart) {
         if (to.clip != clip || restart == true) {
