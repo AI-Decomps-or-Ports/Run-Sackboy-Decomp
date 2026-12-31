@@ -94,6 +94,7 @@ enum MenuColour {
     COLOUR_BLUE,                 /* a button */
     COLOUR_PINK,                 /* a button that is being pressed */
     COLOUR_SPECIAL = 2,          /* the buttons that skip a mission and take a reward */
+    COLOUR_ITEM = 5,             /* the panel of something in the shop */
     COLOUR_OFFER = 6             /* texts of a sale */
 };
 static inline const u32& Colour(MenuColour colour) { return g_menuColours.values[colour]; }

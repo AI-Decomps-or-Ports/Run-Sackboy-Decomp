@@ -62,11 +62,11 @@ struct PrefabQueue {
 
 struct CreditsLine {
     u16 unknown0;
-    u8 flags;               /* 0x2: bit 0 when text is the hash of a translated string */
+    u8 flags;               /* 0x2: bit 0 when it is a translated string */
     UNKNOWN(0x3, 0x4);
     union {
         u32 hash;
-        const char* text;
+        int text;           /* number of the string, put in its place by LoadCredits */
     };                      /* 0x4 */
 };
 
