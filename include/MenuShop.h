@@ -11,7 +11,6 @@
 extern float g_feCameraOffset;  /* of the main menu, moved by dragging in the shop */
 
 namespace AppMain {
-const char* GetBubbleProduct(u32 bubbles, int& outPack);
 }
 namespace Resource {
 const char* IapGetProductPriceString(int product);
@@ -548,6 +547,23 @@ static inline int GetSeparatorImage() {
     if (mark == MARK_COMMA_FROM_10000)
         image = 0x59;
     if (mark == MARK_DOT_FROM_10000)
+        image = 0x58;
+    return image;
+}
+
+/** The same, on the page that buys. */
+static inline int GetPurchaseSeparatorImage() {
+    int mark = GetCachedLocalesFormatDecMark();
+    int image = 0x59;
+    if (mark == MARK_DOT)
+        image = 0x58;
+    else if (mark == MARK_SPACE)
+        image = 0x57;
+    else if (mark == MARK_SPACE_FROM_10000)
+        image = 0x57;
+    else if (mark == MARK_COMMA_FROM_10000)
+        image = 0x59;
+    else if (mark == MARK_DOT_FROM_10000)
         image = 0x58;
     return image;
 }
