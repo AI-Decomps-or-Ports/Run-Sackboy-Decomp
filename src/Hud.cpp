@@ -1,5 +1,7 @@
 #include "Hud.h"
 
+#include <math.h>
+
 #include "PrimitiveBuffer.h"
 #include "Texture.h"
 
@@ -206,6 +208,179 @@ void Hud::AddPartialSprite(Image image, PrimitiveBuffer* buffer, float x, float 
                             FVec2(u1, v0), FVec2(u1, v1), FVec2(u0, v1), colour, colour, colour, colour);
         }
     }
+}
+
+/** ORIGINAL BEHAVIOR: unlike with the other functions, the size is not taken into account in the position. */
+void Hud::AddRotatedPartialSprite(Image image, PrimitiveBuffer* buffer, float x, float y, float scale, float angle,
+                                  float width, float height, float partX, float partY, u32 colour) {
+    Texture* texture = GetTexture(image);
+    if (texture) {
+        const SubImage* subImage = texture->GetSubImage(GetTextureImageIndex(image));
+        if (subImage) {
+            float texelU = subImage->recipTextureWidth;
+            float texelV = subImage->recipTextureHeight;
+            float imageX = subImage->x + partX;
+            float imageY = subImage->y + partY;
+            float sine = sinf(-angle);
+            float cosine = cosf(angle);
+            buffer->SetTexture(texture);
+            float scaledWidth = scale * width;
+            float scaledHeight = scale * height;
+            float right = scaledWidth * 0.5f;
+            float bottom = scaledHeight * 0.5f;
+            float centreX = x - width * 0.5f + right;
+            float centreY = y - height * 0.5f + bottom;
+            float left = -right;
+            float top = -bottom;
+            FVec2 p0(centreX + (left * cosine + top * sine), centreY + (right * sine + top * cosine));
+            FVec2 p1(centreX + (right * cosine + top * sine), centreY + (left * sine + top * cosine));
+            FVec2 p2(centreX + (right * cosine + bottom * sine), centreY + (left * sine + bottom * cosine));
+            FVec2 p3(centreX + (left * cosine + bottom * sine), centreY + (right * sine + bottom * cosine));
+            float u0 = texelU * imageX;
+            float v0 = texelV * imageY;
+            float u1 = texelU * (imageX + width);
+            float v1 = texelV * (imageY + height);
+            buffer->AddQuad(p0, p1, p2, p3, FVec2(u0, v0), FVec2(u1, v0), FVec2(u1, v1),
+                            FVec2(u0, v1), colour, colour, colour, colour);
+        }
+    }
+}
+
+/** Turns the picture around its middle. The angle is in radians. */
+void Hud::AddRotatedSprite(Image image, PrimitiveBuffer* buffer, float x, float y, float scale, float angle,
+                           u32 colour, int flip) {
+    Texture* texture = GetTexture(image);
+    if (texture) {
+        const SubImage* subImage = texture->GetSubImage(GetTextureImageIndex(image));
+        if (subImage) {
+            float texelU = subImage->recipTextureWidth;
+            float texelV = subImage->recipTextureHeight;
+            float imageX = subImage->x;
+            float imageY = subImage->y;
+            float width = subImage->width;
+            float height = subImage->height;
+            float sine = sinf(-angle);
+            float cosine = cosf(angle);
+            buffer->SetTexture(texture);
+            float scaledWidth = width * scale;
+            float scaledHeight = height * scale;
+            float right = scaledWidth * 0.5f;
+            float bottom = scaledHeight * 0.5f;
+            float centreX = x + (1.0f - scale) * 0.5f * width + right;
+            float centreY = y + (1.0f - scale) * 0.5f * height + bottom;
+            float left = -right;
+            float top = -bottom;
+            FVec2 p0(centreX + (left * cosine + top * sine), centreY + (right * sine + top * cosine));
+            FVec2 p1(centreX + (right * cosine + top * sine), centreY + (left * sine + top * cosine));
+            FVec2 p2(centreX + (right * cosine + bottom * sine), centreY + (bottom * cosine + left * sine));
+            FVec2 p3(centreX + (bottom * sine + left * cosine), centreY + (right * sine + bottom * cosine));
+            float u0 = texelU * imageX;
+            float v0 = texelV * imageY;
+            float u1 = texelU * (imageX + width);
+            float v1 = texelV * (imageY + height);
+            float leftU = (flip & FLIP_HORIZONTAL) == 0 ? u0 : u1;
+            float topV = (flip & FLIP_VERTICAL) == 0 ? v0 : v1;
+            float rightU = (flip & FLIP_HORIZONTAL) == 0 ? u1 : u0;
+            float bottomV = (flip & FLIP_VERTICAL) == 0 ? v1 : v0;
+            buffer->AddQuad(p0, p1, p2, p3, FVec2(leftU, topV), FVec2(rightU, topV), FVec2(rightU, bottomV),
+                            FVec2(leftU, bottomV), colour, colour, colour, colour);
+        }
+    }
+}
+
+void Hud::AddRotatedSprite(Texture* texture, PrimitiveBuffer* buffer, float x, float y, float scale, float angle,
+                           u32 colour, int flip) {
+    float width = texture->GetWidth();
+    float height = texture->GetHeight();
+    float sine = sinf(-angle);
+    float cosine = cosf(angle);
+    buffer->SetTexture(texture);
+    float scaledWidth = width * scale;
+    float scaledHeight = height * scale;
+    float right = scaledWidth * 0.5f;
+    float bottom = scaledHeight * 0.5f;
+    float centreX = x + (1.0f - scale) * 0.5f * width + right;
+    float centreY = y + (1.0f - scale) * 0.5f * height + bottom;
+    float left = -right;
+    float top = -bottom;
+    FVec2 p0(centreX + (left * cosine + top * sine), centreY + (right * sine + top * cosine));
+    FVec2 p1(centreX + (right * cosine + top * sine), centreY + (left * sine + top * cosine));
+    FVec2 p2(centreX + (right * cosine + bottom * sine), centreY + (bottom * cosine + left * sine));
+    FVec2 p3(centreX + (bottom * sine + left * cosine), centreY + (right * sine + bottom * cosine));
+    float leftU = (flip & FLIP_HORIZONTAL) == 0 ? 0.0f : 1.0f;
+    float topV = (flip & FLIP_VERTICAL) == 0 ? 0.0f : 1.0f;
+    float rightU = (flip & FLIP_HORIZONTAL) == 0 ? 1.0f : 0.0f;
+    float bottomV = (flip & FLIP_VERTICAL) == 0 ? 1.0f : 0.0f;
+    buffer->AddQuad(p0, p1, p2, p3, FVec2(leftU, topV), FVec2(rightU, topV), FVec2(rightU, bottomV),
+                    FVec2(leftU, bottomV), colour, colour, colour, colour);
+}
+
+void Hud::AddRotatedSpriteClip(Image image, PrimitiveBuffer* buffer, float x, float y, float scale, float angle,
+                               u32 colour, int flip) {
+    Texture* texture = GetTexture(image);
+    if (texture) {
+        const SubImage* subImage = texture->GetSubImage(GetTextureImageIndex(image));
+        if (subImage) {
+            float texelU = subImage->recipTextureWidth;
+            float texelV = subImage->recipTextureHeight;
+            float imageX = subImage->x;
+            float imageY = subImage->y;
+            float width = subImage->width;
+            float height = subImage->height;
+            float sine = sinf(-angle);
+            float cosine = cosf(angle);
+            buffer->SetTexture(texture);
+            float scaledWidth = width * scale;
+            float scaledHeight = height * scale;
+            float right = scaledWidth * 0.5f;
+            float bottom = scaledHeight * 0.5f;
+            float centreX = x + (1.0f - scale) * 0.5f * width + right;
+            float centreY = y + (1.0f - scale) * 0.5f * height + bottom;
+            float left = -right;
+            float top = -bottom;
+            FVec2 p0(centreX + (left * cosine + top * sine), centreY + (right * sine + top * cosine));
+            FVec2 p1(centreX + (right * cosine + top * sine), centreY + (left * sine + top * cosine));
+            FVec2 p2(centreX + (right * cosine + bottom * sine), centreY + (bottom * cosine + left * sine));
+            FVec2 p3(centreX + (bottom * sine + left * cosine), centreY + (right * sine + bottom * cosine));
+            float u0 = texelU * imageX;
+            float v0 = texelV * imageY;
+            float u1 = texelU * (imageX + width);
+            float v1 = texelV * (imageY + height);
+            float leftU = (flip & FLIP_HORIZONTAL) == 0 ? u0 : u1;
+            float topV = (flip & FLIP_VERTICAL) == 0 ? v0 : v1;
+            float rightU = (flip & FLIP_HORIZONTAL) == 0 ? u1 : u0;
+            float bottomV = (flip & FLIP_VERTICAL) == 0 ? v1 : v0;
+            buffer->AddQuadClip(p0, p1, p2, p3, FVec2(leftU, topV), FVec2(rightU, topV), FVec2(rightU, bottomV),
+                                FVec2(leftU, bottomV), colour);
+        }
+    }
+}
+
+void Hud::AddRotatedSpriteClip(Texture* texture, PrimitiveBuffer* buffer, float x, float y, float scale, float angle,
+                               u32 colour, int flip) {
+    float width = texture->GetWidth();
+    float height = texture->GetHeight();
+    float sine = sinf(-angle);
+    float cosine = cosf(angle);
+    buffer->SetTexture(texture);
+    float scaledWidth = width * scale;
+    float scaledHeight = height * scale;
+    float right = scaledWidth * 0.5f;
+    float bottom = scaledHeight * 0.5f;
+    float centreX = x + (1.0f - scale) * 0.5f * width + right;
+    float centreY = y + (1.0f - scale) * 0.5f * height + bottom;
+    float left = -right;
+    float top = -bottom;
+    FVec2 p0(centreX + (left * cosine + top * sine), centreY + (right * sine + top * cosine));
+    FVec2 p1(centreX + (right * cosine + top * sine), centreY + (left * sine + top * cosine));
+    FVec2 p2(centreX + (right * cosine + bottom * sine), centreY + (bottom * cosine + left * sine));
+    FVec2 p3(centreX + (bottom * sine + left * cosine), centreY + (right * sine + bottom * cosine));
+    float leftU = (flip & FLIP_HORIZONTAL) == 0 ? 0.0f : 1.0f;
+    float topV = (flip & FLIP_VERTICAL) == 0 ? 0.0f : 1.0f;
+    float rightU = (flip & FLIP_HORIZONTAL) == 0 ? 1.0f : 0.0f;
+    float bottomV = (flip & FLIP_VERTICAL) == 0 ? 1.0f : 0.0f;
+    buffer->AddQuadClip(p0, p1, p2, p3, FVec2(leftU, topV), FVec2(rightU, topV), FVec2(rightU, bottomV),
+                        FVec2(leftU, bottomV), colour);
 }
 
 void Hud::AddStretchSpriteClip(Image image, PrimitiveBuffer* buffer, float x, float y, float width, float height,
