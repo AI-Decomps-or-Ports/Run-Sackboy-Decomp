@@ -71,6 +71,8 @@ void ToolTipManager::Render(PrimitiveBuffer* buffer) {
     int stitchesInPicture = (int)(Hud::GetImageWidth((Hud::Image)209) / 13.0f);
     float recipWidth = image->recipTextureWidth;
     float recipHeight = image->recipTextureHeight;
+    float recipWidth = image->recipTextureWidth;
+    float recipHeight = image->recipTextureHeight;
     float imageX = image->x;
     float imageY = image->y;
     float stitchY = bottom - 5.0f;

@@ -141,8 +141,8 @@ void GameConfig::Init() {
             memcpy(&g_advertCatalog, data, sizeof(g_advertCatalog));
         CheckAdvertDownloadState();
         delete[] data;
-        CheckAdvertLocale();
     }
+    CheckAdvertLocale();
 }
 
 /** Starts from the settings of the last download. ORIGINAL BEHAVIOR: a file from another device is not freed. */
