@@ -7,10 +7,10 @@
 struct FrustumClip {
     FVec4 planes[6];     /* top, bottom, left, right, near, far */
 
-    inline void Init(const Matrix44& viewProjection);
+    void Init(const Matrix44& viewProjection);
 };
 
-void FrustumClip::Init(const Matrix44& viewProjection) {
+EMIT inline void FrustumClip::Init(const Matrix44& viewProjection) {
     const float (*m)[4] = viewProjection.m;
     planes[3].x = m[0][3] - m[0][0];
     planes[3].y = m[1][3] - m[1][0];
@@ -39,9 +39,6 @@ void FrustumClip::Init(const Matrix44& viewProjection) {
     for (int i = 0; i < 6; i++) {
         FVec4& plane = planes[i];
         float length = sqrtf(plane.x * plane.x + plane.y * plane.y + plane.z * plane.z);
-        plane.x /= length;
-        plane.y /= length;
-        plane.z /= length;
-        plane.w /= length;
+        plane = FVec4(plane.x / length, plane.y / length, plane.z / length, plane.w / length);
     }
 }
