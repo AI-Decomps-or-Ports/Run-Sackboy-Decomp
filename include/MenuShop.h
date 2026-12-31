@@ -63,7 +63,7 @@ struct ShopItems : Page {
     float arrowAlphas[4];        /* 0x648: in the order of the arrows */
     float arrowAngle;            /* 0x658 */
     char upgradeStrings[3][128]; /* 0x65c */
-    char upperLine[32];          /* 0x7dc: a text cut into two lines */
+    char upperLine[32];          /* 0x7dc: a text cut into two lines, not shown anywhere */
     char lowerLine[32];          /* 0x7fc */
     char chestStrings[2][20];    /* 0x81c */
     Widget* chestCounts[2];      /* 0x844: how many chests of each kind are waiting to be opened */
@@ -78,6 +78,338 @@ struct ShopItems : Page {
     void Layout();
     void SetItemCostString(int item, const char* text, bool withPicture);
 };
+
+template <u32 COUNT, bool UNKNOWN_CHOICE, int PAGES>
+ShopItems<COUNT, UNKNOWN_CHOICE, PAGES>::ShopItems(Hud::Image image) {
+    upperLine[0] = 0;
+    lowerLine[0] = 0;
+    for (u32 i = 0; i < 4; i++)
+        arrowAlphas[i] = 0;
+
+    float halfWidth = AppMain::GetLogicalWidth() * 0.5f;
+    float y = AppMain::GetLogicalHeight() * 0.5f;
+    float screenWidth = AppMain::GetLogicalWidth();
+    float screenHeight = AppMain::GetLogicalHeight();
+    Widget* w = AddImage((Hud::Image)189, FVec2(200.0f, 300.0f), -1, TRANSITION_FROM_TOP);
+    w->SetRotation(180.0f);
+    w->SetAnchor(ANCHOR_RELATIVE_X);
+    w->align = ALIGN_CENTRE_X | ALIGN_BOTTOM;
+    upArrow = w;
+    w = AddImage((Hud::Image)189, FVec2(200.0f, 400.0f), -1, TRANSITION_FROM_BOTTOM);
+    w->SetAnchor(ANCHOR_RELATIVE_X);
+    w->align = ALIGN_CENTRE_X;
+    downArrow = w;
+    w = AddImage((Hud::Image)189, FVec2(100.0f, 350.0f), -1, TRANSITION_FROM_LEFT);
+    w->SetRotation(90.0f);
+    w->SetAnchor(ANCHOR_RELATIVE_X);
+    w->align = ALIGN_CENTRE;
+    leftArrow = w;
+    w = AddImage((Hud::Image)189, FVec2(100.0f, 350.0f), -1, TRANSITION_FROM_RIGHT);
+    w->SetRotation(270.0f);
+    w->SetAnchor(ANCHOR_RELATIVE_X);
+    w->align = ALIGN_CENTRE;
+    rightArrow = w;
+
+    float centreX = screenWidth - 232.0f;
+    float bottom = screenHeight - 64.0f;
+    w = AddText(FVec2(centreX - 184.0f + 8.0f, 54.0f), 1.0f, 179, TRANSITION_FADE);
+    w->SetFont(12);
+    titleText = w;
+    AddImage((Hud::Image)112, FVec2(centreX, 110.0f), -1, TRANSITION_FADE);
+    AddImage((Hud::Image)113, FVec2(centreX, 115.0f), -1, TRANSITION_FADE);
+    AddImage((Hud::Image)112, FVec2(centreX, bottom), -1, TRANSITION_FADE);
+    w = AddButton((Hud::Image)61, FVec2(screenWidth - 26.0f, 26.0f), -1, TRANSITION_FADE, (Hud::Image)0);
+    w->SetImage((Hud::Image)62, 1);
+    w->SetAnchor(ANCHOR_RIGHT);
+    w->SetFlag(WIDGET_BACK_BUTTON);
+    w->sound = 2;
+    backButton = w;
+    stash.Init(this, 10.0f, 0.0f, 0);
+
+    for (u32 i = 0; i < 2; i++) {
+        w = AddImage((Hud::Image)196, FVec2(0.0f, 0.0f), -1, TRANSITION_FADE);
+        w->transition = 0;
+        w->SetFont(21);
+        w->textPlacement = TEXT_CENTRE;
+        w->SetTextAlign(ALIGN_CENTRE);
+        w->align = ALIGN_CENTRE;
+        chestCounts[i] = w;
+    }
+
+    float usedWidth = halfWidth * 0.8f;
+    float right = (screenWidth - usedWidth) * 0.5f + 384.0f;
+    float itemWidth = (960.0f - usedWidth) * 0.5f - 50.0f;
+    for (u32 i = 0; i < COUNT; i++) {
+        ShopItem& item = items[i];
+        item.hasCost = true;
+        item.visible = true;
+
+        w = AddImage(image, FVec2(right - (itemWidth - 100.0f), y + 100.0f), -1, TRANSITION_FADE);
+        w->transition = 0;
+        w->SetAnchor(ANCHOR_RELATIVE_X | ANCHOR_RELATIVE_WIDTH);
+        w->align = ALIGN_CENTRE;
+        w->SetFont(15);
+        w->textPlacement = TEXT_CENTRE;
+        w->SetTextAlign(ALIGN_RIGHT);
+        w->textOffset = FVec2(-5.0f, 54.0f);
+        item.image = w;
+
+        w = AddText(FVec2(right - (itemWidth - 150.0f), y + 100.0f), 1.0f, "Item description", TRANSITION_FADE);
+        w->SetFont(19);
+        w->transition = 0;
+        w->SetAnchor(ANCHOR_RELATIVE_X | ANCHOR_RELATIVE_WIDTH);
+        w->SetTextAlign(ALIGN_RIGHT | ALIGN_CENTRE_Y);
+        w->textColour = COLOUR_WHITE;
+        item.titleText = w;
+
+        w = AddBox(FVec2(itemWidth - 120.0f + right, y + 100.0f + 4.0f), FVec2(100.0f, 40.0f), "", 0);
+        w->SetBorder((Hud::Image)7);
+        w->SetAnchor(ANCHOR_RELATIVE_X | ANCHOR_RELATIVE_WIDTH);
+        w->SetFlag(WIDGET_TOUCH_BOX);
+        w->align = ALIGN_RIGHT | ALIGN_CENTRE_Y;
+        item.costBox = w;
+
+        w = AddText(FVec2(itemWidth - 120.0f + right, y + 100.0f + 4.0f), 1.0f, 134, 0);
+        w->SetFont(10);
+        w->SetAnchor(ANCHOR_RELATIVE_X | ANCHOR_RELATIVE_WIDTH);
+        w->textPlacement = TEXT_CENTRE;
+        w->SetTextAlign(ALIGN_RIGHT | ALIGN_CENTRE_Y);
+        w->textColour = COLOUR_WHITE;
+        item.costText = w;
+
+        w = AddBox(FVec2(right - itemWidth, y), FVec2(100.0f, 30.0f), "", 0);
+        w->SetBorder((Hud::Image)121, 15.0f);
+        w->SetText(0x166);
+        w->textPlacement = TEXT_CENTRE;
+        w->SetTextAlign(ALIGN_CENTRE);
+        w->align = ALIGN_BOTTOM;
+        item.saleBox = w;
+
+        item.ribbon = AddImage((Hud::Image)122, FVec2(right - itemWidth, y), -1, TRANSITION_GROW);
+
+        w = AddBox(FVec2(right - itemWidth, y), FVec2(itemWidth - 60.0f, 200.0f), 0, TRANSITION_FADE);
+        w->SetAnchor(ANCHOR_RELATIVE_X);
+        w->SetBorder((Hud::Image)10);
+        w->SetFlag(WIDGET_TOUCH_BOX);
+        w->SetFlag(WIDGET_BUTTON);
+        item.back = w;
+        w->colour = i >= 7 && i < 13 ? Colour(COLOUR_OFFER) : Colour(COLOUR_ITEM);
+
+        w = AddImage((Hud::Image)15, FVec2((itemWidth - 60.0f) * 0.5f + (right - itemWidth), y + 100.0f), -1, 0);
+        w->align = ALIGN_CENTRE;
+        w->SetVisible(false);
+        item.soldImage = w;
+        MoveToTop(item.titleText);
+        y += 200.0f;
+    }
+
+    for (u32 i = 0; i < 5; i++)
+        bubbleImages[i] = AddImage((Hud::Image)65, FVec2(itemWidth - 120.0f + right, y + 100.0f + 4.0f), -1, TRANSITION_FADE);
+    for (u32 i = 0; i < 3; i++) {
+        w = AddText(FVec2(0.0f, 0.0f), 1.0f, 0x13e, 0);
+        w->SetFont(15);
+        w->SetRotation(-10.0f);
+        w->align = ALIGN_CENTRE;
+        w->SetTextAlign(ALIGN_CENTRE);
+        w->textPlacement = TEXT_CENTRE;
+        upgradeTexts[i] = w;
+        upgradeImages[i] = AddImage((Hud::Image)232, FVec2(500.0f, i * 50.0f), -1, TRANSITION_FADE);
+    }
+
+    w = AddSlider(FVec2(centreX - 184.0f, 120.0f), FVec2(centreX + 184.0f, bottom));
+    w->transition = 0;
+    w->SetAnchor(ANCHOR_STRETCH_X | ANCHOR_STRETCH_Y);
+    w->SetFlag(WIDGET_CLAMP_X);
+    w->SetFlag(WIDGET_SCROLL_X, false);
+    w->SetFlag(WIDGET_SWIPER_X);
+    w->SetFlag(WIDGET_SCROLL_Y);
+    w->SetFlag(WIDGET_SWIPER_Y, false);
+    w->pageThreshold = FVec2(0.2f, 0.2f);
+    w->pageSpring = 0.25f;
+    w->itemFarScale = 1.0f;
+    w->pageCountX = PAGES;
+    slider = w;
+    for (u32 i = 0; i < COUNT; i++) {
+        slider->AddSliderItem(items[i].saleBox);
+        slider->AddSliderItem(items[i].ribbon);
+        slider->AddSliderItem(items[i].titleText);
+        slider->AddSliderItem(items[i].costText);
+        slider->AddSliderItem(items[i].costBox);
+        slider->AddSliderItem(items[i].image);
+        slider->AddSliderItem(items[i].soldImage);
+        slider->AddSliderItem(items[i].back);
+    }
+    for (u32 i = 0; i < 5; i++)
+        slider->AddSliderItem(bubbleImages[i]);
+    for (u32 i = 0; i < 2; i++)
+        slider->AddSliderItem(chestCounts[i]);
+    for (u32 i = 0; i < 3; i++) {
+        items[i + 13].ribbon->SetImage((Hud::Image)123);
+        slider->AddSliderItem(upgradeTexts[i]);
+        slider->AddSliderItem(upgradeImages[i]);
+    }
+    Layout();
+    strcpy(name, "shopitems");
+}
+
+/** Puts everything in its place: a page for each kind of thing, and in it one item below the other. */
+template <u32 COUNT, bool UNKNOWN_CHOICE, int PAGES>
+void ShopItems<COUNT, UNKNOWN_CHOICE, PAGES>::Layout() {
+    static bool bFirstTime = true;
+    const float ROW = 208.0f;
+    const float COLUMN = 1.1f;
+    backButton->SetPosition(FVec2(AppMain::GetLogicalWidth() - 16.0f - 37.0f, 50.0f));
+
+    float left = slider->position.x;
+    float right = left + slider->size.x;
+    float top = slider->position.y + ROW;
+    float width = right - left;
+    float centre = left + ((left + right) * 0.5f - left);
+    float x = centre;
+    float y = top;
+    for (u32 i = 0; i < COUNT; i++) {
+        ShopItem& item = items[i];
+        item.back->SetSize(FVec2(width, 200.0f));
+        item.saleBox->SetScale(1.0f);
+        item.back->SetScale(1.0f);
+        item.soldImage->SetScale(1.0f);
+        item.ribbon->SetScale(1.0f);
+        item.titleText->SetScale(1.0f);
+        item.image->SetScale(1.0f);
+        item.costText->SetScale(1.0f);
+        item.costBox->SetScale(1.0f);
+        item.saleBox->SetVisible(item.visible);
+        item.back->SetVisible(item.visible);
+        item.ribbon->SetVisible(item.visible);
+        item.titleText->SetVisible(item.visible);
+        item.image->SetVisible(item.visible);
+        item.costText->SetVisible(item.visible);
+        item.costBox->SetVisible(item.visible);
+        if (!item.visible)
+            continue;
+        if (!item.hasCost)
+            item.costText->SetVisible(false);
+        item.back->align = ALIGN_CENTRE;
+        item.image->align = ALIGN_CENTRE;
+        item.image->SetTextAlign(ALIGN_CENTRE_Y);
+        item.titleText->SetTextAlign(ALIGN_CENTRE);
+        item.ribbon->SetPosition(FVec2(width * 0.0f + x, y + 35.0f));
+        item.back->SetPosition(FVec2(width * 0.0f + x, y));
+        item.soldImage->SetPosition(item.back->GetPosition());
+        item.image->SetPosition(item.back->GetPosition() + FVec2(-100.0f, -12.0f));
+        item.costText->SetPosition(item.back->GetPosition() + FVec2(item.back->size.x * 0.5f - 32.0f, item.back->size.y * 0.5f - 34.0f));
+        item.costBox->SetPosition(item.back->GetPosition() + FVec2(item.back->size.x * 0.5f - 19.0f, item.back->size.y * 0.5f - 34.0f));
+        item.saleBox->SetPosition(FVec2(item.back->position.x - item.back->size.x * 0.5f + 17.0f, item.costBox->position.y + 20.0f));
+        if (bFirstTime) {
+            item.titleY = y - 16.0f;
+            item.titleText->SetPosition(FVec2(item.costText->position.x - 96.0f, y - 16.0f));
+        }
+        y += ROW;
+        switch (i) {
+            case 6:
+                x = width * COLUMN + centre;
+                y = top;
+                break;
+            case 12:
+                x = width * 2.0f * COLUMN + centre;
+                y = top;
+                break;
+            case 15:
+                x = width * 3.0f * COLUMN + centre;
+                y = top;
+                break;
+            case 17:
+                x = width * 4.0f * COLUMN + centre;
+                y = top;
+                break;
+        }
+    }
+
+    for (u32 i = 0; i < 3; i++) {
+        ShopItem& item = items[i + 13];
+        item.saleBox->SetText(upgradeStrings[i]);
+        Widget* w = item.saleBox;
+        w->SetWidth(w->textSize.x + 40.0f);
+        w->textOffset.x = 4.0f;
+        item.titleText->SetFont(7);
+        item.titleText->SetScale(0.75f);
+        item.back->SetSize(FVec2(width, 200.0f));
+        item.back->SetPosition(FVec2(width * 2.0f * COLUMN + centre + 0.0f, top + i * ROW));
+        item.costText->SetPosition(item.back->GetPosition() + FVec2(item.back->size.x * 0.5f - 55.0f, item.back->size.y * 0.5f - 20.0f));
+        item.costBox->SetPosition(item.back->GetPosition() + FVec2(item.back->size.x * 0.5f - 39.0f, item.back->size.y * 0.5f - 34.0f));
+        bubbleImages[i]->SetPosition(item.back->GetPosition() + FVec2(item.back->size.x * 0.5f - 39.0f, item.back->size.y * 0.5f - 34.0f));
+        item.titleText->SetPosition(item.back->GetPosition() + FVec2(-40.0f, 48.0f));
+        item.saleBox->SetPosition(FVec2(item.back->position.x - item.back->size.x * 0.5f + 17.0f, item.costText->position.y + 7.0f));
+        if (i == 2) {
+            item.image->SetPosition(item.back->GetPosition() + FVec2(width * -0.5f + 10.0f, -25.0f));
+            item.image->align = ALIGN_CENTRE_Y;
+        } else {
+            item.image->SetPosition(item.back->GetPosition() + FVec2(i == 1 ? -98.0f : -108.0f, -20.0f));
+        }
+        upgradeImages[i]->SetPosition(item.back->GetPosition() + FVec2(108.0f, -10.0f));
+        upgradeTexts[i]->SetPosition(upgradeImages[i]->GetPosition() + FVec2(0.0f, upgradeImages[i]->size.y * -0.5f - 7.0f));
+        item.ribbon->SetPosition(item.back->GetPosition() + FVec2(27.0f, 25.0f));
+    }
+
+    for (u32 i = 0; i < 2; i++) {
+        ShopItem& item = items[i + 16];
+        item.titleText->SetFont(15);
+        item.back->SetSize(FVec2(width, 200.0f));
+        item.back->SetPosition(FVec2(width * 3.0f * COLUMN + centre + 0.0f, top + i * ROW));
+        item.image->SetPosition(item.image->GetPosition() + FVec2(4.0f, AppMain::g_playerState.chests[i] ? 0.0f : -12.0f));
+        item.costText->SetPosition(item.back->GetPosition() + FVec2(item.back->size.x * 0.5f - 55.0f, item.back->size.y * 0.5f - 20.0f));
+        item.titleText->SetPosition(item.back->GetPosition() + FVec2(item.back->size.x * 0.25f, -32.0f));
+    }
+
+    for (u32 i = 18; i < 23; i++) {
+        items[i].ribbon->SetVisible(false);
+        items[i].titleText->SetPosition(items[i].back->GetPosition() + FVec2(items[i].back->size.x * 0.25f - 25.0f, -18.0f));
+    }
+    items[20].image->SetScale(0.95f);
+    items[20].image->SetPosition(items[20].back->GetPosition() + FVec2(-105.0f, -12.0f));
+    items[21].image->SetScale(0.95f);
+    items[21].image->SetPosition(items[21].back->GetPosition() + FVec2(-105.0f, -12.0f));
+    /* What is bought has no price and moves to the middle. */
+    if (AppMain::g_playerState.purchases & PURCHASE_MORE_GOODIES) {
+        items[20].image->SetY(items[20].back->position.y - 4.0f);
+        items[20].titleText->SetY(items[20].back->position.y - 4.0f);
+    }
+    if (AppMain::g_playerState.purchases & PURCHASE_FREE_BOOSTS) {
+        items[21].image->SetY(items[21].back->position.y - 4.0f);
+        items[21].titleText->SetY(items[21].back->position.y - 4.0f);
+    }
+    if (AppMain::g_playerState.purchases & PURCHASE_AUTO_SHIELD) {
+        items[22].image->SetY(items[22].back->position.y - 4.0f);
+        items[22].titleText->SetY(items[22].back->position.y - 4.0f);
+    }
+
+    slider->pageSize = FVec2(width * COLUMN, 500.0f);
+    slider->pageOffset = FVec2((1 - slider->pageCountX) * slider->pageSize.x, 32.0f);
+    slider->scrollSpeed = FVec2(0, 0);
+    slider->UpdateBounds();
+    arrowAngle = 0;
+    FVec2 position = slider->GetPosition();
+    FVec2 size = slider->GetSize();
+    upArrow->SetPosition(FVec2(position.x + size.x * 0.5f, position.y - 5.0f));
+    downArrow->SetPosition(FVec2(position.x + size.x * 0.5f, size.y + (position.y - 5.0f) + 8.0f));
+    position = slider->GetPosition();
+    size = slider->GetSize();
+    leftArrow->SetPosition(FVec2(position.x - 7.0f, size.y * 0.5f - 12.0f + position.y));
+    rightArrow->SetPosition(FVec2(size.x + 14.0f + (position.x - 7.0f), size.y * 0.5f - 12.0f + position.y));
+    bFirstTime = false;
+
+    items[0].image->SetPosition(items[0].image->GetPosition() + FVec2(0.0f, -5.0f));
+    items[2].image->SetPosition(items[2].image->GetPosition() + FVec2(0.0f, -15.0f));
+    items[3].image->SetPosition(items[3].image->GetPosition() + FVec2(0.0f, -7.0f));
+    items[4].image->SetPosition(items[4].image->GetPosition() + FVec2(0.0f, -8.0f));
+    items[5].image->SetPosition(items[5].image->GetPosition() + FVec2(0.0f, -15.0f));
+    items[6].image->SetPosition(items[6].image->GetPosition() + FVec2(0.0f, -2.0f));
+    items[7].image->SetPosition(items[7].image->GetPosition() + FVec2(0.0f, -17.0f));
+    items[8].image->SetPosition(items[8].image->GetPosition() + FVec2(0.0f, -15.0f));
+    items[9].image->SetPosition(items[9].image->GetPosition() + FVec2(0.0f, -6.0f));
+    items[10].image->SetPosition(items[10].image->GetPosition() + FVec2(0.0f, -3.0f));
+    items[12].image->SetPosition(items[12].image->GetPosition() + FVec2(0.0f, -6.0f));
+}
 
 /** Writes the price of an item and fits its box around it. */
 template <u32 COUNT, bool UNKNOWN_CHOICE, int PAGES>
@@ -146,7 +478,7 @@ void ShopItems<COUNT, UNKNOWN_CHOICE, PAGES>::InitAllDynamicText() {
             break;
         length++;
     }
-    for (int i = 0; i < 3; i++) {
+    for (u32 i = 0; i < 3; i++) {
         u32 level = AppMain::g_playerState.upgradeLevel[UPGRADE_ORDER[i]];
         int seconds = 0;
         if (level < 5)
@@ -164,7 +496,7 @@ void ShopItems<COUNT, UNKNOWN_CHOICE, PAGES>::InitAllDynamicText() {
 /** Shows the price of each lucky chest, or that some are waiting to be opened. */
 template <u32 COUNT, bool UNKNOWN_CHOICE, int PAGES>
 void ShopItems<COUNT, UNKNOWN_CHOICE, PAGES>::InitChestStrings() {
-    for (int i = 0; i < 2; i++) {
+    for (u32 i = 0; i < 2; i++) {
         int count = AppMain::g_playerState.chests[i];
         bubbleImages[i + 3]->SetVisible(!count);
         MoveToTop(items[i + 16].costText);
@@ -217,8 +549,8 @@ struct ShopBubbles : ShopItems<23, true, 5> {
     /** What the bubble packs show besides, only the first six of each are used. */
     struct Packs {
         Widget* separators[7];   /* 0xc50: the comma or dot in the number of bubbles, which is a picture */
-        Widget* images2[7];      /* 0xc6c */
-        Widget* texts[7];        /* 0xc88 */
+        Widget* numbers[7];      /* 0xc6c: the picture of the number */
+        Widget* units[7];        /* 0xc88: "bubbles" */
     } packs;
     int confirmPageIndex;        /* 0xca4, ShopPage: where the question was asked, or -1 */
     int lastPage;                /* 0xca8 */
@@ -302,6 +634,18 @@ struct ShopBubbles : ShopItems<23, true, 5> {
         }
         SetItemCostString(item, dots, false);
         items[item].costBox->SetPosition(items[item].costText->GetPosition() + FVec2(10.0f, 0.0f));
+    }
+    /** How far a page with items of this height scrolls. */
+    float GetScrollEnd(float height) {
+        float hidden = height - slider->size.y;
+        return slider->scrollMax.y - (hidden < 0 ? 0 : hidden) - 96.0f;
+    }
+    void UpdateScrollEnds() {
+        scrollEnds[0] = GetScrollEnd(1456.0f);
+        scrollEnds[1] = GetScrollEnd(1248.0f);
+        scrollEnds[2] = GetScrollEnd(624.0f);
+        scrollEnds[3] = GetScrollEnd(416.0f);
+        scrollEnds[4] = GetScrollEnd(1040.0f);
     }
     void SaveScroll() {
         keepScroll = true;
