@@ -50,8 +50,8 @@ void Prefab::RenderBlend(const FVec2& clipMin, const FVec2& clipMax) {
         FVec3 position(prop.position.x + x, prop.position.y, prop.position.z);
         if (!IsPropDrawn(prop, position, model, clipMin, clipMax))
             continue;
-        const Matrix44& rotation = Matrix44::RotationZ(prop.rotation);
-        const Matrix44& translation = Matrix44::Translation(position);
+        Matrix44 rotation = Matrix44::RotationZ(prop.rotation);
+        Matrix44 translation = Matrix44::Translation(position);
         float drawScale = prop.GetDrawScale();
         AppMain::SetModelMatrix(rotation * translation, drawScale);
         table->Set(ParamTable::kLightCol, &diffuse);
@@ -100,8 +100,8 @@ void Prefab::RenderRefract(const FVec2& clipMin, const FVec2& clipMax) {
         FVec3 position(prop.position.x + x, prop.position.y, prop.position.z);
         if (!IsPropDrawn(prop, position, model, clipMin, clipMax))
             continue;
-        const Matrix44& rotation = Matrix44::RotationZ(prop.rotation);
-        const Matrix44& translation = Matrix44::Translation(position);
+        Matrix44 rotation = Matrix44::RotationZ(prop.rotation);
+        Matrix44 translation = Matrix44::Translation(position);
         float drawScale = prop.GetDrawScale();
         AppMain::SetModelMatrix(rotation * translation, drawScale);
         model->RenderRefracting(PROGRAM_OF_MESH);
@@ -167,13 +167,13 @@ void Prefab::RenderOpaque(const FVec2& clipMin, const FVec2& clipMax) {
             matrix.PointYAt(position, target, up);
             AppMain::SetModelMatrix(matrix, prop.GetDrawScale());
         } else if (prop.flags & PROP_FLAG_PICKUP) {
-            const Matrix44& rotation = Matrix44::Rotation(FVec3(prop.rotation, pickupSpin, 0.0f));
-            const Matrix44& translation = Matrix44::Translation(position);
+            Matrix44 rotation = Matrix44::Rotation(FVec3(prop.rotation, pickupSpin, 0.0f));
+            Matrix44 translation = Matrix44::Translation(position);
             float drawScale = prop.GetDrawScale();
             AppMain::SetModelMatrix(rotation * translation, drawScale);
         } else {
-            const Matrix44& rotation = Matrix44::RotationZ(prop.rotation);
-            const Matrix44& translation = Matrix44::Translation(position);
+            Matrix44 rotation = Matrix44::RotationZ(prop.rotation);
+            Matrix44 translation = Matrix44::Translation(position);
             float drawScale = prop.GetDrawScale();
             AppMain::SetModelMatrix(rotation * translation, drawScale);
         }

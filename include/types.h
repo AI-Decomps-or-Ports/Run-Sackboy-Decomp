@@ -149,12 +149,22 @@ struct Matrix44 {
         return r;
     }
 };
+/** A row vector times a matrix. */
+inline float32x4_t MultiplyRow(const float* row, const Matrix44& b) {
+    float x = row[0], y = row[1], z = row[2], w = row[3];
+    return vaddq_f32(vaddq_f32(vaddq_f32(vmulq_n_f32(b.row[0], x), vmulq_n_f32(b.row[1], y)), vmulq_n_f32(b.row[2], z)),
+                     vmulq_n_f32(b.row[3], w));
+}
 inline Matrix44 operator*(const Matrix44& a, const Matrix44& b) {
+    float32x4_t row0 = MultiplyRow(a.m[0], b);
+    float32x4_t row1 = MultiplyRow(a.m[1], b);
+    float32x4_t row2 = MultiplyRow(a.m[2], b);
+    float32x4_t row3 = MultiplyRow(a.m[3], b);
     Matrix44 r;
-    for (int i = 0; i < 4; i++)
-        r.row[i] = vaddq_f32(vaddq_f32(vaddq_f32(vmulq_n_f32(b.row[0], a.m[i][0]), vmulq_n_f32(b.row[1], a.m[i][1])),
-                                       vmulq_n_f32(b.row[2], a.m[i][2])),
-                             vmulq_n_f32(b.row[3], a.m[i][3]));
+    r.row[0] = row0;
+    r.row[1] = row1;
+    r.row[2] = row2;
+    r.row[3] = row3;
     return r;
 }
 
