@@ -719,7 +719,7 @@ void Prefab::UpdateProps(float deltaTime, const FVec2& playerVelocity, float pla
                     prop->offset.x = 0.0f;
                     prop->offset.y = 0.0f;
                 } else if (behaviour->move == MOVE_SWING_Y) {
-                    prop->position.y += sinf((time + behaviour->phase) * behaviour->speed) * behaviour->amplitudeY;
+                    prop->position.y += sinf((time + behaviour->phase) * behaviour->speed) * behaviour->amplitudeX;
                     prop->offset.x = 0.0f;
                     prop->offset.y = 0.0f;
                 } else if (behaviour->move == MOVE_CIRCLE) {

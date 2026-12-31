@@ -166,11 +166,11 @@ struct PrefabPropBehaviourData {
         float acceleration;      /* 0x8, for MOVE_LINE_X and Y */
     };
     union {
-        float amplitudeX;        /* 0xc, of a swing; the speed up and down for MOVE_KEEP_AHEAD */
+        float amplitudeX;        /* 0xc, of a swing in any direction; the speed up and down for MOVE_KEEP_AHEAD */
         float distance;          /* 0xc: where a line ends, 0 or below for the other direction */
     };
     union {
-        float amplitudeY;        /* 0x10 */
+        float amplitudeY;        /* 0x10: up and down, only for MOVE_CIRCLE */
         float speedMax;          /* 0x10 */
     };
     union {
