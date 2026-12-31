@@ -33,6 +33,19 @@ struct MissionInfo {
         compare[1] = compare1;
         targets[1] = target1;
     }
+
+    /** Whether a value reaches the target of a part. */
+    bool IsMet(int part, int value) const {
+        switch (compare[part]) {
+            case COMPARE_EQUAL: return value == targets[part];
+            case COMPARE_NOT_EQUAL: return value != targets[part];
+            case COMPARE_GREATER: return value > targets[part];
+            case COMPARE_LESS: return value < targets[part];
+            case COMPARE_LESS_EQUAL: return value <= targets[part];
+            case COMPARE_GREATER_EQUAL: return value >= targets[part];
+        }
+        return false;
+    }
 };
 
 MissionInfo* _GetMission(u32 id, u32* outValue);

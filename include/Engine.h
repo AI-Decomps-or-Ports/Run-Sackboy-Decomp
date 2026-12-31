@@ -37,6 +37,8 @@ public:
 /** The sounds, by number. Named after where they are used. */
 namespace AudioFX {
 AudioSource* Play(ID sound, float gain, float pitch, bool loop, bool unknown);
+void Load(ID group);
+void Release(ID group);
 }
 
 void AudioBeginMusic(const char* path, bool loop);
@@ -77,9 +79,8 @@ public:
     UNKNOWN(0x220, 0x250);
     int unknown250;      /* 0x250 */
     UNKNOWN(0x254, 0x278);
-    int triggersNeeded;  /* 0x278: how often the player has to do what a message asks */
-    UNKNOWN(0x27c, 0x288);
-    int unknown288;      /* 0x288 */
+    /* How often the player has to do what a message asks: in general, tap to jump, hold to jump, spikes, trundle, dash. */
+    int tickNum[6];      /* 0x278 */
 
     virtual ~InGameTutorial();
     virtual void OnBeginEnter();
@@ -94,6 +95,7 @@ void WhiteOut();
 void SetShadowSize(float halfX, float halfY);
 void SetLightDirection(const FVec3& direction, const FVec3& focus);
 void SetCameraFocus(const FVec3& focus);
+void SetCameraUp(const FVec3& up);
 void SetCameraPos(const FVec3& position);
 void SetCameraFov(float fovY);
 int GetHeartsNeededToContinue();
