@@ -471,27 +471,32 @@ void ShopItems<COUNT, UNKNOWN_CHOICE, PAGES>::InitAllDynamicText() {
     char text[32];
     snprintf(text, sizeof text, "%s", GetLoc(28, Resource::GetLocale()));
     /* Cuts the text at the first space or hyphen; the hyphen gets lost. */
-    int length = 0;
     bool upper = true;
+    int length = 0;
     for (u32 i = 0; i < sizeof text; i++) {
-        if (upper) {
-            if (text[i] == ' ' || text[i] == '-') {
-                upperLine[length] = 0;
-                upper = false;
-                continue;
-            }
-            upperLine[length] = text[i];
+        char c = text[i];
+        if (!upper) {
+            lowerLine[length] = c;
+        } else if (c == ' ' || c == '-') {
+            upperLine[length] = 0;
+            length = 0;
+            upper = false;
+            continue;
+        } else {
+            upperLine[length] = c;
+            lowerLine[length] = c;
         }
-        lowerLine[length] = text[i];
-        if (!text[i])
+        if (!c)
             break;
         length++;
     }
+    /* How many seconds the next level adds. ORIGINAL BEHAVIOR: the level is that of the upgrade shown, but the seconds are taken
+     * in the order of the pickups. */
     for (u32 i = 0; i < 3; i++) {
         u32 level = AppMain::g_playerState.upgradeLevel[UPGRADE_ORDER[i]];
         int seconds = 0;
         if (level < 5)
-            seconds = (int)(AppMain::GetPickupTime(i + 1, level + 1) - AppMain::GetPickupTime(i + 1, level));
+            seconds = (int)(AppMain::GetPickupTime(i, level + 1) - AppMain::GetPickupTime(i, level));
         snprintf(upgradeStrings[i], sizeof upgradeStrings[i], GetLoc(0x163, Resource::GetLocale()), seconds);
         ShopItem& item = (items + 13)[i];
         item.saleBox->SetText(upgradeStrings[i]);
