@@ -50,35 +50,11 @@ struct AnimData : AnimClips {
     AnimBone* bones;     /* 0x658 */
 
     AnimData() : bones(0) {}
-#if V/6==0
     ~AnimData() { delete[] bones; }
-#elif V/6==1
-    ~AnimData() { if (bones) { delete[] bones; bones = 0; } }
-#endif
 
     AnimData& operator=(const AnimData& other) {
-#if V%6==0
         AnimClips::operator=(other);
         bones = other.bones;
-#elif V%6==1
-        bones = other.bones;
-        AnimClips::operator=(other);
-#elif V%6==2
-        AnimBone* b = other.bones;
-        AnimClips::operator=(other);
-        bones = b;
-#elif V%6==3
-        frameCount = other.frameCount; boneCount = other.boneCount;
-        memcpy(clips, other.clips, sizeof(clips));
-        bones = other.bones;
-#elif V%6==4
-        if (this != &other) {
-        AnimClips::operator=(other);
-        bones = other.bones; }
-#elif V%6==5
-        memcpy(this, &other, 0x658);
-        bones = other.bones;
-#endif
         return *this;
     }
 
