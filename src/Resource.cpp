@@ -10,55 +10,12 @@
 #include "Audio.h"
 #include "CopyText.h"
 #include "Pak.h"
+#include "Texture.h"
 
 // Parts of other modules that are used here. Their own headers describe them in full.
 int FindLocale(const char* name, bool, bool);
 void CacheLocalesFormatDecMark();
 namespace AsyncFile { int Request(const char* path, Priority priority); }
-
-class Texture {
-public:
-    volatile bool pending;   /* 0x0: the file is still being loaded. The code of the constructor shows the volatile. */
-    int file;                /* 0x4, for AsyncFile */
-    Texture* prevPending;    /* 0x8 */
-    Texture* nextPending;    /* 0xc */
-    u32 id;                  /* 0x10 */
-    u32 depthId;             /* 0x14 */
-    UNKNOWN(0x18, 0x2a);
-    bool wrapU;              /* 0x2a */
-    bool wrapV;              /* 0x2b */
-    UNKNOWN(0x2c, 0x4c);
-
-    static Texture* g_pFirstPending;
-
-    /** The file that is loaded in the background will become the texture. */
-    Texture(int pendingFile) {
-        memset(this, 0, sizeof(*this));
-        pending = true;
-        file = pendingFile;
-        wrapU = false;
-        wrapV = false;
-        nextPending = g_pFirstPending;
-        g_pFirstPending = this;
-        if (nextPending)
-            nextPending->prevPending = this;
-    }
-    Texture(const void* data, u32 size, bool cubeMap, const void* atlas, u32 atlasSize, const char* name, bool unused) {
-        memset(this, 0, sizeof(*this));
-        pending = false;
-        wrapU = false;
-        wrapV = false;
-        Init(data, size, cubeMap, atlas, atlasSize, name, unused);
-    }
-    Texture(int width, int height, bool createFramebuffer, int existingId, int existingFramebuffer, int existingDepthId,
-            bool unused);
-    ~Texture();
-    bool Init(const void* data, u32 size, bool cubeMap, const void* atlas, u32 atlasSize, const char* name, bool unused);
-    bool SetData(void* pixels);
-    void SetWrapU(bool wrap);
-    void SetWrapV(bool wrap);
-    bool IsValid() const { return id != 0 || depthId != 0; }
-};
 
 class Font {
 public:

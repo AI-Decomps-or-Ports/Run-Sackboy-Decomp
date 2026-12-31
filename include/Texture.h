@@ -33,7 +33,7 @@ struct SubImage {
 /** A picture on the graphics card, or a frame buffer to draw into. */
 class Texture {
 public:
-    bool pending;            /* 0x0: the file is still being loaded */
+    volatile bool pending;   /* 0x0: the file is still being loaded. The code of the constructor shows the volatile. */
     int file;                /* 0x4, for AsyncFile */
     Texture* prevPending;    /* 0x8 */
     Texture* nextPending;    /* 0xc */
@@ -63,18 +63,31 @@ public:
     static Texture* g_pFirstPending;
     static Texture* m_pFirst;
 
-    Texture(const void* data, u32 size, bool cubeMap, const void* atlas, u32 atlasSize, const char* name) {
+    /** The file that is loaded in the background will become the texture. */
+    Texture(int pendingFile) {
+        memset(this, 0, sizeof(*this));
+        pending = true;
+        file = pendingFile;
+        wrapU = false;
+        wrapV = false;
+        nextPending = g_pFirstPending;
+        g_pFirstPending = this;
+        if (nextPending)
+            nextPending->prevPending = this;
+    }
+    Texture(const void* data, u32 size, bool cubeMap, const void* atlas, u32 atlasSize, const char* name, bool unused) {
         memset(this, 0, sizeof(*this));
         pending = false;
         wrapU = false;
         wrapV = false;
-        Init(data, size, cubeMap, atlas, atlasSize, name, false);
+        Init(data, size, cubeMap, atlas, atlasSize, name, unused);
     }
     Texture(JPG* picture);
     Texture(PNG* picture);
     Texture(int width, int height, bool createFramebuffer, int existingId, int existingFramebuffer, int existingDepthId,
             bool unused);
     ~Texture();
+    bool IsValid() const { return id != 0 || depthId != 0; }
 
     bool Init(const void* data, u32 size, bool cubeMap, const void* atlas, u32 atlasSize, const char* name, bool unused);
     bool Init(int width, int height, bool createFramebuffer, int existingId, int existingFramebuffer,

@@ -5,6 +5,7 @@
 #include "Game.h"
 #include "GenericMesh.h"
 #include "Pak.h"
+#include "Parallax.h"
 #include "Particle.h"
 #include "SerialiseObject.h"
 #include "Shaders.h"
@@ -66,15 +67,6 @@ char* LoadFile(const char* path, const char* extension);
 Pak::File* OpenFile(const char* path);
 bool FacebookHasConnection();
 }
-
-class Parallax {
-public:
-    UNKNOWN(0x0, 0x44);
-    Parallax(const char* theme, bool alternative);
-    ~Parallax();
-    void CheckInitTextures();
-    void Render(const Matrix44& matrix, const FVec3& position, float, float, float, float);
-};
 
 namespace Menu {
 enum InGameTutorialState { TUTORIAL_STATE_0 };
