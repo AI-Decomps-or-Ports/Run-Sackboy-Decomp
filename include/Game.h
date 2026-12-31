@@ -1,6 +1,8 @@
 #pragma once
 #include "Screen.h"
 #include "SerialiseObject.h"
+#include "GameCamera.h"
+#include "PlayerState.h"
 #include "World.h"
 #include "types.h"
 
@@ -20,7 +22,15 @@ typedef unsigned long long u64;
 
 class IntroStickers;
 namespace Menu { class InGameTutorial; }
-enum CostumePickup { PICKUP_0 };
+/** Something that Sackboy wears for a while. */
+enum CostumePickup {
+    PICKUP_RANDOM = -1,
+    PICKUP_0 = 0,
+    PICKUP_GLIDER = 0,
+    PICKUP_MAGNET = 1,
+    PICKUP_ZAPPER = 2,           /* probably */
+    PICKUP_JETPACK = 3
+};
 namespace AudioFX { enum ID { ID_0 }; }
 
 /** Prices, all in bubbles. Read from Config/Commerce.txt and from the game's web server. */
@@ -154,13 +164,7 @@ public:
     UNKNOWN(0x36, 0x38);
     bool unknown38;              /* 0x38 */
     bool unknown39;              /* 0x39 */
-    FVec3 cameraPos;             /* 0x3c */
-    FVec3 cameraFocus;           /* 0x48 */
-    float cameraFovY;            /* 0x54 */
-    FVec3 unknown58;             /* 0x58 */
-    UNKNOWN(0x64, 0x6c);
-    FVec3 unknown6c;             /* 0x6c */
-    FVec3 unknown78;             /* 0x78 */
+    GameCamera camera;           /* 0x3c: for the results */
     Config config;               /* 0x84 */
     CommerceConfig commerce;     /* 0x28c */
     u32 shieldBubblesNeeded;     /* 0x3ac: bubbles for a shield */
@@ -219,11 +223,26 @@ public:
             timer = 0;
             selected = -1;
         }
-    } specials;                  /* 0x41c */
-    UNKNOWN(0x4a8, 0x4ac);
+    } startSpecials;             /* 0x41c */
+    int unknown4a8;              /* 0x4a8 */
     bool isTutorialRun;          /* 0x4ac */
-    UNKNOWN(0x4ad, 0x425c);
+    int unknown4b0;              /* 0x4b0 */
+    char missionOverlay[0x44];   /* 0x4b4, the page; its real layout belongs to the menu, like the pages below */
+    char missionWidgets[0xb40];  /* 0x4f8 */
+    float missionOverlayTime;    /* 0x1038 */
+    char pausePage[0xf84];       /* 0x103c */
+    char pauseCreditsPage[0xc0]; /* 0x1fc0 */
+    char introScreenPage[0x21dc];  /* 0x2080 */
     bool runAgainMode;           /* 0x425c, inside the intro screen page */
+    UNKNOWN(0x425d, 0x5e04);
+    char continuePage[0x2b7c];   /* 0x5e04 */
+    StatValue bestDistance;      /* 0x8980: from the runs before this one */
+    UNKNOWN(0x8984, 0x8985);
+    bool unknown8985;            /* 0x8985: from Enter to EndRun */
+    UNKNOWN(0x8986, 0x8f44);
+    char tutorialPage[0x218];    /* 0x8f44, a Menu::InGameTutorial */
+    int tutorialMenuState;       /* 0x915c, inside the tutorial page, probably */
+    int tutorialState;           /* 0x9160 */
 
     static bool m_bEnableDrawDebug;
 
@@ -244,6 +263,7 @@ public:
     void PostSerialiseSyncConfigVars();
     void EndRun();
     void SetPaused(bool pause, bool unknown);
+    bool IsCounting();
     void SetIntroScreenActive(bool active);
     void SetPostRaceScreenActive(bool active);
     void SetGameStart(bool start);

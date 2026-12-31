@@ -12,24 +12,16 @@
 /** Plays a menu sound once at normal volume. */
 inline void PlaySound(int sound) { AudioFX::Play((AudioFX::ID)sound, 1.0f, 1.0f, false, false); }
 
-enum Costume { COSTUME_0 };
-
-/** What wearing a costume does. */
-struct CostumeInfo {
-    char boosts[4];
-    char values[4];
-};
-CostumeInfo* GetCostumeInfo(Costume costume);
 /** Writes a number with separators for thousands. */
 void PrintNumber(int number, char* out);
 
 namespace AppMain {
 /** What wearing or owning a costume adds to the score multiplier. */
 inline int GetCostumeMultiplier(int costume) {
-    CostumeInfo* info = GetCostumeInfo((Costume)costume);
+    CostumeBoostInfo* info = GetCostumeInfo((Costume)costume);
     for (int i = 0; i < 4; i++) {
-        if (info->boosts[i] == 1)
-            return info->values[i];
+        if (info->kinds[i] == BOOST_MULTIPLIER)
+            return info->amounts[i];
     }
     return 0;
 }

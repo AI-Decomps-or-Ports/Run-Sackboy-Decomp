@@ -14,8 +14,8 @@ public:
         u8 type;             /* 0x2, ValueType; the meaning of other values depends on the user */
         UNKNOWN(0x3, 0x4);
         u32 size;            /* 0x4: bytes at data, or 0 when the value is stored in place */
-        char* data;          /* 0x8: an offset in the file, turned into a pointer by RemoteConfig_FixPointers */
-        UNKNOWN(0xc, 0x10);
+        char* data;          /* 0x8: set by RemoteConfig_FixPointers. Criteria have the number to compare with here */
+        int number;          /* 0xc: the value itself for those without data */
     };
 
     struct Header {

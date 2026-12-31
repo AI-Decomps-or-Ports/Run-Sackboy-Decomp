@@ -81,6 +81,8 @@ enum PropType {
     PROP_BUBBLE = 0,
     PROP_BIG_BUBBLE = 180,          /* what the Double Bubble upgrade turns bubbles into */
     PROP_BIG_BUBBLE_2 = 181,        /* probably another size of it */
+    PROP_SPIKES = 20,               /* 20 and 21, probably */
+    PROP_SPIKES_2 = 21,
     PROP_SPECIAL_PICKUP = 329,      /* probably */
     PROP_TUTORIAL_TRIGGER = 434,
     PROP_FIRST_COSTUME_PICKUP = 474,
@@ -93,11 +95,18 @@ enum PropFlag {
     PROP_FLAG_ACTIVATE = 1 << 1,
     PROP_FLAG_DEADLY = 1 << 2,         /* probably */
     PROP_FLAG_UNBREAKABLE = 1 << 3,    /* probably: stays when Sackboy hits it */
+    PROP_FLAG_BOUNCE_FROM_TOP = 1 << 5,  /* a bounce pad that first puts Sackboy on top of it, probably */
+    PROP_FLAG_ENEMY = 1 << 6,          /* probably: counts for the missions when popped */
     PROP_FLAG_OWN_SCALE = 1 << 8,      /* not relative to the parent */
     PROP_FLAG_OWN_ROTATION = 1 << 9,
     PROP_FLAG_OWN_POSITION = 1 << 10,
+    PROP_FLAG_APPEARS = 1 << 11,       /* only there while active */
+    PROP_FLAG_KEEP = 1 << 13,          /* not popped when Sackboy jumps on the enemy that it is a part of */
+    PROP_FLAG_DEADLY_TOUCH = 1 << 14,  /* probably */
+    PROP_FLAG_LOOSENS = 1 << 12,       /* comes off its parent when switched on */
     PROP_FLAG_ROPE = 1 << 21,          /* probably: the lengths to its parents are stored */
     PROP_FLAG_TUTORIAL = 1 << 27,      /* only there for the tutorial */
+    PROP_FLAG_ONLY_GLIDING = 1 << 30,  /* only touched with the glider */
     PROP_FLAG_RANDOM_PHASE = 1 << 31
 };
 
@@ -113,22 +122,48 @@ struct PrefabPropBehaviourData {
     u16 unknown0;
     u16 kind;                /* 0x2, PropBehaviour */
     UNKNOWN(0x4, 0x14);
-    float parentDistance;    /* 0x14, for BEHAVIOUR_ROPE */
-    float grandparentDistance;  /* 0x18 */
+    union {
+        float parentDistance;     /* 0x14, for BEHAVIOUR_ROPE */
+        float bounceSpeed;        /* 0x14, for BEHAVIOUR_BOUNCE_PAD */
+    };
+    union {
+        float grandparentDistance;  /* 0x18 */
+        float bounceAngle;          /* 0x18: degrees that the pad turns by */
+    };
     UNKNOWN(0x1c, 0x24);
 };
 
 /** What makes a prop start. Read from the file. */
 struct PrefabPropActivateData {
-    u16 kind;                /* 0x0 */
-    UNKNOWN(0x2, 0x24);
+    u16 onKind;              /* 0x0, PropTrigger: what switches it on; 0 if nothing does */
+    u16 offKind;             /* 0x2: what switches it off again */
+    float onDelay;           /* 0x4, seconds */
+    UNKNOWN(0x8, 0x14);
+    float offDelay;          /* 0x14 */
+    UNKNOWN(0x18, 0x24);
+};
+
+/** Triggers that other props cause. "Popped" also counts props that were never there. */
+enum PropTrigger {
+    TRIGGER_PARENT_ON = 5,
+    TRIGGER_PARENT_OFF = 6,
+    TRIGGER_ANY_CHILD_ON = 7,
+    TRIGGER_ANY_CHILD_OFF = 8,
+    TRIGGER_ALL_CHILDREN_ON = 9,
+    TRIGGER_ALL_CHILDREN_OFF = 10,
+    TRIGGER_PARENT_VISIBLE = 11,
+    TRIGGER_PARENT_POPPED = 12,
+    TRIGGER_ALL_CHILDREN_VISIBLE = 15,
+    TRIGGER_ALL_CHILDREN_POPPED = 16,
+    TRIGGER_ANY_CHILD_VISIBLE = 17,
+    TRIGGER_ANY_CHILD_POPPED = 18
 };
 
 /** An object in a prefab: a bubble, an enemy, a spike, a trigger... */
 class Prop {
 public:
     // The first 40 bytes come from the file.
-    u16 type;                /* 0x0, PropType */
+    short type;              /* 0x0, PropType */
     short parent;            /* 0x2, -1 if it has none */
     u32 flags;               /* 0x4, PropFlag */
     u8 behaviourIndex;       /* 0x8 */
@@ -140,7 +175,9 @@ public:
     float baseRotation;      /* 0x10 */
     float baseScale;         /* 0x14 */
     float unknown18;         /* 0x18 */
-    FVec3 basePosition;      /* 0x1c */
+    float baseX;             /* 0x1c */
+    float baseY;             /* 0x20 */
+    float baseZ;             /* 0x24 */
     PrefabPropBehaviourData* behaviour;   /* 0x28 */
     PrefabPropBehaviourData* behaviour2;  /* 0x2c */
     PrefabPropActivateData* activate;     /* 0x30 */
@@ -186,15 +223,17 @@ public:
     static void InitGeometry(Prop* prop, float x, bool alternative, bool async);
     FVec3 GetPosWorldSpace();
     static int PosToRippleIndex(float x, float y);
-    bool RayTest(const FVec2& from, const FVec2& to, FVec2& outHit) const;
+    int RayTest(const FVec2& from, const FVec2& to, FVec2& outHit) const;
     void ResolveCollision();
+
+    PrefabPropBehaviourData* CurrentBehaviour() const { return active ? behaviour2 : behaviour; }
 };
 
 /** A piece of ground with one tile picture. */
 struct PrefabMesh {
     // The first 20 bytes come from the file.
     int tile;                /* 0x0: number of the picture, Tiles/tile<n> */
-    int unknown4;
+    int seam;                /* 0x4: number of the picture of the second layer, Seams/seam<n> */
     int vertexCount;         /* 0x8 */
     int indexCount;          /* 0xc */
     int blendIndexCount;     /* 0x10: 0 if it has no second layer */
@@ -205,7 +244,7 @@ struct PrefabMesh {
     u16* rangeEnd;           /* 0x24: ...and the last, so that only what is on screen is drawn */
     u16* blendRangeStart;    /* 0x28 */
     u16* blendRangeEnd;      /* 0x2c */
-    u32 rangeCount;          /* 0x30 */
+    int rangeCount;          /* 0x30 */
     int texture;             /* 0x34: index in TileManager */
     int blendTexture;        /* 0x38 */
     u32 attributes;          /* 0x3c: where the shader wants position, texture coordinate and colour, 4 bits each */
@@ -270,7 +309,7 @@ struct Prefab {
     PrefabMesh* meshes;      /* 0x64 */
     PrefabSurface* surfaces; /* 0x68 */
     Prop* props;             /* 0x6c */
-    Prop* propsBackup;       /* 0x70: how the props were at the start, for the tutorial */
+    char* propsBackup;       /* 0x70: a copy of how the props were at the start, for the tutorial */
     u16* propOrder;          /* 0x74 */
     PrefabPropBehaviourData* behaviours;  /* 0x78 */
     PrefabPropActivateData* activates;    /* 0x7c */
@@ -347,6 +386,23 @@ struct Prefab {
         return prop;
     }
 
+    /** Takes a prop away from its parent. */
+    void RemoveChild(Prop* prop) {
+        int index = (u32)((char*)prop - (char*)props) / sizeof(Prop);
+        Prop* self = &props[index];
+        if (self->parent != -1) {
+            short* link = &props[self->parent].firstChild;
+            while (*link != index) {
+                Prop* child = &props[*link];
+                link = child ? &child->nextSibling : 0;
+                if (!child || *link == -1)
+                    break;
+            }
+            *link = props[index].nextSibling;
+        }
+        self->parent = -1;
+    }
+
     /** The first prop of a type, or -1. */
     int FindProp(int type, bool visibleOnly) const {
         if (pending)
@@ -363,13 +419,13 @@ struct Prefab {
         return -1;
     }
 
-    void PopProp(Prop* prop, bool, bool);
-    void PopHierarchy(Prop* prop, bool& ioPopped, bool, bool);
-    void PopBrain(Prop* prop, bool, bool);
-    void PopBrainHierarchy(Prop* prop, bool& ioPopped, bool, bool);
+    void PopProp(Prop* prop, bool byPlayer, bool withShield);
+    void PopHierarchy(Prop* prop, bool& ioCounted, bool byPlayer, bool withShield);
+    void PopBrain(Prop* prop, bool byPlayer, bool withShield);
+    void PopBrainHierarchy(Prop* prop, bool& ioCounted, bool byPlayer, bool withShield);
     bool CheckChildActivateStateAll(Prop* prop, bool active);
     bool CheckChildVisibleStateAll(Prop* prop, bool visible);
-    void CheckIndirectTriggers(Prop* prop, bool, bool);
+    void CheckIndirectTriggers(Prop* prop, bool activeChanged, bool visibleChanged);
     void CheckSpawnAppearParticle(Prop* prop, float x);
     void ToggleActive(Prop* prop);
     void UpdateProps(float, const FVec2&, float, float, float, float, u32&, u32&);
@@ -384,9 +440,4 @@ struct Prefab {
     void RenderOpaque(const FVec2& from, const FVec2& to);
     void RenderBlend(const FVec2& from, const FVec2& to);
     void RenderRefract(const FVec2& from, const FVec2& to);
-};
-
-/** The list of prefabs of a "sequence" file, probably for testing: a fixed order instead of the queue. */
-struct PrefabSequence {
-    bool Load(const char* path);
 };

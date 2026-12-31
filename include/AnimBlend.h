@@ -1,5 +1,6 @@
 #pragma once
 #include "types.h"
+#include <string.h>
 
 class GenericModel;
 
@@ -8,15 +9,24 @@ struct AnimClip {
     int firstFrame;      /* 0x0 */
     int frameCount;      /* 0x4 */
     float unknown8;      /* 0x8, starts at 0.01 */
-    int unknownC;        /* 0xc */
+    bool loops;          /* 0xc */
+    u8 unknownD[3];
 
-    AnimClip() : firstFrame(0), frameCount(0), unknown8(0.01f), unknownC(0) {}
+    AnimClip() : firstFrame(0), frameCount(0), unknown8(0.01f), loops(false) {}
 };
 
 /** Where a bone is in one frame. */
 struct BoneFrame {
-    UNKNOWN(0x0, 0x14);  /* probably the rotation and the scale */
+    short unknown0[9];   /* 0x0: probably the rotation and the scale; starts at 127, probably 1.0 */
+    short unknown12;     /* 0x12 */
     FVec3 position;      /* 0x14 */
+
+    BoneFrame() {
+        for (int i = 0; i < 9; i++)
+            unknown0[i] = 127;
+        unknown12 = 0;
+        position.x = position.y = position.z = 0.0f;
+    }
 };
 
 struct AnimBone {
@@ -109,9 +119,9 @@ public:
 
     /** Sets how many ticks a frame takes, as a power of two. */
     void SetSubFrames(int shift) {
-        subFrameScale = 1.0f / (float)(1 << shift);
         subFrameShift = shift;
         subFrameMask = (1 << shift) - 1;
+        subFrameScale = 1.0f / (float)(1 << shift);
     }
 
     /** Blends into an animation from its start. If it is playing already, that needs restart. */

@@ -1,7 +1,15 @@
 #include "PlayerState.h"
 
+#include <stdio.h>
+
+#include "Encrypt.h"
+
 namespace VeryRandom { u32 Get(); }
-namespace Resource { const char* GetUniqueDeviceID(); }
+namespace Resource {
+const char* GetUniqueDeviceID();
+char* DocumentFileLoad(const char* name, u32* outSize);
+bool DocumentFileSave(const char* name, void* data, u32 size);
+}
 
 /** Whether the second part of a mission is met, which is only a condition for counting the first. */
 static inline bool IsConditionMet(const MissionInfo* mission, const MissionSlot& slot) {
@@ -10,15 +18,34 @@ static inline bool IsConditionMet(const MissionInfo* mission, const MissionSlot&
         value = (int)slot.progress[1].f;
     else
         value = slot.progress[1].i;
+    bool met = false;
     switch (mission->compare[1]) {
-        case COMPARE_EQUAL: return mission->targets[1] == value;
-        case COMPARE_NOT_EQUAL: return mission->targets[1] != value;
-        case COMPARE_GREATER: return mission->targets[1] < value;
-        case COMPARE_LESS: return mission->targets[1] > value;
-        case COMPARE_LESS_EQUAL: return mission->targets[1] >= value;
-        case COMPARE_GREATER_EQUAL: return mission->targets[1] <= value;
+        case COMPARE_EQUAL:
+            if (mission->targets[1] == value)
+                met = true;
+            break;
+        case COMPARE_NOT_EQUAL:
+            if (mission->targets[1] != value)
+                met = true;
+            break;
+        case COMPARE_GREATER:
+            if (mission->targets[1] < value)
+                met = true;
+            break;
+        case COMPARE_LESS:
+            if (mission->targets[1] > value)
+                met = true;
+            break;
+        case COMPARE_LESS_EQUAL:
+            if (mission->targets[1] >= value)
+                met = true;
+            break;
+        case COMPARE_GREATER_EQUAL:
+            if (mission->targets[1] <= value)
+                met = true;
+            break;
     }
-    return false;
+    return met;
 }
 
 /** Adds bubbles to every counter that tracks them and saves when a collecting milestone is passed. */
@@ -26,27 +53,8 @@ void PlayerState::AddBubbles(u32 amount) {
     bubbles += amount;
     bubblesCollected += amount;
     bubblesCounter28 += amount;
-    if (runStats[STAT_BUBBLES_COLLECTED] >= 0)
-        runStats[STAT_BUBBLES_COLLECTED] += amount;
-    if (stats[STAT_BUBBLES_COLLECTED] >= 0) {
-        stats[STAT_BUBBLES_COLLECTED] += amount;
-        dirty = true;
-    }
-    AddMissionStat(25, amount);
-    if (bubblesCollected >= 1000000) {
-        if (!(flags & FLAG_COLLECTED_1000000_BUBBLES)) {
-            flags |= FLAG_COLLECTED_1000000_BUBBLES;
-            dirty = true;
-            SaveState();
-        }
-    }
-    if (bubblesCollected >= 10000) {
-        if (!(flags & FLAG_COLLECTED_10000_BUBBLES)) {
-            flags |= FLAG_COLLECTED_10000_BUBBLES;
-            dirty = true;
-            SaveState();
-        }
-    }
+    AddStat(STAT_BUBBLES_COLLECTED, amount);
+    CheckBubbleMilestones();
 }
 
 void PlayerState::AddMissionStat(int stat, float amount) {
@@ -168,16 +176,16 @@ void PlayerState::AddStickers(int count) {
         for (int i = 0; i < 64; i++)
             if (!HasSticker(i))
                 missing++;
-        if (missing > 0) {
-            int pick = VeryRandom::Get() % missing;
-            int seen = 0;
-            for (u32 i = 0; i < 64; i++) {
-                if (!HasSticker(i)) {
-                    seen++;
-                    if (seen >= pick) {
-                        CollectSticker(i);
-                        break;
-                    }
+        if (missing <= 0)
+            return;
+        int pick = VeryRandom::Get() % missing;
+        int seen = 0;
+        for (u32 i = 0; i < 64; i++) {
+            if (!HasSticker(i)) {
+                seen++;
+                if (seen >= pick) {
+                    CollectSticker(i);
+                    break;
                 }
             }
         }
@@ -198,3 +206,48 @@ void PlayerState::Reset() {
     unknown30 = 1;
     SetDeviceId(Resource::GetUniqueDeviceID());
 }
+
+/** Writes the save game twice, in case one file gets damaged. */
+bool PlayerState::SaveState() {
+    if (!dirty)
+        return false;
+    char* data = new char[SAVED_SIZE + 4];
+    memcpy(data + 4, this, SAVED_SIZE);
+    u32 offset = VeryRandom::Get() & 0xffff;
+    offset |= VeryRandom::Get() << 16;
+    *(u32*)data = offset;
+    Encrypt::Process((u8*)data + 4, SAVED_SIZE, offset, false);
+    bool savedA = Resource::DocumentFileSave("rsbra.sav", data, SAVED_SIZE + 4);
+    bool savedB = Resource::DocumentFileSave("rsbrb.sav", data, SAVED_SIZE + 4);
+    dirty = false;
+    delete[] data;
+    return savedA & savedB;
+}
+
+/** Reads the save game: up to five times from each of the two files.
+ *  ORIGINAL BEHAVIOR: a file with another version or from another device is not freed. */
+bool PlayerState::LoadState() {
+    for (int i = 0; i < 10; i++) {
+        u32 size = 0;
+        char* data = Resource::DocumentFileLoad((i & 1) ? "rsbra.sav" : "rsbrb.sav", &size);
+        if (size <= SAVED_SIZE + 4 && data) {
+            u32 offset = *(u32*)data;
+            PlayerState* state = (PlayerState*)(data + 4);
+            Encrypt::Process((u8*)state, SAVED_SIZE, offset, true);
+            if (state->version == VERSION) {
+                if (!strcmp(Resource::GetUniqueDeviceID(), state->deviceId)) {
+                    memcpy(this, state, SAVED_SIZE);
+                    delete[] data;
+                    return true;
+                }
+                fprintf(stdout, "ERROR: Save game data does not match this device\n");
+            }
+        } else if (data) {
+            delete[] data;
+        }
+    }
+    return false;
+}
+
+/* Keeps a copy of the function on its own, so that it can be compared; the original has one because GameConfig uses it. */
+void EMIT ProcessSaved(u8* data, u32 size, u32 offset, bool decrypt) { Encrypt::Process(data, size, offset, decrypt); }

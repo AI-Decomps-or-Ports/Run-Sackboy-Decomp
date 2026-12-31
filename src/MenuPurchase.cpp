@@ -179,11 +179,11 @@ void Purchase::OnRelease(Widget* widget) {
         Game* game = AppMain::g_pGame;
         if (game) {
             if (succeeded) {
-                game->specials.timer = game->specials.slotState[game->specials.selected] < 2 ? 0xff : 0x100;
-                game->SetShieldPressableThroughSpecial(game->specials.slots[game->specials.selected].special);
+                game->startSpecials.timer = game->startSpecials.slotState[game->startSpecials.selected] < 2 ? 0xff : 0x100;
+                game->SetShieldPressableThroughSpecial(game->startSpecials.slots[game->startSpecials.selected].special);
                 game->missionDisplayActive = true;
             } else {
-                game->specials.Restart();
+                game->startSpecials.Restart();
                 game->missionDisplayActive = false;
             }
         }

@@ -448,12 +448,6 @@ void PrimitiveBuffer::PrintClip(FreeTypeFont* font, const FVec2& position, int s
     }
 }
 
-static inline FVec2 Rotate(const FVec2& v, float radians) {
-    float s = sinf(radians);
-    float c = cosf(radians);
-    return FVec2(v.x * c - v.y * s, v.x * s + v.y * c);
-}
-
 
 void PrimitiveBuffer::PrintRotate(FreeTypeFont* font, const FVec2& position, int size, float scale, float degrees,
                                   u32 colour, u32 align, const char* format, ...) {

@@ -1,6 +1,7 @@
 #pragma once
 #include <string.h>
 
+#include "CostumeInfo.h"
 #include "Mission.h"
 #include "types.h"
 
@@ -34,13 +35,18 @@ enum PurchaseFlag {
 /** Bits of PlayerState::progress. */
 enum ProgressFlag {
     PROGRESS_DOUBLE_BUBBLE = 1 << 1,   /**< bought */
-    PROGRESS_TUTORIAL_DONE = 1 << 2
+    PROGRESS_TUTORIAL_DONE = 1 << 2,
+    PROGRESS_GROUP_STARTED = 1 << 29,    /**< set while there is nothing to say about a new group of special stickers, probably */
+    PROGRESS_GROUP_COMPLETED = 1 << 30
 };
 
 /** Bits of PlayerState::flags. */
 enum PlayerFlag {
     FLAG_COLLECTED_10000_BUBBLES = 1 << 3,
-    FLAG_COLLECTED_1000000_BUBBLES = 1 << 4
+    FLAG_COLLECTED_1000000_BUBBLES = 1 << 4,
+    FLAG_RAN_100000 = 1 << 7,
+    FLAG_POPPED_1000_ENEMIES = 1 << 8,  /**< probably */
+    FLAG_POPPED_WITH_SHIELD = 1 << 9    /**< probably: an enemy with the shield on */
 };
 
 /** Statistics that missions count. Most are kept twice: for the whole save game and for the current run. */
@@ -50,6 +56,7 @@ enum PlayerStat {
     STAT_BUBBLES_BY_MAGNET = 27,
     STAT_STICKERS = 50,
     STAT_DISTANCE = 57,          /**< a float */
+    STAT_JAMMER_OFFERS = 96,     /**< how often the missile jammer was offered as a boost, probably */
     STAT_MONEY_SPENT = 97,       /**< a float */
     STAT_DAILY_PLAY_DAY = 99,
     STAT_DAILY_PLAY_START = 100,
@@ -59,25 +66,6 @@ enum PlayerStat {
     STAT_SPECIAL_STICKERS = -12,
     STAT_SPECIAL_STICKER_SETS = -13,
     STATE_STAT_COUNT = 13        /**< numbered -1, -2, ...: these describe the moment, for example the costume worn */
-};
-
-enum { COSTUME_COUNT = 13 };
-
-/** Costumes by number, from the notes in the game's settings. */
-enum {
-    COSTUME_DEFAULT = 0,
-    COSTUME_HORSE_RIDER = 1,
-    COSTUME_PRINCESS = 2,
-    COSTUME_FOOTBALLER = 3,
-    COSTUME_YETI = 4,
-    COSTUME_SACKICORN = 5,
-    COSTUME_KANGAROO = 6,
-    COSTUME_MAYAN = 7,
-    COSTUME_CROCODILE = 8,
-    COSTUME_AVIATOR = 9,
-    COSTUME_SANTA = 10,
-    COSTUME_OWL = 11,
-    COSTUME_WOLF = 12
 };
 
 /** Everything that is remembered about the player. The first SAVED_SIZE bytes are the save game. */
@@ -105,9 +93,10 @@ struct PlayerState {
     int dailyPlayStart;          /* 0x1ec, in seconds since 1970 */
     int stat101;                 /* 0x1f0 */
     int stateStats[STATE_STAT_COUNT];  /* 0x1f4 */
-    UNKNOWN(0x228, 0x288);
-    int unknown288;              /* 0x288 */
-    UNKNOWN(0x28c, 0x434);
+    StatValue bestStats[STAT_COUNT];   /* 0x228: the most in a single run */
+    UNKNOWN(0x3c0, 0x3f4);
+    int chests[2];               /* 0x3f4: lucky chests waiting to be opened; real length unknown */
+    UNKNOWN(0x3fc, 0x434);
     u32 hearts;                  /* 0x434: Save-Me Hearts */
     int skipCount;               /* 0x438: missions skipped for bubbles, probably */
     UNKNOWN(0x43c, 0x440);
@@ -121,7 +110,7 @@ struct PlayerState {
     u32 specialStickers[1];      /* 0x50c: 16 of them, in sets of four; real length unknown */
     UNKNOWN(0x510, 0x554);
     bool newSticker;             /* 0x554, probably: the sticker book shows that there is something new */
-    UNKNOWN(0x555, 0x556);
+    bool freebieCollected;       /* 0x555, probably */
     bool analyticsOn;            /* 0x556 */
     UNKNOWN(0x557, 0x578);
     MissionState missions;       /* 0x578 */
@@ -129,7 +118,7 @@ struct PlayerState {
     int levelStars;              /* 0x5b8: stars earned on this level, 0 to 5 */
     u8 missionsDone;             /* 0x5bc: a bit for each of the three missions, as the menu last saw them */
     UNKNOWN(0x5bd, 0xdc0);
-    u8 upgradeLevel[5];          /* 0xdc0: glider, magnet, 2 unknown, jetpack; real length unknown */
+    u8 upgradeLevel[5];          /* 0xdc0: by CostumePickup, then the shield, probably */
     UNKNOWN(0xdc5, 0xe10);
     u32 randomId;                /* 0xe10 */
     char deviceId[0x80];         /* 0xe14: a save game only loads on the device it was made on */
@@ -200,6 +189,30 @@ struct PlayerState {
         TotalStatFloat(stat) = value;
         dirty = true;
         SetMissionStat(stat, value);
+    }
+
+    /** Saves when a milestone for collecting is passed. */
+    void CheckBubbleMilestones() {
+        if (bubblesCollected >= 1000000 && !(flags & FLAG_COLLECTED_1000000_BUBBLES)) {
+            flags |= FLAG_COLLECTED_1000000_BUBBLES;
+            dirty = true;
+            SaveState();
+        }
+        if (bubblesCollected >= 10000 && !(flags & FLAG_COLLECTED_10000_BUBBLES)) {
+            flags |= FLAG_COLLECTED_10000_BUBBLES;
+            dirty = true;
+            SaveState();
+        }
+    }
+
+    bool OwnsDoubleBubble() const { return (progress & PROGRESS_DOUBLE_BUBBLE) != 0; }
+    void SpendBubbles(u32 amount) {
+        if (amount > bubbles)
+            amount = bubbles;
+        bubbles -= amount;
+        bubblesSpent += amount;
+        AddStat(STAT_BUBBLES_SPENT, amount);
+        dirty = true;
     }
 
     /** Puts a mission into one of the three places and clears its progress. */
