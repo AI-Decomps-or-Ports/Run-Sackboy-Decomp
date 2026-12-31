@@ -58,6 +58,7 @@ struct StickerBook : Page {
         u32 voucher;                 /* 0x24: number of the special set */
         bool requested[13];          /* 0x28 */
 
+        VoucherRedeem() : fade(0), fading(FADE_NONE), visible(false) {}
         void Init(Page* page);
         /** Returns whether there is nothing to wait for. */
         bool OnVoucherUpdate(float deltaTime);
@@ -142,15 +143,12 @@ struct StickerBook : Page {
     Widget* backButton;              /* 0x80 */
     Widget* helpButton;              /* 0x84 */
     Widget* titleText;               /* 0x88 */
-    Widget* upperEdgeImage;          /* 0x8c */
-    Widget* lowerEdgeImage;          /* 0x90 */
-    Widget* downArrow;               /* 0x94 */
-    Widget* upArrow;                 /* 0x98 */
+    Widget* edgeImages[2];           /* 0x8c: upper and lower edge */
+    Widget* arrows[2];               /* 0x94: down and up; they show that the book can be scrolled */
     Widget* specialTitleImage;       /* 0x9c */
     Widget* specialTitleText;        /* 0xa0 */
     Widget* specialArrows[2];        /* 0xa4 */
-    float downArrowFade;             /* 0xac */
-    float upArrowFade;               /* 0xb0 */
+    float arrowFades[2];             /* 0xac */
     float arrowAngle;                /* 0xb4 */
     Widget* decorations[7];          /* 0xb8: stickers and tape at the edges */
     Widget* bottomDecoration;        /* 0xd4 */
