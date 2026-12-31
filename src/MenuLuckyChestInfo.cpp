@@ -172,7 +172,7 @@ int LuckyChestInfoPage::OnUpdate(float deltaTime) {
             fade = 1.0f;
         else if (fade < 0)
             fade = 0;
-        int alpha = (int)(fade * 255.0f);
+        int alpha = (u8)(fade * 255.0f);
         shade->colour = (int)(alpha / 1.5f) << 24;
         pop.Update(deltaTime * 2.0f);
         titleText->SetScale(pop.scale * 0.9f);
