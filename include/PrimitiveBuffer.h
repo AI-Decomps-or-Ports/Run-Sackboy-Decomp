@@ -146,6 +146,12 @@ public:
         AddTriangle(p2, p3, p0, uv2, uv3, uv0, colour2, colour3, colour0);
     }
 
+    void AddQuad(const FVec2& p0, const FVec2& p1, const FVec2& p2, const FVec2& p3, u32 colour0, u32 colour1,
+                 u32 colour2, u32 colour3) {
+        AddTriangle(p0, p1, p2, colour0, colour1, colour2);
+        AddTriangle(p2, p3, p0, colour2, colour3, colour0);
+    }
+
     /** An upright rectangle, cut off at the clip rectangle. */
     EMIT void AddQuadClipFast(FVec2 topLeft, FVec2 bottomRight, FVec2 uv0, FVec2 uv1, u32 colour0, u32 colour1,
                               u32 colour2, u32 colour3) {

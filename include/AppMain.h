@@ -84,10 +84,12 @@ extern bool g_bEnterTransition, g_bInTransition;
 extern int g_ShopArea, m_stickerBoostPropIndex;
 extern u32 g_VoucherIdx, g_ticks;
 extern float g_particleScrollX, g_whiteOut, g_musicVolume, g_timeSinceAdvert, g_resolutionScalar;
-extern float g_resolutionScalarRecip, g_fovY, g_cameraWobble, g_frameDeltaTime, g_transitionTicks;
+extern float g_resolutionScalarRecip, g_fovY, g_cameraWobble, g_frameDeltaTime;
+extern int g_transitionTicks;
 extern FVec3 g_focusPos, g_cameraPos, g_cameraUp, g_eyePos, g_eyeDir, g_lightcol, g_ambientcol;
 extern Matrix44 g_view, g_proj, g_viewproj, g_lightViewProj, g_shadowViewProj;
 extern FrustumClip g_frustumClip;
+extern GenericModel* g_pLocator;
 
 PlayerState* GetPlayerState();
 Player* GetPlayer();
@@ -116,6 +118,8 @@ void AddSnow(int count, float unknown1, float unknown2);
 void ReleaseFeTex();
 void ReleaseStickerTex();
 bool CheckSeason();
+float GetLogicalWidth();
+float GetLogicalHeight();
 FVec2 PhysicalToLogical(const FVec2& position);
 FVec2 LogicalToPhysical(const FVec2& position);
 }

@@ -54,6 +54,9 @@ inline Vector4 TransformPoint(const Matrix4& m, const FVec3& point) {
     return m.rows[0] * point.x + m.rows[1] * point.y + m.rows[2] * point.z + m.rows[3];
 }
 
+/** The return type follows from how the callers read it: it only has the alignment of a float. */
+Matrix44 inverse(const Matrix4& m);
+
 /** The inverse of a matrix that only turns and moves things. */
 inline Matrix4 OrthoInverse(const Matrix4& m) {
     Matrix4 r;

@@ -1,22 +1,20 @@
 /* AppMain: everything that belongs to the app as a whole, in the order of the original file. That file also contained the
  * menu pages. */
 #include "AppMain.h"
+#include "GameConfig.h"
+#include "GenericMesh.h"
+#include "Hud.h"
+#include "Matrix44.h"
 #include "ParamTable.h"
 #include "Player.h"
+#include "Prefab.h"
+#include "PrimitiveBuffer.h"
 #include "Texture.h"
 
 #include <GLES2/gl2.h>
 #include <string.h>
 
-class PrimitiveBuffer {
-public:
-    void SetTexture(const Texture* texture);
-    void AddQuadClipFast(FVec2 a, FVec2 b, FVec2 c, FVec2 d, u32 colourA, u32 colourB, u32 colourC, u32 colourD);
-};
-
 void LoadLocaleStrings(const char* path);
-namespace GameConfig { void Init(); }
-namespace Hud { void AddAtlas(Texture* texture); void DeleteAtlas(Texture* texture); }
 namespace Menu {
 class Page;
 Page* GetPage(u32 layer);
@@ -26,6 +24,7 @@ void UpdateLayout();
 }
 namespace Resource {
 void Init();
+void SetSearchPath(const char* path);
 void UpdateLocale();
 void FacebookResetScore();
 const char* GetUniqueDeviceID();
@@ -48,6 +47,7 @@ int GetMaxTouch();
 }
 
 namespace AppMain {
+extern Vectormath::Aos::Matrix4 g_worldviewproj, g_projectviewproj;
 
 /* The group of special stickers that the player last found one of, and the one last finished. */
 static int s_latestGroupCollected;
@@ -1006,6 +1006,131 @@ void AbortAll() {
 void SetAbortFlag() { g_bAbortFlag = true; }
 bool IsEnteringTransition() { return g_bEnterTransition; }
 bool IsInTransition() { return g_bInTransition; }
-float GetTransitionTicks() { return g_transitionTicks; }
+int GetTransitionTicks() { return g_transitionTicks; }
 
+
+/** For the boost "more prizes": shows the hidden sticker at the start of the level, with all its parts. */
+void SetInitialStickerOn() {
+    if (!g_pGame)
+        return;
+    Prefab* prefab = g_pGame->world->GetCurrentSlot().prefab;
+    Prop* prop = &prefab->props[m_stickerBoostPropIndex];
+    if (prop) {
+        prop->visible = true;
+        prop->active = true;
+        for (int child = prop->firstChild; child >= 0; child = prefab->props[child].nextSibling)
+            prefab->props[child].visible = true;
+    }
+}
+
+/** Uses the pictures for Christmas or Valentine if the web server says so. True if that is new. */
+bool CheckSeason() {
+    bool changed = false;
+    int season = g_playerState.season;
+    if (GameConfig::Get()) {
+        RemoteConfig::KeyValue* value = GameConfig::Get()->FindProperty(0x15);
+        if (value) {
+            season = value->number > 0 ? value->number : 0;
+            if (season > 3)
+                season = 0;
+        }
+        if (season != g_playerState.season) {
+            g_playerState.season = season;
+            g_playerState.dirty = true;
+            changed = true;
+        }
+    }
+    switch (season) {
+        case 0: Resource::SetSearchPath(0); break;
+        case 1: Resource::SetSearchPath("Season/Xmas/"); break;
+        case 2: Resource::SetSearchPath("Season/Valentine/"); break;
+    }
+    return changed;
+}
+
+/** Lets snow fall between two distances. */
+void AddSnow(int count, float zMin, float zMax) {
+    if (count == 0)
+        return;
+    if (Resource::GetDevice() <= 9) {
+        count >>= 1;
+        if (count < 1)
+            count = 1;
+    }
+    if (g_pCurrentScreen && g_pCurrentScreen == g_pGame && g_pGame->paused)
+        return;
+    Particle::Manager* particles = g_pParticle;
+    for (int i = 0; i < count; i++) {
+        FVec3 position(VeryRandom::GetRange(particles->areaMin.x, particles->areaMax.x),
+                       VeryRandom::GetRange(particles->areaMin.y, particles->areaMax.y), VeryRandom::GetRange(zMin, zMax));
+        g_pParticle->Add(27, position, FVec3(0.0f, 0.0f, 0.0f), 1);
+    }
+}
+
+/** After trying to buy a boost at the start of the run. */
+void SetPurchasedSpecialResult(bool succeeded) {
+    Game* game = g_pGame;
+    if (!game)
+        return;
+    Game::StartSpecials& specials = game->startSpecials;
+    if (succeeded == true) {
+        specials.timer = specials.slotState[specials.selected] < 2 ? 255 : 256;
+        game->SetShieldPressableThroughSpecial(specials.slots[specials.selected].special);
+        game->missionDisplayActive = true;
+    } else {
+        specials.Restart();
+        game->missionDisplayActive = false;
+    }
+}
+
+/** Leaves the current screen and begins to load the requested one. */
+void BeginUpdateHandler() {
+    g_bScreenChangeRequested = false;
+    if (g_pCurrentScreen) {
+        g_whiteOut = 0.0f;
+        g_pCurrentScreen->Exit();
+    }
+    if (g_pPendingScreen == g_pGame)
+        g_pCurrentScreen = g_pPendingScreen;
+    if (g_pPendingScreen == g_pFrontEnd)
+        g_pCurrentScreen = g_pPendingScreen;
+    if (g_pPendingScreen == (Screen*)g_pStickerBook)
+        g_pCurrentScreen = g_pPendingScreen;
+    g_bHaveEntered = false;
+    g_bLoaded = false;
+    g_loadStep = 0;
+    if (g_pCurrentScreen)
+        g_pCurrentScreen->BeginLoad();
+}
+
+/** Where a point of the level is on the screen. False if that is behind the camera. */
+bool Project(const FVec3& point, FVec2& outPosition) {
+    Vectormath::Aos::Vector4 result = Vectormath::Aos::TransformPoint(g_projectviewproj, point);
+    if (!(result.GetZ() > 0.0f && result.GetW() > 0.0f))
+        return false;
+    outPosition.x = (result.GetX() / result.GetW() * 0.5f + 0.5f) * GetLogicalWidth();
+    outPosition.y = (result.GetY() / result.GetW() * -0.5f + 0.5f) * GetLogicalHeight();
+    return true;
+}
+
+/** The point of the level behind a place on the screen; screenPosition.z is the depth from 0 to 1. */
+bool Unproject(const FVec3& screenPosition, FVec3& outPoint) {
+    Vectormath::Aos::Matrix4 inverse(Vectormath::Aos::inverse(g_worldviewproj));
+    float width = GetLogicalWidth();
+    float height = GetLogicalHeight();
+    Vectormath::Aos::Vector4 result = Vectormath::Aos::TransformPoint(
+        inverse, FVec3(screenPosition.x / width * 2.0f - 1.0f, -(screenPosition.y / height * 2.0f - 1.0f), screenPosition.z * 2.0f - 1.0f));
+    float scale = 1.0f / result.GetW();
+    outPoint.x = scale * result.GetX();
+    outPoint.y = scale * result.GetY();
+    outPoint.z = scale * result.GetZ();
+    return true;
+}
+
+/** A small model that shows where a point is. */
+void DrawDebugLocator(const FVec3& position) {
+    SetModelMatrix(Matrix44::Translation(position), 0.05f);
+    if (g_pLocator)
+        g_pLocator->Render(PROGRAM_OF_MESH, 0, 0, ~0u);
+}
 }  // namespace AppMain
