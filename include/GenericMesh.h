@@ -181,31 +181,6 @@ public:
         nextPending = NULL;
     }
 
-    /** Hands the textures and colours of a mesh to the shaders. */
-    void SetParameters(ParamTable* parameters, const GenericMesh& mesh) {
-        int picture = mesh.textureIndices[0];
-        int bumpMap = mesh.textureIndices[2];
-        if (picture != 255)
-            parameters->Set(ParamTable::kTex, textures[picture]);
-        if (bumpMap != 255)
-            parameters->Set(ParamTable::kSpecVec, textures[bumpMap]);
-        if (mesh.texture)
-            parameters->Set(ParamTable::kSpecLut, mesh.texture);
-        parameters->Set(ParamTable::kDiffuse, &mesh.diffuse);
-    }
-
-    /** Draws all meshes as they are in one frame. */
-    void Render(Shaders::ProgramName program, const FrustumClip* clip, int frame, u32 meshMask) {
-        if (pending)
-            return;
-        for (int i = 0; i < meshCount; i++) {
-            ParamTable* parameters = Shaders::GetProgram(Shaders::GENERIC_VERTEX_CONSTANT)->paramTable;
-            SetParameters(parameters, meshes[i]);
-            RenderMesh(i, program, clip, (const Matrix44*)parameters->parameters[ParamTable::kWorld].value, frame, -1, -1, -1,
-                       meshMask);
-        }
-    }
-
     /** Gives the shaders the textures and the colour of a mesh. */
     void SetMeshParams(int index, ParamTable* table) {
         GenericMesh* mesh = &meshes[index];
