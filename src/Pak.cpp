@@ -43,45 +43,6 @@ int Pak::File::Seek(u32 offset, bool fromEnd) {
     return Obb_Seek(handle, offset, fromEnd ? SEEK_END : SEEK_SET);
 }
 
-bool Pak::File::Open(const char* path, bool binary) {
-    position = 0;
-    start = 0;
-    handle = 0;
-    if (!path)
-        return false;
-    handle = Obb_OpenFile(path);
-    if (handle) {
-        Obb_Seek(handle, 0, SEEK_END);
-        end = Obb_Tell(handle);
-        Obb_Seek(handle, 0, SEEK_SET);
-    }
-    return handle != 0;
-}
-
-bool Pak::File::Open(Archive* source, const char* path, bool separate, bool raw) {
-    archive = 0;
-    int index = source->Find(path);
-    if (index == -1)
-        return false;
-    archive = source;
-    position = 0;
-    start = source->entries[index].offset;
-    end = start + source->entries[index].size;
-    ownHandle = 0;
-    if (source->entries[index].size > source->entries[index].packedSize && !raw) {
-        inArchive = false;
-        inMemory = true;
-        ownsMemory = true;
-        start = 0;
-        end = source->entries[index].size;
-        data = source->Load(path, 0);
-        return true;
-    }
-    if (separate)
-        ownHandle = Obb_OpenFile(source->path);
-    return true;
-}
-
 Pak::Archive::Archive(File* source, u32 seed, u32 size) {
     memset(this, 0, sizeof(Archive));
     if (seed)

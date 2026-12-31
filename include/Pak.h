@@ -142,6 +142,14 @@ public:
     u32 start;           /* 0x14: where the file begins in the archive */
     u32 end;             /* 0x18: where it ends; the size for the other kinds */
 
+    File(const char* path, bool binary) : ownHandle(0), inArchive(false), inMemory(false), ownsMemory(false) {
+        unknownC = Open(path, binary);
+        start = 0;
+    }
+    File(Archive* source, const char* path, bool separate, bool raw)
+        : handle(0), ownHandle(0), inArchive(true), inMemory(false), ownsMemory(false) {
+        unknownC = Open(source, path, separate, raw);
+    }
     File() : handle(0), ownHandle(0), unknownC(false), inArchive(false), inMemory(false), ownsMemory(false),
              position(0), start(0), end(0) {}
     virtual ~File() { Close(); }
@@ -243,6 +251,10 @@ public:
     u32 maskSize;        /* 0x818 */
 
     Archive(File* source, u32 seed, u32 size);
+    ~Archive() {
+        delete[] entries;
+        delete[] mask;
+    }
 
     void MakeMask(u32 seed, u32 size) {
         maskSize = size;
@@ -276,3 +288,42 @@ public:
     EMIT u32 Read(File* from, void* buffer, u32 size);
 };
 };
+
+inline bool Pak::File::Open(const char* path, bool binary) {
+    position = 0;
+    start = 0;
+    handle = 0;
+    if (!path)
+        return false;
+    handle = Obb_OpenFile(path);
+    if (handle) {
+        Obb_Seek(handle, 0, SEEK_END);
+        end = Obb_Tell(handle);
+        Obb_Seek(handle, 0, SEEK_SET);
+    }
+    return handle != 0;
+}
+
+inline bool Pak::File::Open(Archive* source, const char* path, bool separate, bool raw) {
+    archive = 0;
+    int index = source->Find(path);
+    if (index == -1)
+        return false;
+    archive = source;
+    position = 0;
+    start = source->entries[index].offset;
+    end = start + source->entries[index].size;
+    ownHandle = 0;
+    if (source->entries[index].size > source->entries[index].packedSize && !raw) {
+        inArchive = false;
+        inMemory = true;
+        ownsMemory = true;
+        start = 0;
+        end = source->entries[index].size;
+        data = source->Load(path, 0);
+        return true;
+    }
+    if (separate)
+        ownHandle = Obb_OpenFile(source->path);
+    return true;
+}

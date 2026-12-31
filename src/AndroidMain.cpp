@@ -277,11 +277,11 @@ int engine_RenderTextWidth(const char* text, const char* font, float size) {
     return width;
 }
 
-void engine_RenderText(const char* text, const char* font, float size, int width, int height, int unknown5) {
+void engine_RenderText(const char* text, const char* font, float size, int textureId, int x, int y) {
     jstring javaText = gEnv->NewStringUTF(text);
     jstring javaFont = gEnv->NewStringUTF(font);
     HandleJNIException();
-    gEnv->CallStaticVoidMethod(jc_JNI, jm_RenderText, javaText, javaFont, size, width, height, unknown5);
+    gEnv->CallStaticVoidMethod(jc_JNI, jm_RenderText, javaText, javaFont, size, textureId, x, y);
     HandleJNIException();
     gEnv->DeleteLocalRef(javaText);
     gEnv->DeleteLocalRef(javaFont);

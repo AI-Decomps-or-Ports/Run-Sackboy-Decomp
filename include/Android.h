@@ -17,7 +17,7 @@ void engine_InitJavaClasses();
 const char* engine_getExternalStorageDirectory();
 const char* engine_getPackageName();
 int engine_RenderTextWidth(const char* text, const char* font, float size);
-void engine_RenderText(const char* text, const char* font, float size, int width, int height, int unknown5);
+void engine_RenderText(const char* text, const char* font, float size, int textureId, int x, int y);
 bool engine_PlayMusic(const char* path, bool loop);
 void engine_StopMusic();
 void engine_PauseMusic();

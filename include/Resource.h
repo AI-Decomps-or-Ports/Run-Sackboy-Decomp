@@ -5,13 +5,20 @@ typedef unsigned long long u64;
 enum AnalyticsMetrics { ANALYTICS_METRIC_0 };
 enum AnalyticsDimensions { ANALYTICS_DIMENSION_0 };
 
-namespace Pak { class Archive; }
+class Texture;
 
 /** A friend's Facebook picture on the leaderboard. */
 struct LeaderboardIcon {
-    UNKNOWN(0x0, 0x4);
-    void* texture;      /* 0x4, probably; null until the picture is there */
-    UNKNOWN(0x8, 0xc);
+    u32 friendId;       /* 0x0, as from facebook_GetLeaderboardID */
+    Texture* texture;   /* 0x4 */
+    bool pixelsReady;   /* 0x8: Java has the picture, but it is not in the texture yet */
+    bool loaded;        /* 0x9 */
+};
+
+/** One line of a text that is being drawn. */
+struct LineInfo {
+    char text[256];
+    int width;          /* 0x100 */
 };
 
 /** The Android side of each service, in Java behind the JNI layer. */
@@ -80,16 +87,23 @@ extern bool g_bHaveOpenGLES3;
 namespace Resource {
 extern char g_saveDataPath[256], g_saveDataID[256], g_deviceID[256], g_searchPath[];
 extern int g_fontRegion, g_gameRegion, g_currentLocale, g_deviceVariant, g_width, g_height;
-extern Pak::Archive* g_pArchive[];
 extern int g_archiveCount;
-extern int g_touchID[];
-extern bool g_bTouchTap[], g_bTouchDrag[], g_bTouchHold[], g_render3d;
-extern FVec2 g_touchStartPosition[], g_touchPosition[], g_touchEndPosition[], g_touchDragDelta[];
+extern u32 g_touchID[5], g_touchFramesSinceBegan[5];
+extern bool g_bTouchTap[5], g_bTouchDrag[5], g_bTouchHold[5], g_bTouchMoved[5], g_render3d;
+extern FVec2 g_touchStartPosition[5], g_touchPosition[5], g_touchEndPosition[5], g_touchDragDelta[5];
 extern FVec3 g_accelerometerPosition;
 extern const char* g_szLastProduct;
-extern LeaderboardIcon m_pLeaderboardFBIcons[];
+extern LeaderboardIcon m_pLeaderboardFBIcons[50];
+extern bool g_bSupportShadows;
+extern double g_lastTime;
+extern char* g_pCompanionAppCertData;  /* sent to the PlayStation server with a voucher request */
+extern u32 g_uCompanionAppCertDataSize;
+extern LineInfo g_tempLineInfo[10];
+extern int g_formatLineCount, g_formatLineHeight, g_formatBoundWidth, g_formatBoundHeight;
 
-void ClosePak();
+bool ClosePak();
+char* LoadFile(const char* name, const char* extension);
+char* LoadFile(const char* name, const char* extension, u32& outSize);
 int GetLocale();
 void SetSystemFramebuffer();
 void DetectGpuCapabilities();
