@@ -101,7 +101,12 @@ enum MenuColour {
     COLOUR_HALF = 10,
     COLOUR_OFF = 11,
     COLOUR_AREA_PRESSED = 12,    /* the buttons on the shop's first page */
-    COLOUR_AREA = 13
+    COLOUR_AREA = 13,
+    COLOUR_ROW = 14,             /* what the player has achieved, on the first page */
+    COLOUR_ROW_STAR = 15,
+    COLOUR_ROW_PRESSED = 16,
+    COLOUR_SCORE_BEHIND = 17,    /* behind the player's score after a run */
+    COLOUR_SCORE_AHEAD = 18
 };
 static inline const u32& Colour(MenuColour colour) { return g_menuColours.values[colour]; }
 
@@ -148,8 +153,11 @@ struct AttachedWidget {
     int ticks;                   /* 0x14, for animations */
 
     AttachedWidget() : widget(0), scale(1.0f), ticks(0) {}
+    /** ORIGINAL BEHAVIOR: the page for finished missions keeps an angle in degrees in the same place. */
+    float& Angle() { return (float&)ticks; }
     void Update() {
-        widget->SetScale(scale * parent->scale);
+        float newScale = scale * parent->scale;
+        widget->SetScale(newScale);
         widget->SetPosition(FVec2(parent->GetPosition().x + parent->scale * offset.x, parent->GetPosition().y + parent->scale * offset.y));
     }
     void Update(u16 alpha) {

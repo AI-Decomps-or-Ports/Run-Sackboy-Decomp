@@ -70,8 +70,8 @@ struct Poppit {
         moveTime = 0;
         targetPosition = newPosition;
         targetSize = newSize;
-        movePosition = newPosition - position;
-        moveSize = newSize - size;
+        movePosition = targetPosition - position;
+        moveSize = targetSize - size;
     }
 };
 }

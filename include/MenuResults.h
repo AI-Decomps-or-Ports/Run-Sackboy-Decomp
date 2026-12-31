@@ -15,6 +15,31 @@ void AdvertShowAdvert(int kind);
 
 namespace Menu {
 
+/** Opens an announcement, unless something is already open above the page. Returns whether it did. */
+static inline bool ShowNag(int kind, int textId, int lowerTextId, int buttonCount, bool hasText, int firstTextId, int firstImage, int titleId) {
+    if (!AppMain::g_pNagPage->active && !GetPage(1)) {
+        AppMain::g_pNagPage->Setup(kind, textId, lowerTextId, buttonCount, hasText, firstTextId, (Hud::Image)firstImage, titleId, (Hud::Image)0, 0);
+        PushPage(AppMain::g_pNagPage, 1, true);
+        return true;
+    }
+    return false;
+}
+
+static inline void SetCounter(int counter, int value) {
+    AppMain::g_playerState.stats[counter] = value;
+    AppMain::g_playerState.dirty = true;
+}
+
+/** How often something has to happen until it is announced again: 10, then 25, then 50 times. */
+static inline void RaiseLimit(int counter) {
+    if (AppMain::g_playerState.stats[counter] == 10)
+        SetCounter(counter, 25);
+    else if (AppMain::g_playerState.stats[counter] == 25)
+        SetCounter(counter, 50);
+    else
+        SetCounter(counter, 10);
+}
+
 /** The page after a run: the way to the next run, the missions, the stickers and the shop. It also decides which announcement
     to show (NagPage). */
 struct Results : Page {
@@ -48,7 +73,9 @@ struct Results : Page {
     bool hasFacebook;            /* 0xb70 */
     bool canPublish;             /* 0xb71 */
     float facebookTimer;         /* 0xb74 */
-    char unknownB78[0x50];       /* 0xb78, a text */
+    char unknownB78[0x48];       /* 0xb78, a text */
+    bool unknownBc0;             /* 0xbc0: false if no mission was done, true after the finished missions were shown */
+    UNKNOWN(0xbc1, 0xbc8);
     char scoreString[0x10];      /* 0xbc8 */
     int unknownBd8;              /* 0xbd8 */
     UNKNOWN(0xbdc, 0xbe0);

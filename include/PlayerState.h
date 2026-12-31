@@ -120,7 +120,8 @@ struct PlayerState {
     UNKNOWN(0x44, 0x50);
     u8 quality;                  /* 0x50: set on the options page. 0 is the best, 1 has no dark edge, 2 also no shadows */
     u8 wolfTokens;               /* 0x51: for the wolf costume, found in lucky chests */
-    UNKNOWN(0x52, 0x58);
+    UNKNOWN(0x52, 0x54);
+    u32 whatsNewVersion;         /* 0x54: the last "what's new" that was shown; the highest four bits are something else */
     u32 themesReached;           /* 0x58: how often a run came to another theme */
     int stats[99];               /* 0x5c, PlayerStat; negative ones are not counted */
     int dailyPlayDay;            /* 0x1e8 */
