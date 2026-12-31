@@ -202,27 +202,26 @@ public:
             int image;               /* 0x0, Hud::Image */
             char text[0xc];          /* 0x4 */
             int textId;              /* 0x10, -1 for none */
-            int unknown14;           /* 0x14 */
-            int unknown18;           /* 0x18 */
-            int unknown1c;           /* 0x1c */
+            FVec2 position;          /* 0x14 */
+            u32 touchTicks;          /* 0x1c: how long a finger has been on it; 0xffff after it was pressed */
             int special;             /* 0x20 */
             float unknown24;         /* 0x24 */
             float unknown28;         /* 0x28 */
             float scale;             /* 0x2c */
 
-            Slot() : image(0x92), textId(-1), unknown14(0), unknown18(0), unknown1c(0), unknown24(1.0f), unknown28(0.0f) {}
+            Slot() : image(0x92), textId(-1), position(0.0f, 0.0f), touchTicks(0), unknown24(1.0f), unknown28(0.0f) {}
         };
         Slot slots[2];               /* 0x0 */
         FVec2 pressedPosition;       /* 0x60: where the pressed one flies up from */
         u32 slotState[2];            /* 0x68: which boost is in each slot, as a number of its own */
         int timer;                   /* 0x70: after a press; the lowest 8 bits are how visible the picture is */
-        float pressedScale;          /* 0x74 */
+        float pressedScale;          /* 0x74; before that, how far the pictures are in their swing */
         float pressedTime;           /* 0x78, in seconds */
-        float unknown7c;             /* 0x7c, starts at -90 */
-        bool unknown80;              /* 0x80 */
-        bool unknown81;              /* 0x81 */
+        float freeTextAngle;         /* 0x7c: the text around the picture for a free boost turns, from -90 degrees */
+        bool isFree;                 /* 0x80 */
+        bool needsLayout;            /* 0x81 */
         UNKNOWN(0x82, 0x84);
-        bool unknown84;              /* 0x84 */
+        bool opensShop;              /* 0x84: too few bubbles: offers to buy some */
         int selected;                /* 0x88: the slot that was pressed, -1 for none */
 
         StartSpecials() { Init(); }
@@ -240,12 +239,12 @@ public:
                 slots[i] = oldSlots[i];
                 slotState[i] = oldState[i];
             }
-            unknown84 = false;
+            opensShop = false;
             timer = 0;
             selected = -1;
         }
     } startSpecials;             /* 0x41c */
-    int unknown4a8;              /* 0x4a8 */
+    float specialPressTime;      /* 0x4a8: seconds since one of these boosts was pressed */
     bool isTutorialRun;          /* 0x4ac */
     int unknown4b0;              /* 0x4b0 */
     /* The pages, each with its real layout in the header of its own. */
@@ -321,7 +320,7 @@ inline Game::Game() {
     postRaceScreenActive = false;
     gameStart = false;
     running = false;
-    startSpecials.unknown84 = false;
+    startSpecials.opensShop = false;
     isTutorialRun = false;
     creditsActive = false;
     multiplier = 0;

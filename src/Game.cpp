@@ -159,7 +159,7 @@ void Game::Enter() {
     missionOverlay.timeLeft = 6.0f;
     unknown4b0 = 0;
     startSpecials.selected = -1;
-    unknown4a8 = 0;
+    specialPressTime = 0;
     AppMain::GetToolTipManager()->Flush();
     shieldBubblesNeeded = state->progress & 0x2000010 ? commerce.shieldPriceNormal : commerce.shieldPriceEasyPrefab;
     tutorialPage.lastState = 0;
@@ -341,7 +341,7 @@ void Game::SetPaused(bool pause, bool showMenu) {
             }
         }
     }
-    startSpecials.unknown84 = false;
+    startSpecials.opensShop = false;
     paused = pause;
 }
 
@@ -653,7 +653,7 @@ void Game::UpdateFrame(float time) {
         if ((!AppMain::WasTouching() &&
              AppMain::TouchTestRect(FVec2(buttonSize * -0.5f + 64.0f, buttonSize * -0.5f + 64.0f), FVec2(buttonSize, buttonSize), 0, false)) ||
             AppMain::HasBackBeenPressed() == true) {
-            if (!unknown27 && !startSpecials.unknown84)
+            if (!unknown27 && !startSpecials.opensShop)
                 SetPaused(true, true);
         } else {
             unknown27 = false;
@@ -661,7 +661,7 @@ void Game::UpdateFrame(float time) {
                 player->data.shieldTime == 0.0f && !player->data.unknownE0a && player->data.deathTicks <= 0) {
                 /* The shield button is in the bottom left corner. */
                 bool touched = AppMain::TouchTestRect(FVec2(0.0f, height - 160.0f), FVec2(160.0f, 160.0f), 0, false);
-                if (touched == true && !startSpecials.unknown84) {
+                if (touched == true && !startSpecials.opensShop) {
                     if (!(HasHeadStart() && !unknown35)) {
                         Resource::ResetTouches();
                         if (shieldBubbles >= shieldBubblesNeeded) {
@@ -676,9 +676,9 @@ void Game::UpdateFrame(float time) {
                             shieldBubbles = 0;
                         }
                     }
-                } else if (startSpecials.unknown84) {
+                } else if (startSpecials.opensShop) {
                     if (Menu::GetPage(0) == (Menu::Page*)&pausePage)
-                        startSpecials.unknown84 = false;
+                        startSpecials.opensShop = false;
                 }
             }
         }
