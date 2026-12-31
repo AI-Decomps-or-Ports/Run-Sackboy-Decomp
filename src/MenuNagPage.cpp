@@ -158,7 +158,7 @@ void NagPage::Setup(int newKind, int textId, int lowerTextId, int newButtonCount
     if (newButtonCount >= 1) {
         buttons[0]->SetPosition(FVec2(centreX, centreY + halfHeight - 75.0f));
         Widget* w = buttons[0];
-        w->colour = Colour(COLOUR_SPECIAL);
+        w->colour = COLOUR_SPECIAL;
         if (!hasText) {
             w->SetText(-1);
             w->SetSize(FVec2(114.0f, 114.0f));
@@ -246,7 +246,7 @@ void NagPage::Setup(int newKind, int textId, int lowerTextId, int newButtonCount
         closeButton->SetPosition(FVec2(centreX + halfWidth - 25.0f, centreY - halfHeight + 25.0f));
         Widget* w = buttons[1];
         w->SetSize(buttons[0]->GetSize());
-        w->colour = Colour(COLOUR_SPECIAL);
+        w->colour = COLOUR_SPECIAL;
         w->SetText(lowerTextId);
         lowerTextId = -1;
         w->SetTextAlign(ALIGN_CENTRE);
@@ -484,8 +484,8 @@ int NagPage::OnUpdate(float deltaTime) {
     timeShown += deltaTime;
     if (closesItself && timeShown >= duration)
         Flush(false, 1);
-    SetWidgetColour(buttons[0], pressedWidget == buttons[0] ? Colour(COLOUR_PINK) : Colour(COLOUR_SPECIAL));
-    SetWidgetColour(buttons[1], pressedWidget == buttons[1] ? Colour(COLOUR_PINK) : Colour(COLOUR_SPECIAL));
+    SetWidgetColour(buttons[0], pressedWidget == buttons[0] ? COLOUR_PINK : COLOUR_SPECIAL);
+    SetWidgetColour(buttons[1], pressedWidget == buttons[1] ? COLOUR_PINK : COLOUR_SPECIAL);
     if (shown) {
         if (textureRequested && textureChanged && texture) {
             textureChanged = false;

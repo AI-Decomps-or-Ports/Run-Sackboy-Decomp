@@ -4,13 +4,13 @@
 namespace Menu {
 
 void PauseCredits::OnBeginEnter() {
-    quitButton->colour = Colour(COLOUR_BLUE);
-    resumeButton->colour = Colour(COLOUR_BLUE);
+    quitButton->colour = COLOUR_BLUE;
+    resumeButton->colour = COLOUR_BLUE;
 }
 
 int PauseCredits::OnUpdate(float deltaTime) {
-    resumeButton->colour = pressedWidget == resumeButton ? Colour(COLOUR_PINK) : Colour(COLOUR_BLUE);
-    quitButton->colour = pressedWidget == quitButton ? Colour(COLOUR_PINK) : Colour(COLOUR_BLUE);
+    resumeButton->colour = pressedWidget == resumeButton ? COLOUR_PINK : COLOUR_BLUE;
+    quitButton->colour = pressedWidget == quitButton ? COLOUR_PINK : COLOUR_BLUE;
     return 0;
 }
 

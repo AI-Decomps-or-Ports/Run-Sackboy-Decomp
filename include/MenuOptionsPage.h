@@ -24,9 +24,9 @@ struct MenuOptions : Page {
         void SetTickOrCross(bool ticked);
         void UpdateScalePos();
         void Enable(bool enabled, float alpha);
-        void SetColour(MenuColour colour) {
-            button->colour = Colour(colour);
-            tick.widget->colour = Colour(colour);
+        void SetColour(const u32& colour) {
+            button->colour = colour;
+            tick.widget->colour = colour;
         }
         /** Shows the name of the setting and whether it is on. */
         void Show(int stringId, bool on) {
@@ -197,7 +197,7 @@ inline MenuOptions::MenuOptions() {
         w->sound = 1;
         w->SetBorder((Hud::Image)0x77, 42.0f);
         w->SetFlag(WIDGET_TOUCH_BOX);
-        w->colour = Colour(COLOUR_BLUE);
+        w->colour = COLOUR_BLUE;
         buttons[i].button = w;
         x += 188.0f;
     }

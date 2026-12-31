@@ -1,3 +1,5 @@
+#define MENU_COLOURS_OF_THIS_FILE
+#include "MenuColours.h"
 #include "GameConfig.h"
 
 #include <string.h>

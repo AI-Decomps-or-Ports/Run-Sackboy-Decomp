@@ -357,7 +357,7 @@ inline ShopCostumes::ShopCostumes() {
         w = AddBox(FVec2(left, y), FVec2(368.0f, 198.0f), 0, TRANSITION_FADE);
         w->SetAnchor(ANCHOR_RELATIVE_X);
         w->SetBorder((Hud::Image)10);
-        w->colour = Colour(COLOUR_ITEM);
+        w->colour = COLOUR_ITEM;
         w->SetFlag(WIDGET_TOUCH_BOX);
         w->SetFlag(WIDGET_BUTTON);
         item.back = w;

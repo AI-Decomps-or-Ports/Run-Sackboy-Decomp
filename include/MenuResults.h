@@ -196,19 +196,19 @@ inline Results::Results() {
             w = AddBox(FVec2(x, y), FVec2(373.0f, 114.0f), "", TRANSITION_FADE);
             w->SetBorder((Hud::Image)0x77, 42.0f);
             w->SetFlag(WIDGET_TOUCH_BOX);
-            w->colour = Colour(COLOUR_SPECIAL);
+            w->colour = COLOUR_SPECIAL;
             buttons[BUTTON_SHOP] = w;
         } else if (i == BUTTON_PLAY) {
             w = AddBox(FVec2(x, y), FVec2(373.0f, 114.0f), "", TRANSITION_FADE);
             w->SetBorder((Hud::Image)0x77, 42.0f);
             w->SetFlag(WIDGET_TOUCH_BOX);
-            w->colour = Colour(COLOUR_BLUE);
+            w->colour = COLOUR_BLUE;
             buttons[BUTTON_PLAY] = w;
         } else {
             w = AddBox(FVec2(x, y - 7.0f), FVec2(118.0f, 118.0f), "", TRANSITION_FADE);
             w->SetBorder((Hud::Image)0x77, 42.0f);
             w->SetFlag(WIDGET_TOUCH_BOX);
-            w->colour = Colour(COLOUR_BLUE);
+            w->colour = COLOUR_BLUE;
             buttons[i] = w;
         }
         buttons[i]->textPlacement = TEXT_CENTRE;
@@ -246,7 +246,7 @@ inline Results::Results() {
     w = AddBox(FVec2(100.0f, 50.0f), FVec2(93.0f, 93.0f), "", TRANSITION_FROM_TOP);
     w->SetBorder((Hud::Image)0x77, 42.0f);
     w->SetFlag(WIDGET_TOUCH_BOX);
-    w->colour = Colour(COLOUR_BLUE);
+    w->colour = COLOUR_BLUE;
     dailyButton = w;
     w = AddImage((Hud::Image)0x188, FVec2(57.0f, -60.0f), -1, TRANSITION_FADE);
     w->transition = TRANSITION_FROM_TOP;
@@ -254,7 +254,7 @@ inline Results::Results() {
     w = AddBox(FVec2(10.0f, 40.0f), FVec2(93.0f, 93.0f), "", TRANSITION_FROM_TOP);
     w->SetBorder((Hud::Image)0x77, 42.0f);
     w->SetFlag(WIDGET_TOUCH_BOX);
-    w->colour = Colour(COLOUR_SPECIAL);
+    w->colour = COLOUR_SPECIAL;
     lbp3Button = w;
     w = AddText(FVec2(30.0f, -60.0f), 1.0f, 0xe, TRANSITION_FROM_TOP);
     w->SetRotation(-10.0f);
@@ -268,7 +268,7 @@ inline Results::Results() {
     w = AddBox(FVec2(57.0f, -60.0f), FVec2(93.0f, 93.0f), "", TRANSITION_FROM_TOP);
     w->SetBorder((Hud::Image)0x77, 42.0f);
     w->SetFlag(WIDGET_TOUCH_BOX);
-    w->colour = Colour(COLOUR_BLUE);
+    w->colour = COLOUR_BLUE;
     w->SetVisible(false);
     advertButton = w;
     buttons[BUTTON_SHOP]->SetText(0xa5);

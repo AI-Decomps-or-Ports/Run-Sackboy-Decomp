@@ -32,22 +32,22 @@ void DailyPrizePage::OnBeginEnter() {
     w->SetScale(pop.scale);
     w->SetVisible(true);
     w->SetEnabled(false);
-    w->colour = Colour(COLOUR_BLUE);
+    w->colour = COLOUR_BLUE;
     w = takeButtons[1];
     w->SetScale(pop.scale);
     w->SetVisible(true);
     w->SetEnabled(false);
-    w->colour = Colour(COLOUR_BLUE);
+    w->colour = COLOUR_BLUE;
     w = takeButtons[2];
     w->SetScale(pop.scale);
     w->SetVisible(true);
     w->SetEnabled(false);
-    w->colour = Colour(COLOUR_BLUE);
+    w->colour = COLOUR_BLUE;
     w = takeButtons[3];
     w->SetScale(pop.scale);
     w->SetVisible(true);
     w->SetEnabled(false);
-    w->colour = Colour(COLOUR_BLUE);
+    w->colour = COLOUR_BLUE;
     w = takeButtons[4];
     w->SetScale(pop.scale);
     w->SetVisible(true);
@@ -271,7 +271,7 @@ int DailyPrizePage::OnUpdate(float deltaTime) {
         switch (day) {
             case 1: {
                 static const Hud::Image images[2] = {(Hud::Image)380, (Hud::Image)381};
-                takeButtons[0]->colour = pressedWidget == takeButtons[0] ? Colour(COLOUR_PINK) : Colour(COLOUR_SPECIAL);
+                takeButtons[0]->colour = pressedWidget == takeButtons[0] ? COLOUR_PINK : COLOUR_SPECIAL;
                 glows[0].widget->SetScale(pop.scale);
                 if (glowTime > 0.16f) {
                     glowTime = 0;
@@ -282,7 +282,7 @@ int DailyPrizePage::OnUpdate(float deltaTime) {
             }
             case 2: {
                 static const Hud::Image images[2] = {(Hud::Image)380, (Hud::Image)381};
-                takeButtons[1]->colour = pressedWidget == takeButtons[1] ? Colour(COLOUR_PINK) : Colour(COLOUR_SPECIAL);
+                takeButtons[1]->colour = pressedWidget == takeButtons[1] ? COLOUR_PINK : COLOUR_SPECIAL;
                 glows[1].widget->SetScale(pop.scale);
                 if (glowTime > 0.16f) {
                     glowTime = 0;
@@ -293,7 +293,7 @@ int DailyPrizePage::OnUpdate(float deltaTime) {
             }
             case 3: {
                 static const Hud::Image images[2] = {(Hud::Image)380, (Hud::Image)381};
-                takeButtons[2]->colour = pressedWidget == takeButtons[2] ? Colour(COLOUR_PINK) : Colour(COLOUR_SPECIAL);
+                takeButtons[2]->colour = pressedWidget == takeButtons[2] ? COLOUR_PINK : COLOUR_SPECIAL;
                 glows[2].widget->SetScale(pop.scale);
                 if (glowTime > 0.16f) {
                     glowTime = 0;
@@ -304,7 +304,7 @@ int DailyPrizePage::OnUpdate(float deltaTime) {
             }
             case 4: {
                 static const Hud::Image images[2] = {(Hud::Image)380, (Hud::Image)381};
-                takeButtons[3]->colour = pressedWidget == takeButtons[3] ? Colour(COLOUR_PINK) : Colour(COLOUR_SPECIAL);
+                takeButtons[3]->colour = pressedWidget == takeButtons[3] ? COLOUR_PINK : COLOUR_SPECIAL;
                 glows[3].widget->SetScale(pop.scale);
                 if (glowTime > 0.16f) {
                     glowTime = 0;

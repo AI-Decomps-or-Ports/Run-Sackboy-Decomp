@@ -80,10 +80,10 @@ void MissionWidgets::ChallengeText::UpdateScalePosAlpha(u16 alpha) {
         skipImage.widget->colour = fadeColour;
         skipButton.widget->textColour = fadeColour;
         if (page->pressedWidget == skipButton.widget) {
-            skipButton.widget->colour = Colour(COLOUR_PINK);
+            skipButton.widget->colour = COLOUR_PINK;
             skipImage.scale = 0.4f;
         } else {
-            skipButton.widget->colour = Colour(COLOUR_SPECIAL);
+            skipButton.widget->colour = COLOUR_SPECIAL;
             skipImage.scale = 0.5f;
         }
         if (skipButton.widget->stringId == SKIP_TEXT) {
@@ -171,7 +171,7 @@ void MissionWidgets::Init(Page* newPage, float x, float y, bool allowSkip, u32 t
         w->SetVisible(false);
         w->SetFont(1);
         w->SetFlag(WIDGET_TOUCH_BOX);
-        w->colour = Colour(COLOUR_SPECIAL);
+        w->colour = COLOUR_SPECIAL;
         c.skipButton.widget = w;
         PrintNumber(AppMain::CalcSkipCost(), c.skipCostString);
         c.skipButton.widget->SetText(c.skipCostString);
@@ -720,9 +720,9 @@ int MissionWidgets::UpdateMissionComplete(float deltaTime, bool tapped, bool aut
     if (state == STATE_NEW_MISSIONS) {
         if (!automatic) {
             if (page->pressedWidget == continueButton)
-                continueButton->colour = Colour(COLOUR_PINK);
+                continueButton->colour = COLOUR_PINK;
             else
-                continueButton->colour = Colour(COLOUR_BLUE);
+                continueButton->colour = COLOUR_BLUE;
             continueButton->SetVisible(true);
         }
         if (continuePressed || (automatic && tapped)) {

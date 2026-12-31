@@ -50,9 +50,9 @@ int InGameTutorial::OnUpdate(float deltaTime) {
     } else {
         skipButton->SetVisible(true);
         if (pressedWidget == skipButton)
-            pressedWidget->colour = Colour(COLOUR_PINK);
+            pressedWidget->colour = COLOUR_PINK;
         else
-            skipButton->colour = Colour(COLOUR_BLUE);
+            skipButton->colour = COLOUR_BLUE;
     }
     if (lastState == TUTORIAL_TAP)
         AppMain::g_playerState.AddStat(18, deltaTime);

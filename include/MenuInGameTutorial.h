@@ -147,7 +147,7 @@ inline InGameTutorial::InGameTutorial() {
     w->SetVisible(true);
     w->SetFont(1);
     w->SetFlag(WIDGET_TOUCH_BOX);
-    w->colour = Colour(COLOUR_BLUE);
+    w->colour = COLOUR_BLUE;
     skipButton = w;
     float textWidth = w->textSize.x;
     w->SetWidth(textWidth + 30.0f);

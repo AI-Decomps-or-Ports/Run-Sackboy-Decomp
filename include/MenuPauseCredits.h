@@ -38,7 +38,7 @@ inline PauseCredits::PauseCredits() {
     w->sound = 1;
     w->SetBorder((Hud::Image)0x77, 42.0f);
     w->SetFlag(WIDGET_TOUCH_BOX);
-    w->colour = Colour(COLOUR_BLUE);
+    w->colour = COLOUR_BLUE;
     quitButton = w;
 
     w = AddImage((Hud::Image)0x90, FVec2(centre.x + 100.0f, quitImage->GetPosition().y), -1, TRANSITION_FROM_TOP);
@@ -56,7 +56,7 @@ inline PauseCredits::PauseCredits() {
     w->SetBorder((Hud::Image)0x77, 42.0f);
     w->SetFlag(WIDGET_TOUCH_BOX);
     w->SetFlag(WIDGET_BACK_BUTTON);
-    w->colour = Colour(COLOUR_BLUE);
+    w->colour = COLOUR_BLUE;
     resumeButton = w;
 
     AddBox(FVec2(-1.0f, -1.0f), FVec2(width + 1.0f, height + 1.0f), 0, TRANSITION_FADE)->colour = COLOUR_BLACK;
