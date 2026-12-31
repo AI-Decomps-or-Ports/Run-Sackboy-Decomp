@@ -126,7 +126,7 @@ void Game::SetPaused(bool pause, bool showMenu) {
         }
         if (postRaceScreenActive)
             return;
-        if (world->player->data.unknownE0a || world->player->data.deathTicks > 0 || world->player->data.unknownE34 > 0.0f ||
+        if (world->player->data.unknownE0a || world->player->data.deathTicks > 0 || world->player->data.spawnTime > 0.0f ||
             world->player->data.negativitronState == 1)
             return;
         AppMain::PauseAudio();
@@ -147,7 +147,7 @@ void Game::SetPaused(bool pause, bool showMenu) {
             }
         }
     }
-    unknown4a0 = false;
+    startSpecials.unknown84 = false;
     paused = pause;
 }
 

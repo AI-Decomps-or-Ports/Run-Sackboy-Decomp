@@ -505,11 +505,12 @@ void FrontEnd::RenderChest(u32 pass) {
 
 /** Draws what throws a shadow. */
 void FrontEnd::RenderFrameShadowBuffer() {
+    AnimBlend& anim = player->anim;
     int hat = player->unknown4;
-    AppMain::SetModelMatrix(Matrix44::RotationZ(config.podRotate * (3.14159265f / 180.0f)) * Matrix44::Translation(config.podPosition), 0.05f);
+    AppMain::SetModelMatrix(Matrix44::RotationY(config.podRotate * (3.14159f / 180.0f)) * Matrix44::Translation(config.podPosition), 0.05f);
     AppMain::SetModelMatrix(Matrix44::Translation(FVec3(0.0f, 0.0f, 0.0f)), 0.05f);
     u32 meshMask = 1 | 1 << hat;
     for (int part = 0; part < 3; part++)
-        player->anim.Render(Player::m_costumeData[part].model, Player::m_costumeData[part].anim, 1, meshMask);
+        anim.Render(Player::m_costumeData[part].model, Player::m_costumeData[part].anim, 1, meshMask);
     RenderChest(1);
 }

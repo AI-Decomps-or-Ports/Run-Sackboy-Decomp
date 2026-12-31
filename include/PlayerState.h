@@ -34,14 +34,18 @@ enum PurchaseFlag {
 /** Bits of PlayerState::progress. */
 enum ProgressFlag {
     PROGRESS_DOUBLE_BUBBLE = 1 << 1,   /**< bought */
-    PROGRESS_TUTORIAL_DONE = 1 << 2
+    PROGRESS_TUTORIAL_DONE = 1 << 2,
+    PROGRESS_GROUP_STARTED = 1 << 29,    /**< set while there is nothing to say about a new group of special stickers, probably */
+    PROGRESS_GROUP_COMPLETED = 1 << 30
 };
 
 /** Bits of PlayerState::flags. */
 enum PlayerFlag {
     FLAG_COLLECTED_10000_BUBBLES = 1 << 3,
     FLAG_COLLECTED_1000000_BUBBLES = 1 << 4,
-    FLAG_RAN_100000 = 1 << 7
+    FLAG_RAN_100000 = 1 << 7,
+    FLAG_POPPED_1000_ENEMIES = 1 << 8,  /**< probably */
+    FLAG_POPPED_WITH_SHIELD = 1 << 9    /**< probably: an enemy with the shield on */
 };
 
 /** Statistics that missions count. Most are kept twice: for the whole save game and for the current run. */
@@ -105,13 +109,13 @@ struct PlayerState {
     u32 specialStickers[1];      /* 0x50c: 16 of them, in sets of four; real length unknown */
     UNKNOWN(0x510, 0x554);
     bool newSticker;             /* 0x554, probably: the sticker book shows that there is something new */
-    UNKNOWN(0x555, 0x556);
+    bool freebieCollected;       /* 0x555, probably */
     bool analyticsOn;            /* 0x556 */
     UNKNOWN(0x557, 0x578);
     MissionState missions;       /* 0x578 */
     int playerLevel;             /* 0x5b4 */
     UNKNOWN(0x5b8, 0xdc0);
-    u8 upgradeLevel[5];          /* 0xdc0, by Upgradable; real length unknown */
+    u8 upgradeLevel[5];          /* 0xdc0: by CostumePickup, then the shield, probably */
     UNKNOWN(0xdc5, 0xe10);
     u32 randomId;                /* 0xe10 */
     char deviceId[0x80];         /* 0xe14: a save game only loads on the device it was made on */

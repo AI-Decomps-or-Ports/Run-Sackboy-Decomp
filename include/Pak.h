@@ -143,13 +143,29 @@ public:
         start = 0;
     }
     File(Archive* source, const char* path, bool separate, bool raw)
-        : handle(0), ownHandle(0), inArchive(true), inMemory(false), ownsMemory(false) {
+        : ownHandle(0) {
+        inArchive = true;
+        ownsMemory = false;
+        inMemory = false;
+        handle = 0;
         unknownC = Open(source, path, separate, raw);
     }
     File() : handle(0), ownHandle(0), unknownC(false), inArchive(false), inMemory(false), ownsMemory(false),
              position(0), start(0), end(0) {}
+    /** Reads from memory, which stays the caller's. */
+    File(char* memory, u32 size) {
+        ownHandle = 0;
+        ownsMemory = false;
+        inMemory = true;
+        inArchive = false;
+        data = memory;
+        unknownC = true;
+        position = 0;
+        start = 0;
+        end = size;
+    }
     virtual ~File() { Close(); }
-    virtual EMIT bool IsValid() { return handle != 0; }
+    virtual EMIT int IsValid() { return handle != 0; }
 
     virtual EMIT bool Close() {
         if (ownsMemory) {
@@ -357,7 +373,7 @@ inline int Pak::File::Seek(u32 offset, bool fromEnd) {
             return Obb_Seek(ownHandle, start + position, fromEnd ? SEEK_END : SEEK_SET);
         return archive->file->Seek(start + position, false);
     }
-    if (fromEnd == true)
+    if (fromEnd)
         position = end - offset - start;
     else
         position = offset;

@@ -35,4 +35,22 @@ inline u32 StringCrcRaw32(const char* text) {
 }
 
 /** Hash of a name: lower case, with '/' for '\'. */
-u32 StringCrc32(const char* text);
+inline __attribute__((used)) u32 StringCrc32(const char* text) {
+    static int table[256];
+    if (table[1] == 0) {
+        for (int i = 0; i < 256; i++) {
+            int value = i;
+            for (int bit = 0; bit < 8; bit++)
+                value = (-(value & 1) & 0xedb88320) ^ (value >> 1);
+            table[i] = value;
+        }
+    }
+    u32 crc = 0xffffffff;
+    while (*text) {
+        int c = tolower(*text++);
+        if (c == '\\')
+            c = '/';
+        crc = (crc >> 8) ^ table[(crc ^ c) & 0xff];
+    }
+    return ~crc;
+}

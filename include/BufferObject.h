@@ -1,5 +1,6 @@
 #pragma once
 #include "types.h"
+#include <string.h>
 
 /** A block of memory on the graphics card, with a copy in main memory. */
 class BufferObject {
@@ -22,6 +23,14 @@ public:
     void Disable();
     void* Lock();
     void Unlock();
+    /** Sends new contents; source has to be as big as the buffer. */
+    void Fill(const void* source) {
+        void* copy = Lock();
+        if (copy) {
+            memcpy(copy, source, size);
+            Unlock();
+        }
+    }
     void Lost();
     void Restore();
     static void AllLost();

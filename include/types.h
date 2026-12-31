@@ -2,11 +2,11 @@
 #include <arm_neon.h>
 #include <math.h>
 
-
 typedef unsigned char u8;
 typedef unsigned short u16;
 typedef unsigned int u32;
 
+struct FVec1 { float x; };
 struct FVec2 {
     float x, y;
     FVec2() : x(0.0f), y(0.0f) {}
@@ -36,11 +36,34 @@ inline float Max(float a, float b) {
     return b;
 }
 inline float Min(float a, float b) { return a < b ? a : b; }
-/** Rows of a matrix; a point is a row vector to the left of it. */
+/** Four 0..255 numbers that stand for 0..1. */
+struct UBNVec4 {
+    union {
+        struct { u8 x, y, z, w; };
+        u8 m[4];
+    };
+    UBNVec4() : x(0), y(0), z(0), w(0) {}
+    /** The lowest byte is the first component (red). */
+    void Set(u32 colour) {
+        m[0] = colour;
+        m[1] = colour >> 8;
+        m[2] = colour >> 16;
+        m[3] = colour >> 24;
+    }
+};
+inline FVec2 Rotate(const FVec2& v, float angle) {
+    float s = sinf(angle);
+    float c = cosf(angle);
+    return FVec2(v.x * c - v.y * s, v.x * s + v.y * c);
+}
+/** A row of a matrix. Like the original's it only needs the alignment of a float. */
+typedef float32x4_t MatrixRow __attribute__((aligned(4)));
+
+/** A point is a row vector to the left of a matrix. */
 struct Matrix44 {
     union {
         float m[4][4];
-        float32x4_t row[4];
+        MatrixRow row[4];
     };
 
     static Matrix44 Translation(const FVec3& position) {
@@ -51,13 +74,13 @@ struct Matrix44 {
         r.row[3] = (float32x4_t){position.x, position.y, position.z, 1.0f};
         return r;
     }
-    static Matrix44 RotationZ(float radians) {
+    static Matrix44 RotationY(float radians) {
         float s = sinf(radians);
         float c = cosf(radians);
         Matrix44 r;
-        r.row[0] = (float32x4_t){c, s, 0.0f, 0.0f};
-        r.row[1] = (float32x4_t){-s, c, 0.0f, 0.0f};
-        r.row[2] = (float32x4_t){0.0f, 0.0f, 1.0f, 0.0f};
+        r.row[0] = (float32x4_t){c, 0.0f, -s, 0.0f};
+        r.row[1] = (float32x4_t){0.0f, 1.0f, 0.0f, 0.0f};
+        r.row[2] = (float32x4_t){s, 0.0f, c, 0.0f};
         r.row[3] = (float32x4_t){0.0f, 0.0f, 0.0f, 1.0f};
         return r;
     }

@@ -1,5 +1,6 @@
 #pragma once
 #include "types.h"
+#include <string.h>
 
 class GenericModel;
 
@@ -19,8 +20,16 @@ struct AnimClip {
 
 /** Where a bone is in one frame. */
 struct BoneFrame {
-    UNKNOWN(0x0, 0x14);  /* probably the rotation and the scale */
+    short unknown0[9];   /* 0x0: probably the rotation and the scale; starts at 127, probably 1.0 */
+    short unknown12;     /* 0x12 */
     FVec3 position;      /* 0x14 */
+
+    BoneFrame() {
+        for (int i = 0; i < 9; i++)
+            unknown0[i] = 127;
+        unknown12 = 0;
+        position.x = position.y = position.z = 0.0f;
+    }
 };
 
 struct AnimBone {
