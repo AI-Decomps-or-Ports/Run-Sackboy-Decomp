@@ -2,6 +2,11 @@
 #include "MenuDisplayOffer.h"
 #include "MenuParts.h"
 
+namespace AppMain {
+void FormatKNumberString(int number, char* out);
+const char* GetCantAffordNeedBubblesString(u32 missing, const char*& outProductId, int& outBubbles);
+}
+
 namespace Menu {
 
 /** Asks "buy this?" before bubbles are spent, and shows a new costume part flying to Sackboy. */
@@ -50,6 +55,13 @@ struct ConfirmPurchase : Page {
     virtual int OnUpdate(float deltaTime);
     virtual void RenderFramePostMenu2D(PrimitiveBuffer* buffer);
     virtual void OnRelease(Widget* widget);
+    /** Shows the price, in bubbles. */
+    void SetCost(int bubbles) {
+        cost = bubbles;
+        AppMain::FormatKNumberString(bubbles, costString);
+        costImage->SetVisible(true);
+        costText->SetText(costString);
+    }
     void InitCostumeAnim(bool hideButtons);
     void TriggerUpgradePurchase();
     void InitLayout();
@@ -61,8 +73,9 @@ inline ConfirmPurchase::ConfirmPurchase() {
     oldHearts = 0;
     newHearts = 0;
     float centreY = AppMain::GetLogicalHeight() * 0.5f;
-    centreX = AppMain::GetLogicalWidth() + -30.0f + -200.0f;
+    float x = AppMain::GetLogicalWidth() + -30.0f + -200.0f;
     stash.Init(this, 10.0f, 0, TRANSITION_FROM_TOP);
+    centreX = x;
 
     Widget* w = AddText(FVec2(centreX, centreY - 190.0f), 1.0f, "Item", TRANSITION_FADE);
     w->SetFont(1);

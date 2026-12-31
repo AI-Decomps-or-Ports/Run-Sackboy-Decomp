@@ -45,7 +45,8 @@ struct MenuColours {
     u32 values[38];              /* 0x0, see MenuColour */
     int loadingFrame;            /* 0x98, of the spinning loading picture */
     FVec4 tether;                /* 0x9c */
-    UNKNOWN(0xac, 0x1f0);
+    UNKNOWN(0xac, 0xf0);
+    char cantAffordText[0x100];  /* 0xf0: written by AppMain::GetCantAffordNeedBubblesString */
     MenuColours();
 };
 static MenuColours g_menuColours;
@@ -128,6 +129,27 @@ const u32 COLOUR_BLACK = 0xff000000;
 
 enum AwardAnimHighlightType { HIGHLIGHT_0, HIGHLIGHT_BUBBLES, HIGHLIGHT_WHOLE };
 
+/** A widget that moves and grows with another one. */
+struct AttachedWidget {
+    Widget* parent;              /* 0x0 */
+    Widget* widget;              /* 0x4 */
+    FVec2 offset;                /* 0x8, from the parent */
+    float scale;                 /* 0x10 */
+    int ticks;                   /* 0x14, for animations */
+
+    AttachedWidget() : widget(0), scale(1.0f), ticks(0) {}
+    void Update() {
+        widget->SetScale(scale * parent->scale);
+        widget->SetPosition(FVec2(parent->position.x + parent->scale * offset.x, parent->position.y + parent->scale * offset.y));
+    }
+    void Update(u16 alpha) {
+        Update();
+        u32 colour = (alpha << 24) | 0xffffff;
+        widget->textColour = colour;
+        widget->colour = colour;
+    }
+};
+
 /** Lets a picture light up for a second. */
 struct AwardAnimHighlight {
     float timeLeft;              /* 0x0, 1 to 0 */
@@ -164,6 +186,16 @@ struct StashWidgets {
     Widget* multiplierText;      /* 0x18 */
     AwardAnimHighlight highlight; /* 0x1c */
     int extraMultiplier;         /* 0x4c */
+
+    void SetTransition(u32 transition) {
+        heartText->transition = transition;
+        multiplierText->transition = transition;
+        bubbleText->transition = transition;
+        heartImage->transition = transition;
+        bubbleImage->transition = transition;
+        heartBox->transition = transition;
+        bubbleBox->transition = transition;
+    }
 
     /** ORIGINAL BEHAVIOR: "Multipler" is the original spelling. The three texts are shared by all pages. */
     static char* GetBubbleString() {
@@ -217,21 +249,6 @@ struct Poppit {
         movePosition = newPosition - position;
         moveSize = newSize - size;
     }
-};
-
-/** The list of the three missions. */
-struct MissionWidgets {
-    UNKNOWN(0x0, 0xb40);
-
-    MissionWidgets();
-    void Init(Page* page, float x, float y, bool flag, u32 transition, u32 unknown);
-    void OnBeginEnter(u32 unknown);
-    void OnUpdate(float deltaTime);
-    void OnRelease(Widget* widget);
-    void SetVisible(bool visible);
-    void CenterBackgroundX(bool centre);
-    void SetAllSkipButtonsEnabled(bool enabled);
-    bool HandlePurchase();
 };
 
 }
