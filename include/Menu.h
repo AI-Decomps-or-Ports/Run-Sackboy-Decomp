@@ -11,15 +11,6 @@ float GetLogicalHeight();
 bool TouchTestRect(const FVec2& position, const FVec2& size, FVec2* outPosition, bool allowHeld);
 }
 
-/** A vector from its parts. */
-inline FVec2 MakeVec2(float x, float y) {
-    FVec2 v = {x, y};
-    return v;
-}
-inline FVec2 operator+(const FVec2& a, const FVec2& b) { return MakeVec2(a.x + b.x, a.y + b.y); }
-inline FVec2 operator-(const FVec2& a, const FVec2& b) { return MakeVec2(a.x - b.x, a.y - b.y); }
-inline FVec2 operator*(const FVec2& a, float b) { return MakeVec2(a.x * b, a.y * b); }
-
 inline float Abs(float x) { return x < 0 ? -x : x; }
 
 namespace Menu {
@@ -164,7 +155,7 @@ struct Widget {
     void ScrollToTop();
     void ScrollToBottom();
 
-    FVec2 GetOffset() { return MakeVec2(GetOffsetX(), GetOffsetY()); }
+    FVec2 GetOffset() { return FVec2(GetOffsetX(), GetOffsetY()); }
     FVec2 GetCentre() { return position + size * 0.5f + GetOffset(); }
     FVec2 GetScroll() { return scroll; }
     void SetScroll(const FVec2& newScroll) { scroll = newScroll; }
@@ -246,7 +237,7 @@ struct Widget {
     }
     /** Changes the normal (0) or pressed (1) picture and takes over its size. */
     void SetImage(Hud::Image image, int state = 0) {
-        size = MakeVec2(Hud::GetImageWidth(image), Hud::GetImageHeight(image));
+        size = FVec2(Hud::GetImageWidth(image), Hud::GetImageHeight(image));
         images[state] = image;
         textures[state] = 0;
         UpdateBounds();

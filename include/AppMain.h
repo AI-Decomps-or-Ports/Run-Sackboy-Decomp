@@ -1,11 +1,8 @@
 #pragma once
+#include "FrontEnd.h"
 #include "Game.h"
 #include "PlayerState.h"
 #include "types.h"
-
-enum Chest { CHEST_0 };
-enum ChestAwardType { CHEST_AWARD_0 };
-enum ChestReward { CHEST_REWARD_0 };
 
 class Analytics;
 class Font;
@@ -19,20 +16,6 @@ class Texture;
 class ToolTipManager;
 namespace Menu { class NagPage; }
 namespace Particle { class Manager; }
-
-struct FrontEnd {
-    UNKNOWN(0x0, 0x360c);
-    bool costumeScreenActive;    /* 0x360c */
-    bool customScreenActive;     /* 0x360d */
-
-    void TriggerUpgradeOff();
-    void TriggerChestOn(Chest chest);
-    void TriggerChestOpen(ChestAwardType award);
-    void TriggerChestOff();
-    void TriggerChestConfetti(ChestAwardType award);
-    void TriggerPrizeOn(ChestReward reward);
-    void RefreshCostume();
-};
 
 struct AudioManager {
     static AudioManager g_audioManager;

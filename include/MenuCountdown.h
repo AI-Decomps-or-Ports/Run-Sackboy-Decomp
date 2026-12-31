@@ -25,14 +25,14 @@ inline Countdown::Countdown() {
     float centreY = AppMain::GetLogicalHeight() * 0.5f;
     justEntered = true;
 
-    Widget* w = AddText(MakeVec2(centreX, centreY), 1.0f, -1, TRANSITION_FADE);
+    Widget* w = AddText(FVec2(centreX, centreY), 1.0f, -1, TRANSITION_FADE);
     w->SetFont(0xc);
     w->transition = TRANSITION_FROM_TOP | TRANSITION_WHOLE_SCREEN;
     w->SetTextAlign(ALIGN_CENTRE);
     w->SetRotation(-10.0f);
     numberText = w;
 
-    w = AddImage((Hud::Image)0x29, MakeVec2(centreX, centreY), -1, TRANSITION_FADE);
+    w = AddImage((Hud::Image)0x29, FVec2(centreX, centreY), -1, TRANSITION_FADE);
     w->transition = TRANSITION_FROM_TOP | TRANSITION_WHOLE_SCREEN;
     w->colour = 0xfffda633;
     w->SetFlag(WIDGET_PIE_CHART);
@@ -40,7 +40,7 @@ inline Countdown::Countdown() {
     w->SetScale(1.05f);
     pie = w;
 
-    w = AddImage((Hud::Image)0x29, MakeVec2(centreX, centreY), -1, TRANSITION_FADE);
+    w = AddImage((Hud::Image)0x29, FVec2(centreX, centreY), -1, TRANSITION_FADE);
     w->transition = TRANSITION_FROM_TOP | TRANSITION_WHOLE_SCREEN;
     w->colour = 0xff693d25;
     w->SetFlag(WIDGET_PIE_CHART);
@@ -51,13 +51,13 @@ inline Countdown::Countdown() {
 
     float left = centreX - SIZE * 0.5f;
     float top = centreY - SIZE * 0.5f;
-    w = AddImage((Hud::Image)0x13, MakeVec2(left + SIZE * 0.5f, top + SIZE * 0.5f), -1, TRANSITION_FROM_TOP | TRANSITION_WHOLE_SCREEN);
+    w = AddImage((Hud::Image)0x13, FVec2(left + SIZE * 0.5f, top + SIZE * 0.5f), -1, TRANSITION_FROM_TOP | TRANSITION_WHOLE_SCREEN);
     w->SetFlag(WIDGET_FIXED_SIZE);
     w->align = ALIGN_CENTRE;
-    w->SetSize(MakeVec2(SIZE, SIZE));
+    w->SetSize(FVec2(SIZE, SIZE));
     w->colour = 0x80ffffff;
 
-    w = AddBox(MakeVec2(left, top), MakeVec2(SIZE, SIZE), 0, TRANSITION_FADE);
+    w = AddBox(FVec2(left, top), FVec2(SIZE, SIZE), 0, TRANSITION_FADE);
     w->SetBorder((Hud::Image)4);
     w->transition = TRANSITION_FROM_TOP | TRANSITION_WHOLE_SCREEN;
     strcpy(name, "countdown");

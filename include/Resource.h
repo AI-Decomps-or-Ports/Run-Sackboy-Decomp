@@ -1,7 +1,6 @@
 #pragma once
 #include "types.h"
 
-typedef unsigned long long u64;
 enum AnalyticsMetrics { ANALYTICS_METRIC_0 };
 enum AnalyticsDimensions { ANALYTICS_DIMENSION_0 };
 

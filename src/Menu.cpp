@@ -181,7 +181,7 @@ int UpdatePage(float deltaTime, u32 layer) {
         g_bScreenWasPressed = g_bScreenPressed;
         float width = AppMain::GetLogicalWidth();
         float height = AppMain::GetLogicalHeight();
-        g_bScreenPressed = AppMain::TouchTestRect(MakeVec2(0, 0), MakeVec2(width, height), 0, false);
+        g_bScreenPressed = AppMain::TouchTestRect(FVec2(0, 0), FVec2(width, height), 0, false);
     }
     if (l.pending != l.current) {
         if (l.current->exiting) {
@@ -343,13 +343,13 @@ void Widget::UpdateBounds() {
         if (!image)
             image = images[1];
         if (image) {
-            size = MakeVec2(Hud::GetImageWidth(image), Hud::GetImageHeight(image));
+            size = FVec2(Hud::GetImageWidth(image), Hud::GetImageHeight(image));
         } else {
             Texture* texture = textures[0];
             if (!texture)
                 texture = textures[1];
             if (texture)
-                size = MakeVec2(texture->width, texture->height);
+                size = FVec2(texture->width, texture->height);
         }
     }
     FVec2 offset = GetOffset();
@@ -550,7 +550,7 @@ static inline Widget* NewWidget(u32 flags, u32 transition, const FVec2& position
 /** ORIGINAL BEHAVIOR (all pictures and buttons): the height is set from the picture's width. */
 Widget* Page::AddButton(Hud::Image image, const FVec2& position, const char* text, u32 transition, Hud::Image pressedImage) {
     Widget* w = NewWidget(WIDGET_BUTTON, transition, position);
-    w->size = MakeVec2(Hud::GetImageWidth(image), Hud::GetImageWidth(image));
+    w->size = FVec2(Hud::GetImageWidth(image), Hud::GetImageWidth(image));
     w->text = text;
     w->stringId = -1;
     w->textScale = 1.0f;
@@ -575,7 +575,7 @@ Widget* Page::AddButton(Hud::Image image, const FVec2& position, const char* tex
 
 Widget* Page::AddButton(Hud::Image image, const FVec2& position, int stringId, u32 transition, Hud::Image pressedImage) {
     Widget* w = NewWidget(WIDGET_BUTTON, transition, position);
-    w->size = MakeVec2(Hud::GetImageWidth(image), Hud::GetImageWidth(image));
+    w->size = FVec2(Hud::GetImageWidth(image), Hud::GetImageWidth(image));
     w->text = 0;
     w->stringId = stringId;
     w->textScale = 1.0f;
@@ -600,7 +600,7 @@ Widget* Page::AddButton(Hud::Image image, const FVec2& position, int stringId, u
 
 Widget* Page::AddImage(Hud::Image image, const FVec2& position, const char* text, u32 transition) {
     Widget* w = NewWidget(WIDGET_IMAGE, transition, position);
-    w->size = MakeVec2(Hud::GetImageWidth(image), Hud::GetImageWidth(image));
+    w->size = FVec2(Hud::GetImageWidth(image), Hud::GetImageWidth(image));
     w->text = text;
     w->stringId = -1;
     w->textScale = 1.0f;
@@ -625,7 +625,7 @@ Widget* Page::AddImage(Hud::Image image, const FVec2& position, const char* text
 
 Widget* Page::AddImage(Hud::Image image, const FVec2& position, int stringId, u32 transition) {
     Widget* w = NewWidget(WIDGET_IMAGE, transition, position);
-    w->size = MakeVec2(Hud::GetImageWidth(image), Hud::GetImageWidth(image));
+    w->size = FVec2(Hud::GetImageWidth(image), Hud::GetImageWidth(image));
     w->text = 0;
     w->stringId = stringId;
     w->textScale = 1.0f;
@@ -751,7 +751,7 @@ Widget* Page::AddSlider(const FVec2& topLeft, const FVec2& bottomRight) {
     w->images[0] = Hud::IMAGE_NONE;
     w->images[1] = Hud::IMAGE_NONE;
     w->scale = 1.0f;
-    w->pageOffset = MakeVec2(-1.0f, -1.0f);
+    w->pageOffset = FVec2(-1.0f, -1.0f);
     w->itemFarScale = 0.9f;
     w->itemNearDistance = w->size.x * 0.25f;
     w->itemFarDistance = w->size.x * 0.5f;

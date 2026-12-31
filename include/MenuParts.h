@@ -44,7 +44,7 @@ struct AwardAnimHighlight {
     int image;                   /* 0x28 */
     bool flag2c;                 /* 0x2c */
 
-    AwardAnimHighlight() : partSize(MakeVec2(0, 0)), position(MakeVec2(0, 0)) {}
+    AwardAnimHighlight() {}
     bool RenderFramePostMenu2D(PrimitiveBuffer* buffer, float& glow);
     void Start(AwardAnimHighlightType type, Widget* widget);
 };
