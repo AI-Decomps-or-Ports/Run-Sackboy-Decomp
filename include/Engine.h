@@ -65,6 +65,8 @@ const char* GetLoc(int stringId, int locale);
 namespace Resource {
 int GetLocale();
 int GetDevice();
+int GetScreenWidth();
+int GetScreenHeight();
 Texture* LoadTexture(const char* path, bool unknown1, bool unknown2);
 GenericModel* LoadModel(const char* name, bool plainTexture, bool bumpMapped, bool alwaysReflect, AsyncFile::Priority priority);
 char* LoadFile(const char* path, const char* extension);
@@ -123,6 +125,7 @@ bool GetCreditsActive();
 bool GetTutorialActive();
 bool GetGameRunning();
 float GetLogicalWidth();
+float GetLogicalHeight();
 bool GetGodModeEnabled();
 bool GetSpecialActive(int special);
 Analytics* GetAnalytics();

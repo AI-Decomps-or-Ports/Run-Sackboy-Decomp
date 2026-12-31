@@ -652,62 +652,62 @@ void World::StopPropAudio() {
 
 /** The player has collected enough bubbles in a row: shows how many, and then adds them to those for the shield. */
 void World::StartBubbleSequence(int bubbles) {
-    bubbleSequenceBlend = 0.0f;
-    bubbleSequenceGrowing = true;
-    bubbleSequenceTime = 0.0f;
-    bubbleSequenceShrinkTime = 0.0f;
-    bubbleSequenceAdded = false;
-    shieldFullGrowing = false;
-    shieldBubbles = bubbles << (int)((AppMain::GetPlayerState()->progress & PROGRESS_DOUBLE_BUBBLE) != 0);
-    bubbleSequenceSide = VeryRandom::GetRange(-1.0f, 1.0f) > 0.0f ? 1.0f : -1.0f;
-    bubbleSequenceActive = true;
-    bubbleSequenceHalfTime = AppMain::GetGame()->config.bubbleSequenceTimeSecs * 0.5f;
-    game->SetStat(-10, shieldBubbles);
+    bubbleSequence.blend = 0.0f;
+    bubbleSequence.growing = true;
+    bubbleSequence.time = 0.0f;
+    bubbleSequence.shrinkTime = 0.0f;
+    bubbleSequence.added = false;
+    bubbleSequence.iconGrowing = false;
+    bubbleSequence.bubbles = bubbles << (int)((AppMain::GetPlayerState()->progress & PROGRESS_DOUBLE_BUBBLE) != 0);
+    bubbleSequence.side = VeryRandom::GetRange(-1.0f, 1.0f) > 0.0f ? 1.0f : -1.0f;
+    bubbleSequence.active = true;
+    bubbleSequence.halfTime = AppMain::GetGame()->config.bubbleSequenceTimeSecs * 0.5f;
+    game->SetStat(-10, bubbleSequence.bubbles);
 }
 
 /** Shows the bubbles of the last sequence, adds them to those for the shield, and shows when that is ready. */
 void World::UpdateBubbleSequence(float deltaTime) {
-    if (bubbleSequenceActive && AppMain::GetGameRunning() == true) {
-        bubbleSequenceTime += deltaTime;
-        if (bubbleSequenceGrowing && bubbleSequenceBlend < bubbleSequenceHalfTime) {
-            bubbleSequenceBlend += deltaTime * 2.0f;
+    if (bubbleSequence.active && AppMain::GetGameRunning() == true) {
+        bubbleSequence.time += deltaTime;
+        if (bubbleSequence.growing && bubbleSequence.blend < bubbleSequence.halfTime) {
+            bubbleSequence.blend += deltaTime * 2.0f;
         } else {
-            bubbleSequenceShrinkTime += deltaTime;
-            bubbleSequenceBlend -= deltaTime * 2.0f;
-            bubbleSequenceGrowing = false;
+            bubbleSequence.shrinkTime += deltaTime;
+            bubbleSequence.blend -= deltaTime * 2.0f;
+            bubbleSequence.growing = false;
         }
-        if (!bubbleSequenceAdded && bubbleSequenceShrinkTime > 0.5f && player->data.shieldTime == 0.0f) {
-            bubbleSequenceAdded = true;
-            game->AddShieldBubbles(shieldBubbles);
+        if (!bubbleSequence.added && bubbleSequence.shrinkTime > 0.5f && player->data.shieldTime == 0.0f) {
+            bubbleSequence.added = true;
+            game->AddShieldBubbles(bubbleSequence.bubbles);
         }
-        if (!bubbleSequenceGrowing) {
-            if (bubbleSequenceBlend < 0.5f) {
-                if (!shieldFullGrowing && game->shieldBubbles < game->shieldBubblesNeeded && player->data.shieldTime == 0.0f) {
-                    shieldFullActive = true;
-                    shieldFullGrowing = true;
-                    shieldFullBlend = 0.0f;
+        if (!bubbleSequence.growing) {
+            if (bubbleSequence.blend < 0.5f) {
+                if (!bubbleSequence.iconGrowing && game->shieldBubbles < game->shieldBubblesNeeded && player->data.shieldTime == 0.0f) {
+                    bubbleSequence.iconActive = true;
+                    bubbleSequence.iconGrowing = true;
+                    bubbleSequence.iconBlend = 0.0f;
                 }
             }
-            if (bubbleSequenceBlend < 0.0f) {
+            if (bubbleSequence.blend < 0.0f) {
                 if (player->data.shieldTime == 0.0f)
-                    bubbleSequenceActive = false;
+                    bubbleSequence.active = false;
             }
         }
     } else {
-        bubbleSequenceBlend = 0.0f;
+        bubbleSequence.blend = 0.0f;
     }
-    if (shieldFullActive) {
-        if (shieldFullGrowing) {
-            shieldFullBlend += deltaTime * 2.0f;
-            if (shieldFullBlend > 1.0f) {
-                shieldFullBlend = 1.0f;
-                shieldFullGrowing = false;
+    if (bubbleSequence.iconActive) {
+        if (bubbleSequence.iconGrowing) {
+            bubbleSequence.iconBlend += deltaTime * 2.0f;
+            if (bubbleSequence.iconBlend > 1.0f) {
+                bubbleSequence.iconBlend = 1.0f;
+                bubbleSequence.iconGrowing = false;
             }
         } else {
-            shieldFullBlend -= deltaTime * 2.0f;
-            if (shieldFullBlend < 0.0f) {
-                shieldFullBlend = 0.0f;
-                shieldFullActive = false;
+            bubbleSequence.iconBlend -= deltaTime * 2.0f;
+            if (bubbleSequence.iconBlend < 0.0f) {
+                bubbleSequence.iconBlend = 0.0f;
+                bubbleSequence.iconActive = false;
             }
         }
     }
@@ -732,10 +732,10 @@ void World::ResetNegitivitronTutorial() {
 
 /** Gives the bubbles of a sequence that is still being shown. */
 void World::CleanUpBubbleSequence() {
-    if (bubbleSequenceActive) {
-        if (!bubbleSequenceAdded && player->data.shieldTime == 0.0f)
-            game->AddShieldBubbles(shieldBubbles);
-        bubbleSequenceActive = false;
+    if (bubbleSequence.active) {
+        if (!bubbleSequence.added && player->data.shieldTime == 0.0f)
+            game->AddShieldBubbles(bubbleSequence.bubbles);
+        bubbleSequence.active = false;
     }
 }
 

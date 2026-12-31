@@ -107,6 +107,24 @@ struct PrefabSlot {
     Prefab* prefab;         /* 0x20 */
 };
 
+/** What is shown when enough bubbles were collected in a row: the number, and then the icon of the shield. The offsets are
+ *  those in World. */
+struct BubbleSequence {
+    int bubbles;            /* 0x2614: bubbles for the shield, added when the sequence is shown */
+    FVec2 position;         /* 0x2618, on the screen */
+    bool active;            /* 0x2620 */
+    float blend;            /* 0x2624 */
+    bool growing;           /* 0x2628 */
+    float side;             /* 0x262c: 1 or -1, at random */
+    float halfTime;         /* 0x2630 */
+    float time;             /* 0x2634 */
+    float shrinkTime;       /* 0x2638 */
+    bool added;             /* 0x263c: the bubbles have been given */
+    bool iconActive;        /* 0x263d */
+    float iconBlend;        /* 0x2640 */
+    bool iconGrowing;       /* 0x2644 */
+};
+
 /** The level while it is being played: the prefabs ahead, the player, the camera, the leaderboard boards and the credits. */
 struct World {
     UNKNOWN(0x0, 0x8);
@@ -144,7 +162,7 @@ struct World {
     bool unknown188;             /* 0x188 */
     UNKNOWN(0x189, 0x18c);
     int unknown18c;              /* 0x18c */
-    int unknown190;              /* 0x190 */
+    float boardY;                /* 0x190 */
     int unknown194;              /* 0x194 */
     UNKNOWN(0x198, 0x19c);
     int boardScore;              /* 0x19c: the score to beat */
@@ -199,19 +217,7 @@ struct World {
     PrimitiveBuffer* buffer2608;       /* 0x2608 */
     UNKNOWN(0x260c, 0x2610);
     Prop* creditsScoreboard;     /* 0x2610 */
-    int shieldBubbles;           /* 0x2614: bubbles for the shield, added when the sequence is shown */
-    UNKNOWN(0x2618, 0x2620);
-    bool bubbleSequenceActive;   /* 0x2620, from here: the display after collecting enough bubbles in a row */
-    float bubbleSequenceBlend;   /* 0x2624 */
-    bool bubbleSequenceGrowing;  /* 0x2628 */
-    float bubbleSequenceSide;    /* 0x262c: 1 or -1, at random */
-    float bubbleSequenceHalfTime;  /* 0x2630 */
-    float bubbleSequenceTime;    /* 0x2634 */
-    float bubbleSequenceShrinkTime;  /* 0x2638 */
-    bool bubbleSequenceAdded;    /* 0x263c: the bubbles have been given */
-    bool shieldFullActive;       /* 0x263d, probably: shows that the shield is full */
-    float shieldFullBlend;       /* 0x2640 */
-    bool shieldFullGrowing;      /* 0x2644 */
+    BubbleSequence bubbleSequence;  /* 0x2614 */
     float negativitronTutorial[2];  /* 0x2648 */
     UNKNOWN(0x2650, 0x2678);
     int negativitronTutorialState;  /* 0x2678 */
