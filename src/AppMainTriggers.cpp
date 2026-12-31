@@ -99,13 +99,15 @@ void AddConfetti(FVec3 position) {
         g_pGame->world->AddConfetti(position);
 }
 
+static inline float LimitToOne(float x) { return x > 1.0f ? 1.0f : x; }
+
 /** Chance of a pickup at a place, from 0 to 1. It grows with the length of the run. */
 float GetPickupProbBubble(float x) {
     if (!g_pGame || x - g_pGame->world->pickupLastPosX < g_pGame->config.pickupPromoteDistance)
         return 0.0f;
     float level = 0.0f;
     float probability = g_pGame->config.pickupPromoteDefault + g_pGame->config.pickupPromoteScalarPerLevel * level *
-                        Min(g_pGame->runTime / g_pGame->config.pickupPromoteDuration, 1.0f);
+                        LimitToOne(g_pGame->runTime / g_pGame->config.pickupPromoteDuration);
     if (probability > 1.0f)
         probability = 1.0f;
     return probability;
@@ -117,7 +119,7 @@ float GetGoodyProbBubble() {
         return 0.0f;
     float level = g_pGame->specialActive[SPECIAL_MORE_PRIZES] ? 1.0f : 0.0f;
     float probability = g_pGame->config.goodyPromoteDefault + g_pGame->config.goodyPromoteScalarPerLevel * level *
-                        Min(g_pGame->runTime / g_pGame->config.goodyPromoteDuration, 1.0f);
+                        LimitToOne(g_pGame->runTime / g_pGame->config.goodyPromoteDuration);
     if (g_playerState.purchases & PURCHASE_SANTA_COSTUME)
         probability += probability;
     if (probability > 1.0f)

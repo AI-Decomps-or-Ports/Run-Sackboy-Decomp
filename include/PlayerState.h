@@ -46,6 +46,23 @@ enum PlayerStat {
 
 enum { COSTUME_COUNT = 13 };
 
+/** Costumes by number, from the notes in the game's settings. */
+enum {
+    COSTUME_DEFAULT = 0,
+    COSTUME_HORSE_RIDER = 1,
+    COSTUME_PRINCESS = 2,
+    COSTUME_FOOTBALLER = 3,
+    COSTUME_YETI = 4,
+    COSTUME_SACKICORN = 5,
+    COSTUME_KANGAROO = 6,
+    COSTUME_MAYAN = 7,
+    COSTUME_CROCODILE = 8,
+    COSTUME_AVIATOR = 9,
+    COSTUME_SANTA = 10,
+    COSTUME_OWL = 11,
+    COSTUME_WOLF = 12
+};
+
 /** Everything that is remembered about the player. The first SAVED_SIZE bytes are the save game. */
 struct PlayerState {
     enum { VERSION = 45, SAVED_SIZE = 0xed4 };
@@ -101,6 +118,16 @@ struct PlayerState {
     bool HasSticker(int sticker) const {
         int word = sticker >> 5;
         return (stickers[word] & (1 << (sticker - (word << 5)))) != 0;
+    }
+
+    void AddCostumePart(int costume, int part) {
+        costumeOwned[costume] |= 1 << part;
+        dirty = true;
+    }
+    void RemoveCostumePart(int costume, int part) {
+        costumeOwned[costume] |= 1 << part;
+        costumeOwned[costume] -= 1 << part;
+        dirty = true;
     }
 
     void Reset();

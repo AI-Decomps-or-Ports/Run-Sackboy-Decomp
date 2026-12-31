@@ -99,6 +99,10 @@ bool OwnsFreeBoosts() { return (g_playerState.purchases & PURCHASE_FREE_BOOSTS) 
 bool OwnsMoreGoodies() { return (g_playerState.purchases & PURCHASE_MORE_GOODIES) != 0; }
 bool OwnsAutoShield() { return (g_playerState.purchases & PURCHASE_AUTO_SHIELD) != 0; }
 
+bool OwnsAllRedeemables() {
+    return OwnsDoubleBubble() && OwnsFreeBoosts() && OwnsMoreGoodies() && OwnsAutoShield() && OwnsSantaCostume();
+}
+
 void EnableBackQuit(bool enable) { g_bBackCanQuit = enable; }
 FrontEnd* GetFrontEnd() { return g_pFrontEnd; }
 StickerBook* GetPoppit() { return g_pPoppit; }
