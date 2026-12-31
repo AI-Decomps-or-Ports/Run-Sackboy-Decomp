@@ -241,6 +241,7 @@ void ConfirmPurchase::InitLayout() {
     }
     costText->textColour = costBox->colour;
 
+    float right = width - 30.0f;
     float panelWidth = questionText->textSize.x + 30.0f;
     panelWidth = Max(descriptionText->textSize.x + 30.0f, panelWidth);
     panelWidth = Max(titleText->textSize.x + 30.0f, panelWidth);
@@ -249,7 +250,7 @@ void ConfirmPurchase::InitLayout() {
     float left = width - (panelWidth + 30.0f);
     AppMain::GetPoppit()->MoveTo(FVec2(left, top), FVec2(panelWidth, panelHeight));
 
-    centreX = width - 30.0f + panelWidth * -0.5f;
+    centreX = right + panelWidth * -0.5f;
     titleText->SetPosition(FVec2(centreX, centreY - 185.0f));
     image1->SetPosition(FVec2(centreX, centreY - 145.0f + extra));
     image2->SetPosition(FVec2(centreX, centreY + 85.0f + extra));
@@ -258,13 +259,14 @@ void ConfirmPurchase::InitLayout() {
     questionText->SetPosition(FVec2(centreX, extra + questionText->position.y));
 
     if (action == ACTION_HEARTS) {
-        offer.badgeImage->SetPosition(FVec2(left + Hud::GetImageWidth((Hud::Image)0x61) * 0.5f,
-                                            top + Hud::GetImageHeight((Hud::Image)0x61) * 0.5f));
+        FVec2 badgePosition(left + Hud::GetImageWidth((Hud::Image)0x61) * 0.5f,
+                            top + Hud::GetImageHeight((Hud::Image)0x61) * 0.5f);
+        offer.badgeImage->SetPosition(badgePosition);
         offer.badgeText->SetPosition(offer.badgeImage->position + FVec2(-30.0f, -14.0f));
         offer.PositionOffer(FVec2(width - (panelWidth * 0.3f + 30.0f),
                                   top + panelHeight * 0.5f - 25.0f +
                                       (AppMain::g_pCurrentScreen == AppMain::g_pGame ? -30.0f : 0.0f)));
-        previewImage->SetPosition(FVec2(centreX + panelWidth * -0.2f, centreY - 3.0f + extra) + previewOffset);
+        previewImage->SetPosition(FVec2(centreX - panelWidth * 0.2f, centreY - 3.0f + extra) + previewOffset);
     } else {
         previewImage->SetPosition(FVec2(centreX, centreY - 3.0f + extra) + previewOffset);
     }
