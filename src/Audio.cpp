@@ -459,8 +459,9 @@ float AudioManager::GetMasterGain() { return listener ? listener->GetGain() : 0.
 void AudioManager::SetListener(const Matrix44& camera) {
     if (listener) {
         FVec3 position(camera.m[3][0], camera.m[3][1], camera.m[3][2]);
-        FVec3 forward(-camera.m[2][0], -camera.m[2][1], -camera.m[2][2]);
-        FVec3 up(camera.m[1][0], camera.m[1][1], camera.m[1][2]);
+        FVec3 back = camera.GetRow3(2);
+        FVec3 forward(-back.x, -back.y, -back.z);
+        FVec3 up = camera.GetRow3(1);
         listener->SetOrient(position, forward, up);
     }
 }

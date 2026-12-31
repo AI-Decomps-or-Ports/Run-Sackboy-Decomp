@@ -14,9 +14,11 @@ LIBRARY = re.compile(
 # Two pieces of libstdc++'s std::string that lost their names in the library. How they were identified: the code at 0x1dd350
 # is a single jump to operator delete, as _Rep::_M_destroy is; the function after it (_Rep::_M_dispose) returns early when its
 # argument is the address 0x331820, as it does for the shared empty string.
-# The last three were identified by comparing their bytes with every std::string function of the NDK's libgnustl_static.a.
+# The others were identified by comparing their bytes with every std::string function of the NDK's libgnustl_static.a.
 UNNAMED = {0x331820: "_ZNSs4_Rep20_S_empty_rep_storageE", 0x1DD350: "_ZNSs4_Rep10_M_destroyERKSaIcE",
-           0x1DD510: "_ZNSs12_M_leak_hardEv", 0x1DDA08: "_ZNSs6assignEPKcj", 0x1DEED8: "_ZNSsC1EPKcRKSaIcE"}
+           0x1DD510: "_ZNSs12_M_leak_hardEv", 0x1DDA08: "_ZNSs6assignEPKcj", 0x1DEED8: "_ZNSsC1EPKcRKSaIcE",
+           0x1DD3AC: "_ZNSs9_M_mutateEjjj", 0x1DDEF4: "_ZNSs7reserveEj", 0x1DDFAC: "_ZNSs6appendERKSs",
+           0x1DE134: "_ZNSs6appendEPKcj", 0x1DE510: "_ZNSsC1ERKSs", 0x1DE598: "_ZNSs6assignERKSs"}
 
 
 def demangle(names):

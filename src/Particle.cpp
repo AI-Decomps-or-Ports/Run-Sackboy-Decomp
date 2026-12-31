@@ -16,6 +16,8 @@ float GetLogicalWidth();
 float GetLogicalHeight();
 }
 
+#define DEGREES_TO_RADIANS (3.14159f / 180.0f)
+
 namespace Particle {
 void Manager::Init(int maxParticles, int maxParticles2D) {
     binding = GetVertexBinding<Vertex3D>(Shaders::GetProgram(Shaders::PARTICLE)->program);
@@ -158,6 +160,169 @@ void Manager::Update(float deltaTime, const Matrix44& view, float scrollX) {
         void* data = vertexBuffers2D[currentBuffer]->Lock();
         memcpy(data, vertices2D, vertexCount2D * sizeof(Vertex2D));
         vertexBuffers2D[currentBuffer]->Unlock();
+    }
+}
+
+/** Moves the particles of this effect and makes their rectangles. The three directions are those of the camera. */
+void Effect::Update(float deltaTime, const FVec3& right, const FVec3& up, const FVec3& forward, float scrollX) {
+    int frameCount = params.spriteFrames.count;
+    Particle* particle = first;
+    float frames = frameCount;
+    int lastFrame = frameCount - 1;
+    float fadeStart = 1.0f - params.fade;
+    float fadeSpeed = 1.0f;
+    if (deltaTime == 0.0f)
+        fadeSpeed = 0.0f;
+    else if (params.fade > 0.0f)
+        fadeSpeed = 1.0f / params.fade;
+    bool rotates = false;
+    if (params.rotationSpeedMin != 0.0f || params.rotationSpeedMax != 0.0f || params.randomRotation)
+        rotates = true;
+    int count = 0, count2D = 0;
+    while (particle) {
+        Particle* following = particle->next;
+        particle->age += deltaTime;
+        particle->lifePart += particle->recipLifetime * deltaTime;
+        if (particle->lifePart >= 1.0f)
+            particle->lifePart = 1.0f;
+        if (particle->lifePart >= 1.0f) {
+            if (params.spawnCount > 0) {
+                if (particle->is2D & 1)
+                    manager->Add2D(params.spawnEffect, FVec2(particle->position.x, particle->position.y),
+                                   FVec2(particle->velocity.x, particle->velocity.y), params.spawnCount);
+                else
+                    manager->Add(params.spawnEffect, particle->position, particle->velocity, params.spawnCount);
+            }
+            ListRemove(first, particle);
+            ListAdd(manager->firstFree, particle);
+            particle = following;
+            continue;
+        }
+
+        float drag = params.airResistance * deltaTime;
+        particle->position.x += scrollX;
+        FVec3 old = particle->position;
+        particle->velocity -= particle->velocity * drag;
+        particle->velocity.y = params.gravity * deltaTime + particle->velocity.y;
+        particle->position += particle->velocity * deltaTime;
+        if (params.fade > 0.0f) {
+            float fade = (particle->lifePart - fadeStart) * fadeSpeed;
+            fade = fade > 1.0f ? 1.0f : fade;
+            particle->colour.w = particle->startColour.w * (1.0f - (fade < 0.0f ? 0.0f : fade));
+        }
+        int frame = 0;
+        if (params.loop > 0) {
+            frame = ((int)(particle->age * params.framesPerSecond) + particle->frame) % frameCount;
+        } else if (frameCount > 1) {
+            frame = (int)(particle->lifePart * frames);
+            if (frame >= lastFrame)
+                frame = lastFrame;
+        }
+        if (params.wrapX > 0) {
+            if (particle->position.x < manager->areaMin.x)
+                particle->position.x += manager->areaSize.x;
+            if (particle->position.x > manager->areaMax.x)
+                particle->position.x -= manager->areaSize.x;
+        }
+        if (params.wrapY > 0) {
+            if (particle->position.y < manager->areaMin.y)
+                particle->position.y += manager->areaSize.y;
+            if (particle->position.y > manager->areaMax.y)
+                particle->position.y -= manager->areaSize.y;
+        }
+
+        float size = particle->size;
+        if (!(particle->is2D & 1)) {
+            int start = manager->vertexCount;
+            manager->vertexCount += 4;
+            Vertex3D* vertex = &manager->vertices[start];
+            vertex[0].colour = particle->colour;
+            vertex[1].colour = particle->colour;
+            vertex[2].colour = particle->colour;
+            vertex[3].colour = particle->colour;
+            vertex[0].uv = params.spriteFrames.frames[frame].uv[0];
+            vertex[1].uv = params.spriteFrames.frames[frame].uv[1];
+            vertex[2].uv = params.spriteFrames.frames[frame].uv[2];
+            vertex[3].uv = params.spriteFrames.frames[frame].uv[3];
+            if (params.stretch > 0.0f) {
+                FVec3 step = particle->position - old;
+                FVec3 side(forward.y * step.z - forward.z * step.y, forward.z * step.x - forward.x * step.z,
+                           forward.x * step.y - forward.y * step.x);
+                side = side / sqrtf(side.x * side.x + side.y * side.y + side.z * side.z) * size;
+                FVec3 tip = particle->position + step * params.stretch;
+                vertex[0].position = tip - side;
+                vertex[1].position = tip + side;
+                vertex[2].position = particle->position + side;
+                vertex[3].position = particle->position - side;
+            } else if (rotates) {
+                float angle = (particle->rotation + particle->age * particle->rotationSpeed) * DEGREES_TO_RADIANS;
+                FVec2 axisX = Rotate(FVec2(1.0f, 0.0f), angle);
+                FVec2 axisY = Rotate(FVec2(0.0f, 1.0f), angle);
+                vertex[0].position = particle->position + right * ((axisY.x - axisX.x) * size) +
+                                     up * ((axisY.y - axisX.y) * size);
+                vertex[1].position = particle->position + right * ((axisX.x + axisY.x) * size) +
+                                     up * ((axisX.y + axisY.y) * size);
+                vertex[2].position = particle->position + right * ((axisX.x - axisY.x) * size) +
+                                     up * ((axisX.y - axisY.y) * size);
+                vertex[3].position = particle->position + right * ((-axisX.x - axisY.x) * size) +
+                                     up * ((-axisX.y - axisY.y) * size);
+            } else {
+                vertex[0].position = particle->position + up * size - right * size;
+                vertex[1].position = particle->position + up * size + right * size;
+                vertex[2].position = particle->position - up * size + right * size;
+                vertex[3].position = particle->position - up * size - right * size;
+            }
+            count++;
+        } else {
+            int start = manager->vertexCount2D;
+            manager->vertexCount2D += 4;
+            /* MATCHING AID (not original code): through the first field: the address is worked out once. */
+            Vertex2D* vertex = (Vertex2D*)&manager->vertices2D[start].position;
+            vertex[0].colour = particle->colour;
+            vertex[1].colour = particle->colour;
+            vertex[2].colour = particle->colour;
+            vertex[3].colour = particle->colour;
+            vertex[0].uv = params.spriteFrames.frames[frame].uv[0];
+            vertex[1].uv = params.spriteFrames.frames[frame].uv[1];
+            vertex[2].uv = params.spriteFrames.frames[frame].uv[2];
+            vertex[3].uv = params.spriteFrames.frames[frame].uv[3];
+            FVec2 position(particle->position.x, particle->position.y);
+            if (params.stretch > 0.0f) {
+                FVec3 step = particle->position - old;
+                FVec3 side(forward.y * step.z - forward.z * step.y, forward.z * step.x - forward.x * step.z,
+                           forward.x * step.y - forward.y * step.x);
+                side = side / sqrtf(side.x * side.x + side.y * side.y + side.z * side.z) * size;
+                FVec3 tip = particle->position + step * params.stretch;
+                vertex[0].position = FVec2(tip.x - side.x, tip.y - side.y);
+                vertex[1].position = FVec2(tip.x + side.x, tip.y + side.y);
+                vertex[2].position = FVec2(position.x + side.x, position.y + side.y);
+                vertex[3].position = FVec2(position.x - side.x, position.y - side.y);
+            } else if (rotates) {
+                float angle = (particle->rotation + particle->age * particle->rotationSpeed) * DEGREES_TO_RADIANS;
+                FVec2 axisX = Rotate(FVec2(1.0f, 0.0f), angle) * size;
+                FVec2 axisY = Rotate(FVec2(0.0f, 1.0f), angle) * size;
+                vertex[0].position = position - axisY - axisX;
+                vertex[1].position = position - axisY + axisX;
+                vertex[2].position = position + axisY + axisX;
+                vertex[3].position = position + axisY - axisX;
+            } else {
+                FVec2 axisX = FVec2(1.0f, 0.0f) * size;
+                FVec2 axisY = FVec2(0.0f, 1.0f) * size;
+                vertex[0].position = position - axisY - axisX;
+                vertex[1].position = position - axisY + axisX;
+                vertex[2].position = position + axisY + axisX;
+                vertex[3].position = position + axisY - axisX;
+            }
+            count2D++;
+        }
+        particle = following;
+    }
+    if (params.additive) {
+        manager->additiveCount += count;
+        manager->additiveCount2D += count2D;
+    } else {
+        manager->alphaCount += count;
+        manager->alphaCount2D += count2D;
     }
 }
 

@@ -14,7 +14,12 @@ MENU_PAGE(MainStorage, 0x35f4);
 MENU_PAGE(Main, 0x35f4);
 typedef Main MainStorage;
 #endif
+#ifdef MENU_REAL_STICKER_BOOK
+/* The same for MenuStickerBook.h. */
+MENU_PAGE(StickerBookStorage, 0xeb0);
+#else
 MENU_PAGE(StickerBook, 0xeb0);
+#endif
 /* These stand for Menu::MissionOverlay, Pause, PauseCredits, IntroScreen, Continue and InGameTutorial, whose headers need
  * Game.h. The constructors are those of the pages. */
 MENU_PAGE(PauseCreditsStorage, 0xc0);

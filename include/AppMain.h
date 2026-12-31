@@ -107,6 +107,8 @@ bool Unproject(const FVec3& screenPosition, FVec3& outPoint);
 const Matrix44& GetView();
 const FVec3& GetEyePos();
 Menu::Poppit* GetPoppit();
+void SetAmbientColour(const FVec3& colour);
+void SetDiffuseColour(const FVec3& colour);
 ToolTipManager* GetToolTipManager();
 float GetMusicVolume();
 bool OwnsDoubleBubble();
