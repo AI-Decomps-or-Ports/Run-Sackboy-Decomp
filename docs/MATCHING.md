@@ -22,6 +22,8 @@ What has been learned about how the original was written and compiled. Add to th
   The order of `a + b` follows which one is loaded first.
 - **`eor r0, #1; cmp r0, #1; bne`** after the test of a counter: the source left with `if (paused) return;` before
   `for (i = 0; i < count; i++)`. As a part of the loop's condition (`i < count && !paused`) it becomes `cmp r0, #0`.
+- **`cmp r0, #1; movne r0, #a; moveq r0, #b; bl F`**: both branches of an `if` hold their own call (`x = F(b)`, `x = F(a)`), and
+  the compiler joined them. A variable for the number, or `F(c ? b : a)`, gives `mov r1, #a; cmp r0, #0; movwne r1, #b`.
 - **`== true`**: `cmp r0, #1` on a `bool` means the source compared it with `true`. A plain `if (x)` gives `cmp r0, #0`.
 - **A value loaded again** after a store usually means the two may overlap for the compiler: a `union`, a `char*` or `u8*`,
   or a global that is really used twice in the source.

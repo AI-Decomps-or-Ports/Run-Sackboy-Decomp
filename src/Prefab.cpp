@@ -292,16 +292,15 @@ void PrefabMesh::Render(int from, int to, bool electricOn) {
     int end = to > rangeCount ? indexCount : rangeEnd[to - 1] * 3;
     int count = end - start * 3;
     if (count > 0) {
-        Shaders::ProgramName name;
+        Shaders::ProgramInfo* info;
         if (tile == 1 && electricOn == true)
-            name = Shaders::PREFAB_VERTEX_ELECTRIC;
+            info = Shaders::GetProgram(Shaders::PREFAB_VERTEX_ELECTRIC);
         else if (tile == 43)
-            name = Shaders::PREFAB_VERTEX_GOO;
-        else if (GetEnableShadowMap() == 1)
-            name = Shaders::PREFAB_SHADOW_SIMPLE;
+            info = Shaders::GetProgram(Shaders::PREFAB_VERTEX_GOO);
+        else if (GetEnableShadowMap())
+            info = Shaders::GetProgram(Shaders::PREFAB_SHADOW_SIMPLE);
         else
-            name = Shaders::PREFAB_VERTEX_SIMPLE;
-        Shaders::ProgramInfo* info = Shaders::GetProgram(name);
+            info = Shaders::GetProgram(Shaders::PREFAB_VERTEX_SIMPLE);
         info->program->Enable();
         glDisable(GL_BLEND);
         Shaders::SetProgramConstants(info);
@@ -320,12 +319,11 @@ void PrefabMesh::Render(int from, int to, bool electricOn) {
         int blendEnd = to > rangeCount ? blendIndexCount : blendRangeEnd[to - 1] * 3;
         int blendCount = blendEnd - blendStart * 3;
         if (blendCount > 0) {
-            Shaders::ProgramName name;
-            if (GetEnableShadowMap() == 1)
-                name = Shaders::PREFAB_SHADOW_SIMPLE;
+            Shaders::ProgramInfo* info;
+            if (GetEnableShadowMap())
+                info = Shaders::GetProgram(Shaders::PREFAB_SHADOW_SIMPLE);
             else
-                name = Shaders::PREFAB_VERTEX_SIMPLE;
-            Shaders::ProgramInfo* info = Shaders::GetProgram(name);
+                info = Shaders::GetProgram(Shaders::PREFAB_VERTEX_SIMPLE);
             info->program->Enable();
             glEnable(GL_BLEND);
             glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
