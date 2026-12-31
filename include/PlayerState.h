@@ -4,6 +4,7 @@
 #include "CostumeInfo.h"
 #include "Mission.h"
 #include "types.h"
+#include "HashPlayerID.h"
 
 /** A statistic: some are whole numbers, others are not. GetPlayerStatDataType tells which. */
 union StatValue {
@@ -34,9 +35,11 @@ struct MissionState {
 /** Bits of PlayerState::purchases, named after the AppMain::Owns... functions that test them. */
 enum PurchaseFlag {
     PURCHASE_MORE_GOODIES = 1 << 0,
+    PURCHASE_INITIAL_STICKER = 1 << 1,  /**< not a purchase; see AppMain::SetInitialStickerOn */
     PURCHASE_FREE_BOOSTS = 1 << 2,
     PURCHASE_AUTO_SHIELD = 1 << 3,
-    PURCHASE_SANTA_COSTUME = 1 << 10
+    PURCHASE_SANTA_COSTUME = 1 << 10,
+    PURCHASE_OWL_COSTUME = 1 << 11      /**< probably */
 };
 
 /** Bits of PlayerState::progress. */
@@ -44,17 +47,24 @@ enum ProgressFlag {
     PROGRESS_DOUBLE_BUBBLE = 1 << 1,   /**< bought */
     PROGRESS_TUTORIAL_DONE = 1 << 2,
     PROGRESS_REACHED_THEMES = 1 << 4,  /**< has come to another theme twice: from now on the runs use the ordinary list of prefabs */
+    PROGRESS_COSTUMES_SEEN = 1 << 8,     /**< the shop has explained the costumes */
+    PROGRESS_UPGRADES_SEEN = 1 << 9,     /**< the shop has explained the upgrades */
     PROGRESS_GROUP_STARTED = 1 << 29,    /**< set while there is nothing to say about a new group of special stickers, probably */
-    PROGRESS_GROUP_COMPLETED = 1 << 30
+    PROGRESS_GROUP_COMPLETED = 1 << 30,
+    PROGRESS_USED_SHIELD = 1 << 25   /**< a filled shield was used once; the next ones cost more */
 };
 
 /** Bits of PlayerState::flags. */
 enum PlayerFlag {
+    FLAG_PLAYED_AN_HOUR = 1 << 2,
     FLAG_COLLECTED_10000_BUBBLES = 1 << 3,
     FLAG_COLLECTED_1000000_BUBBLES = 1 << 4,
+    FLAG_TEN_COSTUMES = 1 << 5,         /**< probably: ten costumes bought */
     FLAG_RAN_100000 = 1 << 7,
     FLAG_POPPED_1000_ENEMIES = 1 << 8,  /**< probably */
-    FLAG_POPPED_WITH_SHIELD = 1 << 9    /**< probably: an enemy with the shield on */
+    FLAG_POPPED_WITH_SHIELD = 1 << 9,   /**< probably: an enemy with the shield on */
+    FLAG_UPGRADE_COMPLETE = 1 << 10,    /**< an upgrade is at its highest level */
+    FLAG_USED_10_HEARTS = 1 << 11
 };
 
 /** Statistics that missions count. Most are kept twice: for the whole save game and for the current run. */
@@ -63,6 +73,7 @@ enum PlayerStat {
     STAT_BUBBLES_COLLECTED = 25,
     STAT_BUBBLES_SPENT = 26,
     STAT_BUBBLES_BY_MAGNET = 27,
+    STAT_HEARTS_USED = 40,       /**< probably */
     STAT_STICKERS = 50,
     STAT_DISTANCE = 57,          /**< a float */
     STAT_JAMMER_OFFERS = 96,     /**< how often the missile jammer was offered as a boost, probably */
@@ -70,6 +81,7 @@ enum PlayerStat {
     STAT_DAILY_PLAY_DAY = 99,
     STAT_DAILY_PLAY_START = 100,
     STAT_COUNT = 102,
+    STAT_BEAT_BEST_SCORE = -3,
     STAT_WHOLE_COSTUME = -2,     /**< the costume worn, or -1 for a mix */
     STAT_COSTUME_PARTS = -6,     /**< parts owned, without the default costume */
     STAT_COSTUMES = -7,          /**< whole costumes owned */
@@ -88,7 +100,7 @@ struct PlayerState {
     u32 purchases;               /* 0x4, PurchaseFlag bits */
     u8 season;                   /* 0x8: 0 none, 1 Christmas (it snows), 2 Valentine */
     UNKNOWN(0x9, 0xc);
-    struct Settings { char bytes[0x10]; } settings;  /* 0xc: survives starting a new game */
+    Resource::HashPlayerID owner;  /* 0xc: whose save game this is; survives starting a new game */
     u32 bubbles;                 /* 0x1c: the balance */
     u32 bubblesSpent;            /* 0x20 */
     u32 bubblesCollected;        /* 0x24: the lifetime total */
@@ -99,7 +111,8 @@ struct PlayerState {
     int unknown38;               /* 0x38, starts at -1 */
     u32 progress;                /* 0x3c, ProgressFlag bits */
     u32 flags;                   /* 0x40, PlayerFlag bits */
-    UNKNOWN(0x44, 0x51);
+    UNKNOWN(0x44, 0x50);
+    u8 quality;                  /* 0x50: 0 to 2, set on the options page; what it changes is not known yet */
     u8 wolfTokens;               /* 0x51: for the wolf costume, found in lucky chests */
     UNKNOWN(0x52, 0x58);
     u32 themesReached;           /* 0x58: how often a run came to another theme */
@@ -132,7 +145,8 @@ struct PlayerState {
     int playerLevel;             /* 0x5b4 */
     int levelStars;              /* 0x5b8: stars earned on this level, 0 to 5 */
     u8 missionsDone;             /* 0x5bc: a bit for each of the three missions, as the menu last saw them */
-    UNKNOWN(0x5bd, 0xdc0);
+    UNKNOWN(0x5bd, 0x5c0);
+    char vouchers[64][0x20];     /* 0x5c0: codes for the PlayStation Store, XXXX-XXXX-XXXX; real number unknown */
     u8 upgradeLevel[5];          /* 0xdc0: by CostumePickup, then the shield, probably */
     UNKNOWN(0xdc5, 0xe10);
     u32 randomId;                /* 0xe10 */
@@ -154,6 +168,33 @@ struct PlayerState {
     bool HasStickerSet(int set) const {
         int word = set >> 3;
         return ((stickers[word] >> ((set - (word << 3)) * 4)) & 0xf) == 0xf;
+    }
+    /** Whether there is a whole set whose prize was not taken from the sticker book yet. The bits for that follow the stickers. */
+    bool HasStickerSetToTake() const {
+        for (u32 set = 0; set < 16; set++) {
+            u32 count = 0;
+            for (u32 i = 0; i < 4; i++) {
+                if (!HasSticker(set * 4 + i))
+                    break;
+                count++;
+            }
+            if (count == 4 && !(stickers[16 + (set >> 5)] & (1 << (set - ((set >> 5) << 5)))))
+                return true;
+        }
+        return false;
+    }
+    bool HasAnySpecialStickerSet() const {
+        for (u32 set = 0; set <= 3; set++) {
+            u32 count = 0;
+            for (u32 i = 0; i < 4; i++) {
+                if (!HasSpecialSticker(set * 4 + i))
+                    break;
+                count++;
+            }
+            if (count == 4)
+                return true;
+        }
+        return false;
     }
     u32 GetSpecialStickerSet(int set) const {
         int word = set >> 3;
@@ -236,6 +277,23 @@ struct PlayerState {
         }
     }
 
+    /** Bubbles that were bought: they count as collected, but not for the missions. */
+    void AwardBubbles(u32 amount) {
+        bubbles += amount;
+        bubblesCollected += amount;
+        if (stats[STAT_BUBBLES_COLLECTED] >= 0)
+            stats[STAT_BUBBLES_COLLECTED] += amount;
+        CheckBubbleMilestones();
+    }
+    void AwardHearts(u32 amount) {
+        hearts += amount;
+        dirty = true;
+    }
+    void AwardChests(int kind, int amount) {
+        chests[kind] += amount;
+        dirty = true;
+    }
+
     bool OwnsDoubleBubble() const { return (progress & PROGRESS_DOUBLE_BUBBLE) != 0; }
     void SpendBubbles(u32 amount) {
         if (amount > bubbles)
@@ -311,6 +369,11 @@ struct PlayerState {
         dirty = true;
     }
 
+    PlayerState() {
+        for (int i = 0; i < 4; i++)
+            owner.words[i] = 0;
+        Reset();
+    }
     void Reset();
     bool LoadState();
     bool SaveState();

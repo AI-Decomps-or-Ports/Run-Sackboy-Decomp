@@ -62,6 +62,15 @@ struct ConfirmPurchase : Page {
         costImage->SetVisible(true);
         costText->SetText(costString);
     }
+    /** Shows a price that is a text, from the store. */
+    void SetCostString(const char* price) {
+        cost = 0;
+        snprintf(costString, sizeof costString, "%d", 0);
+        costImage->SetVisible(false);
+        costText->SetText(costString);
+        snprintf(costString, sizeof costString, "%s", price);
+        costText->SetText(costString);
+    }
     void InitCostumeAnim(bool hideButtons);
     void TriggerUpgradePurchase();
     void InitLayout();

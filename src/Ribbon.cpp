@@ -80,16 +80,9 @@ void Ribbon::AddSection(const FVec3& left, const FVec3& right, const FVec3& left
 }
 
 void Ribbon::Translate(const FVec3& offset) {
-    if (sectionCount > 1) {
-        Vertex* vertex = vertices;
-        int count = sectionCount * 2;
-        for (int i = 0; i < count; i++) {
-            vertex->position.x += offset.x;
-            vertex->position.y += offset.y;
-            vertex->position.z += offset.z;
-            vertex++;
-        }
-    }
+    int count = sectionCount * 2;
+    for (int i = 0; i < count; i++)
+        vertices[i].position += offset;
 }
 
 void Ribbon::Render() {

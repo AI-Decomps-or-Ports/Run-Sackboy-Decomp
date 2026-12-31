@@ -1,11 +1,16 @@
 #pragma once
+#include <math.h>
+#include <stdlib.h>
+
+#include "Crc.h"
 #include "SerialiseObject.h"
+#include "Texture.h"
+#include "VertexFormat.h"
 #include "types.h"
 
 class IndexBuffer;
 class Texture;
 class VertexBuffer;
-struct SubImage;
 
 /** Lists whose items carry their own next and prev pointers. */
 template <class T> inline void ListAdd(T*& first, T* item) {
@@ -27,7 +32,10 @@ template <class T> inline void ListRemove(T*& first, T* item) {
     item->prev = NULL;
 }
 
+namespace VeryRandom { u32 Get(); }
+
 namespace Particle {
+class Effect;
 class Manager;
 
 struct Particle {
@@ -53,12 +61,24 @@ struct Vertex3D {
     FVec3 position;
     FVec2 uv;
     FVec4 colour;
+
+    VERTEX_FORMAT_BEGIN
+    VERTEX_FIELD(FVec3, position)
+    VERTEX_FIELD(FVec2, texcoord)
+    VERTEX_FIELD(FVec4, color)
+    VERTEX_FORMAT_END
 };
 
 struct Vertex2D {
     FVec2 position;
     FVec2 uv;
     FVec4 colour;
+
+    VERTEX_FORMAT_BEGIN
+    VERTEX_FIELD(FVec2, position)
+    VERTEX_FIELD(FVec2, texcoord)
+    VERTEX_FIELD(FVec4, color)
+    VERTEX_FORMAT_END
 };
 
 /** Corners of each picture of an animation, all in one texture. */
@@ -68,22 +88,45 @@ struct SpriteFrames {
     int count;               /* 0x0 */
     Frame* frames;           /* 0x4 */
 
-    void Init(SubImage* image, int columns, int rows);
+    SpriteFrames() : frames(NULL) {}
+    void Init(SubImage* image, int columns, int rows) {
+        count = columns * rows;
+        frames = new Frame[count];
+        float left = image->u0, top = 1.0f - image->v0;
+        float width = (image->u1 - left) / columns;
+        float height = (1.0f - image->v1 - top) / rows;
+        for (int row = 0; row < rows; row++) {
+            for (int column = 0; column < columns; column++) {
+                float u = left + width * column, v = top + height * row;
+                int frame = row * columns + column;
+                frames[frame].uv[0] = FVec2(u, v);
+                frames[frame].uv[1] = FVec2(u + width, v);
+                frames[frame].uv[2] = FVec2(u + width, v + height);
+                frames[frame].uv[3] = FVec2(u, v + height);
+            }
+        }
+    }
     ~SpriteFrames() { delete[] frames; }
 };
 
-/** The settings of one kind of effect, from its text file. */
+/** The settings of one kind of effect, from its text file in Config/Particles. */
 class EffectParams : public SerialiseObject {
 public:
-    std::string textureName;     /* 0x20, probably */
-    std::string unknown24;       /* 0x24 */
-    std::string effectName;      /* 0x28 */
-    int columns;                 /* 0x2c: pictures of the animation in the texture */
+    std::string filePath;        /* 0x20 */
+    std::string effectName;      /* 0x24 */
+    std::string imageName;       /* 0x28: in the texture with all pictures */
+    int columns;                 /* 0x2c: pictures of the animation in the image */
     int rows;                    /* 0x30 */
     int additive;                /* 0x34 */
     int randomFrame;             /* 0x38 */
     int randomRotation;          /* 0x3c */
-    UNKNOWN(0x40, 0x60);
+    int loop;                    /* 0x40 */
+    int wrapX, wrapY;            /* 0x44: particles that leave the area come back on the other side */
+    float fade;                  /* 0x4c: part of the life in which a particle fades */
+    float stretch;               /* 0x50: in the direction of motion */
+    float gravity;               /* 0x54 */
+    float airResistance;         /* 0x58 */
+    float framesPerSecond;       /* 0x5c */
     float lifetimeMin, lifetimeMax;              /* 0x60 */
     float sizeMin, sizeMax;                      /* 0x68 */
     float rotationSpeedMin, rotationSpeedMax;    /* 0x70 */
@@ -91,34 +134,77 @@ public:
     FVec3 velocity;                              /* 0x80 */
     FVec4 colour;                                /* 0x8c */
     float radiusMin, radiusMax;                  /* 0x9c: how far from the middle the particles start */
-    std::string unknownA4;       /* 0xa4 */
+    std::string emitterShape;    /* 0xa4: "sphere" or "box" */
     int shape;                   /* 0xa8: 1 is a box, otherwise round */
-    std::string dependencyName;  /* 0xac: another effect that this one starts */
-    int dependency;              /* 0xb0: its number */
-    int hasDependency;           /* 0xb4 */
+    std::string spawnEffectName; /* 0xac: another effect that a particle starts when it dies */
+    int spawnEffect;             /* 0xb0: its number */
+    int spawnCount;              /* 0xb4 */
     SpriteFrames spriteFrames;   /* 0xb8 */
 
-    EffectParams(const char* path, Texture* texture);
-};
+    /** ORIGINAL BEHAVIOR: framesPerSecond has no default value, so every file has to set it. */
+    EffectParams(const char* name, Texture* texture)
+        : effectName(name), imageName("spark"), columns(1), rows(1), additive(0), randomFrame(0), randomRotation(0),
+          loop(1), wrapX(0), wrapY(0), fade(1.0f), stretch(0.0f), gravity(0.0f), airResistance(1.0f), lifetimeMin(1.0f),
+          lifetimeMax(2.0f), sizeMin(0.5f), sizeMax(0.5f), rotationSpeedMin(0.0f), rotationSpeedMax(0.0f), speedMin(0.0f),
+          speedMax(1.0f), velocity(0.0f, 0.0f, 0.0f), colour(1.0f, 1.0f, 1.0f, 1.0f), radiusMin(0.0f), radiusMax(0.0f),
+          emitterShape("sphere"), spawnEffectName(""), spawnEffect(0), spawnCount(0) {
+        const char* const SEPARATOR =
+            "////////////////////////////////////////////////////////////"
+            "/////////////////////////////////////////////////////////";
+        AddHeading(SEPARATOR);
+        AddHeading("Particle effect");
+        AddHeading(SEPARATOR);
+        AddHeading("");
+        Add(&effectName, "effectName", "Unique name for this effect");
+        Add(&imageName, "imageName", "Name of image within texture atlas");
+        Add(&columns, "sheetWidth", "Number of frames on one row of image");
+        Add(&rows, "sheetHeight", "Number of rows of frames in image");
+        Add(&framesPerSecond, "framesPerSecond", "Number of frames per second in animation");
+        Add(&additive, "additive", "Additive? (1=yes, 0=no)");
+        Add(&randomFrame, "randomFrame", "Randomise start frame? (1=yes, 0=no)");
+        Add(&randomRotation, "randomRotation", "Randomise start rotation (1=yes, 0=no)");
+        Add(&fade, "fade", "Fade duration (1.0 = fade over whole life, 0.0 = no fade)");
+        Add(&loop, "loop", "Loop animation? (1=yes, 0=no)");
+        Add(&wrapX, "wrapx", "X Position wrap? (1=yes, 0=no)");
+        Add(&wrapY, "wrapy", "Y Position wrap? (1=yes, 0=no)");
+        Add(&stretch, "stretch",
+            "Stretch in direction of motion? (0=no, >0.0=factor to stretch, 1.0 means use last frame pos)");
+        Add(&gravity, "gravity", "Gravity acceleration");
+        Add(&airResistance, "airResist",
+            "Factor controlling air resistance: 1.0 means no effect, < 1.0 slows over time");
+        Add(&lifetimeMin, "minLife", "Minimum life time for generated particles");
+        Add(&lifetimeMax, "maxLife", "Maximum life time for generated particles");
+        Add(&sizeMin, "minSize", "Minimum size for a particle");
+        Add(&sizeMax, "maxSize", "Maximum size for a particle");
+        Add(&rotationSpeedMin, "randomRotateVelocityMin", "degrees per second minimum rotation vel");
+        Add(&rotationSpeedMax, "randomRotateVelocityMax", "degrees per second maximum rotation vel");
+        Add(&speedMin, "randomVelocityMin",
+            "Scale for min random addition to initial velocity: 1.0 means from -1.0 to 1.0");
+        Add(&speedMax, "randomVelocityMax",
+            "Scale for max random addition to initial velocity: 1.0 means from -1.0 to 1.0");
+        Add(&velocity, "initialVelocity", "Initial velocity");
+        Add(&radiusMin, "initialOffsetMin", "Initial minimum offset to apply from emitter source");
+        Add(&radiusMax, "initialOffsetMax", "Initial maximum offset to apply from emitter source");
+        Add(&emitterShape, "emitterShape", "shape of emitter (sphere, box)");
+        Add(&colour, "rgba", "RGBA for generated particles");
+        Add(&spawnEffectName, "spawnEffectName", "Name of effect to spawn when a particle dies");
+        Add(&spawnCount, "spawnCount", "Number of particles to spawn when a particle dies");
 
-class Effect {
-public:
-    Particle* first;             /* 0x0 */
-    EffectParams params;         /* 0x4 */
-    Manager* manager;            /* 0xc4 */
-    Effect* next;                /* 0xc8 */
+        filePath = "Config/Particles/" + effectName + ".txt";
+        SerialiseIn(filePath.c_str());
+        if (emitterShape == "sphere")
+            shape = 0;
+        if (emitterShape == "box")
+            shape = 1;
+        spriteFrames.Init(FindImage(texture, StringCrc32(imageName.c_str())), columns, rows);
+    }
 
-    Effect(Manager* owner, const char* path, Texture* texture)
-        : first(NULL), params(path, texture), manager(owner), next(NULL) {}
-
-    void Update(float deltaTime, const FVec3& right, const FVec3& up, const FVec3& forward, float scrollX);
-    void Reset();
-    bool Add(const FVec3& position, const FVec3& velocity, int count);
-    bool Add2D(const FVec2& position, const FVec2& velocity, int count);
-    void GenerateBoxVectors2D(FVec3& outSpeed, FVec3& outOffset, float speedMin, float speedMax, float radiusMin,
-                              float radiusMax);
-    void GenerateBoxVectors(FVec3& outSpeed, FVec3& outOffset, float speedMin, float speedMax, float radiusMin,
-                            float radiusMax);
+    static SubImage* FindImage(Texture* texture, u32 nameCrc) {
+        for (u32 i = 0; i < (u32)texture->subImageCount; i++)
+            if (texture->subImages[i].nameCrc == nameCrc)
+                return &texture->subImages[i];
+        return NULL;
+    }
 };
 
 class Manager {
@@ -180,6 +266,188 @@ public:
         if (particle)
             ListRemove(firstFree, particle);
         return particle;
+    }
+};
+
+inline float Random(float min, float max) {
+    return min + (max - min) * ((VeryRandom::Get() & 0x7fff) * (1.0f / 32767.0f));
+}
+
+class Effect {
+public:
+    Particle* first;             /* 0x0 */
+    EffectParams params;         /* 0x4 */
+    Manager* manager;            /* 0xc4 */
+    Effect* next;                /* 0xc8 */
+
+    Effect(Manager* owner, const char* path, Texture* texture)
+        : first(NULL), params(path, texture), manager(owner), next(NULL) {}
+
+    void Update(float deltaTime, const FVec3& right, const FVec3& up, const FVec3& forward, float scrollX);
+    void Reset();
+
+    /** Starts some particles. Returns false when no more are free. */
+    bool Add(const FVec3& position, const FVec3& velocity, int count) {
+        int frameCount = params.columns * params.rows;
+        if (params.randomFrame == 0)
+            frameCount = 1;
+        for (int i = 0; i < count; i++) {
+            Particle* particle = manager->Allocate();
+            if (!particle)
+                return false;
+            float lifetime = Random(params.lifetimeMin, params.lifetimeMax);
+            FVec3 speed;
+            FVec3 start = position;
+            float speedMax = params.speedMax, speedMin = params.speedMin;
+            float radiusMax = params.radiusMax, radiusMin = params.radiusMin;
+            if (params.shape == 1) {
+                GenerateBoxVectors(speed, start, speedMin, speedMax, radiusMin, radiusMax);
+                start.x += position.x;
+                start.y += position.y;
+                start.z += position.z;
+            } else {
+                FVec3 direction(Random(-1.0f, 1.0f), Random(-1.0f, 1.0f), 0.0f);
+                float length = sqrtf(direction.x * direction.x + direction.y * direction.y + direction.z * direction.z);
+                direction.x /= length;
+                direction.y /= length;
+                direction.z /= length;
+                float distanceSpeed = Random(speedMin, speedMax);
+                float radius = Random(radiusMin, radiusMax);
+                speed.x = direction.x * distanceSpeed;
+                speed.y = direction.y * distanceSpeed;
+                speed.z = direction.z * distanceSpeed;
+                start.x = direction.x * radius;
+                start.y = direction.y * radius;
+                start.z = direction.z * radius;
+                start = FVec3(position.x + start.x, position.y + start.y, position.z + start.z);
+            }
+            float rotation = 0.0f;
+            if (params.randomRotation)
+                rotation = Random(0.0f, 360.0f);
+            float rotationSpeed = 0.0f;
+            if (params.rotationSpeedMin != 0.0f || params.rotationSpeedMax != 0.0f)
+                rotationSpeed = Random(params.rotationSpeedMin, params.rotationSpeedMax);
+            particle->is2D = 0;
+            particle->position = start;
+            particle->size = Random(params.sizeMin, params.sizeMax);
+            particle->velocity.x = params.velocity.x + speed.x + velocity.x;
+            particle->velocity.y = params.velocity.y + speed.y + velocity.y;
+            particle->velocity.z = params.velocity.z + speed.z + velocity.z;
+            particle->age = 0.0f;
+            particle->rotation = rotation;
+            particle->rotationSpeed = rotationSpeed;
+            particle->unknown2c = 0.0f;
+            particle->recipLifetime = 1.0f / lifetime;
+            particle->startColour = params.colour;
+            particle->colour = params.colour;
+            particle->frame = rand() % frameCount;
+            ListAdd(first, particle);
+        }
+        return true;
+    }
+
+    bool Add2D(const FVec2& position, const FVec2& velocity, int count) {
+        int frameCount = params.columns * params.rows;
+        if (params.randomFrame == 0)
+            frameCount = 1;
+        for (int i = 0; i < count; i++) {
+            Particle* particle = manager->Allocate();
+            if (!particle)
+                return false;
+            float lifetime = Random(params.lifetimeMin, params.lifetimeMax);
+            FVec3 speed;
+            FVec3 start(position.x, position.y, 0.0f);
+            float speedMax = params.speedMax, speedMin = params.speedMin;
+            float radiusMax = params.radiusMax, radiusMin = params.radiusMin;
+            if (params.shape == 1) {
+                GenerateBoxVectors2D(speed, start, speedMin, speedMax, radiusMin, radiusMax);
+                start += FVec3(position.x, position.y, 0.0f);
+            } else {
+                FVec3 direction(Random(-1.0f, 1.0f), Random(-1.0f, 1.0f), 0.0f);
+                float length = sqrtf(direction.x * direction.x + direction.y * direction.y + direction.z * direction.z);
+                direction.x /= length;
+                direction.y /= length;
+                direction.z /= length;
+                float distanceSpeed = Random(speedMin, speedMax);
+                float radius = Random(radiusMin, radiusMax);
+                speed.x = direction.x * distanceSpeed;
+                speed.y = direction.y * distanceSpeed;
+                speed.z = direction.z * distanceSpeed;
+                start.x = direction.x * radius;
+                start.y = direction.y * radius;
+                start.z = direction.z * radius;
+                start += FVec3(position.x, position.y, 0.0f);
+            }
+            float rotation = 0.0f;
+            if (params.randomRotation)
+                rotation = Random(0.0f, 360.0f);
+            float rotationSpeed = 0.0f;
+            if (params.rotationSpeedMin != 0.0f || params.rotationSpeedMax != 0.0f)
+                rotationSpeed = Random(params.rotationSpeedMin, params.rotationSpeedMax);
+            particle->is2D = 1;
+            particle->position.x = start.x;
+            particle->position.y = start.y;
+            particle->position.z = 0.0f;
+            particle->size = Random(params.sizeMin, params.sizeMax);
+            particle->velocity.x = params.velocity.x + speed.x + velocity.x;
+            particle->velocity.y = params.velocity.y + speed.y + velocity.y;
+            particle->velocity.z = params.velocity.z + speed.z + 0.0f;
+            particle->age = 0.0f;
+            particle->rotation = rotation;
+            particle->rotationSpeed = rotationSpeed;
+            particle->unknown2c = 0.0f;
+            particle->recipLifetime = 1.0f / lifetime;
+            particle->startColour = params.colour;
+            particle->colour = params.colour;
+            particle->frame = rand() % frameCount;
+            ListAdd(first, particle);
+        }
+        return true;
+    }
+
+    void GenerateBoxVectors2D(FVec3& outSpeed, FVec3& outOffset, float speedMin, float speedMax, float radiusMin,
+                                      float radiusMax) {
+        float x = Random(0.0f, 1.0f);
+        float y = Random(0.0f, 1.0f);
+        outSpeed.x = (speedMax - speedMin) * x + speedMin;
+        outSpeed.y = (speedMax - speedMin) * y + speedMin;
+        outSpeed.z = 0.0f;
+        outOffset.x = (radiusMax - radiusMin) * x + radiusMin;
+        outOffset.y = (radiusMax - radiusMin) * y + radiusMin;
+        outOffset.z = 0.0f;
+        if (VeryRandom::Get() & 1) {
+            outSpeed.x = -outSpeed.x;
+            outOffset.x = -outOffset.x;
+        }
+        if (VeryRandom::Get() & 1) {
+            outSpeed.y = -outSpeed.y;
+            outOffset.y = -outOffset.y;
+        }
+    }
+
+    void GenerateBoxVectors(FVec3& outSpeed, FVec3& outOffset, float speedMin, float speedMax, float radiusMin,
+                                    float radiusMax) {
+        float x = Random(0.0f, 1.0f);
+        float y = Random(0.0f, 1.0f);
+        float z = Random(0.0f, 1.0f);
+        outSpeed.x = (speedMax - speedMin) * x + speedMin;
+        outSpeed.y = (speedMax - speedMin) * y + speedMin;
+        outSpeed.z = (speedMax - speedMin) * z + speedMin;
+        outOffset.x = (radiusMax - radiusMin) * x + radiusMin;
+        outOffset.y = (radiusMax - radiusMin) * y + radiusMin;
+        outOffset.z = (radiusMax - radiusMin) * z + radiusMin;
+        if (VeryRandom::Get() & 1) {
+            outSpeed.x = -outSpeed.x;
+            outOffset.x = -outOffset.x;
+        }
+        if (VeryRandom::Get() & 1) {
+            outSpeed.y = -outSpeed.y;
+            outOffset.y = -outOffset.y;
+        }
+        if (VeryRandom::Get() & 1) {
+            outSpeed.z = -outSpeed.z;
+            outOffset.z = -outOffset.z;
+        }
     }
 };
 }

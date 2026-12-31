@@ -247,7 +247,7 @@ public:
     static bool LoadCostumePartAsync(CostumePart part, int costume, AnimSet set);
     static void CancelCostumePartAsync(CostumePart part);
     void CheckCostumeAsync();
-    static bool AsyncLoadIsDone();
+    bool AsyncLoadIsDone();
     bool IsCostumeLoadPending();
     static void DeleteCostume();
     static void FindCostumeTransforms();

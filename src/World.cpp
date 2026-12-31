@@ -1144,7 +1144,7 @@ float World::Update(float deltaTime) {
         if ((leaderboardPosition > 0 || boardState) && !AppMain::GetTutorialActive() &&
             AppMain::GetGame()->HasShownMissionDisplay() == true) {
             // The board that swings in from above when somebody on the leaderboard is about to be beaten.
-            u32 score = game->unknown3ec;
+            u32 score = game->score;
             boardWait += deltaTime;
             u32 metres = (boardScore - score) / game->GetCurrentMultiplier();
             if (metres < (u32)boardMinDistance && boardState == 0 && boardReady && player->data.deathTicks <= 0) {

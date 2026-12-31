@@ -1,5 +1,7 @@
 #include "Resource.h"
 
+#include "HashPlayerID.h"
+
 #include <GLES2/gl2.h>
 #include <stdio.h>
 #include <string.h>
@@ -282,10 +284,6 @@ float GetTimeElapsed() {
     g_lastTime = now;
     return elapsed;
 }
-
-struct HashPlayerID {
-    u32 words[4];
-};
 
 /** Always zero in the Android build. */
 HashPlayerID GetHashPlayerID() {

@@ -56,7 +56,7 @@ inline float GetRange(float low, float high) { return (float)(Get() & 0x7fff) * 
 }
 
 u32 StringCrc32(const char* text);
-const char* FindString(u32 hash);
+int FindString(u32 hash);
 void InitAnimClip(AnimData& data, const char* file);
 int LoadAnimClip(AnimData& data, const char* path, AsyncFile::Priority priority);
 
@@ -74,6 +74,8 @@ Pak::File* OpenFile(const char* path);
 bool FacebookHasConnection();
 }
 
+/* MenuInGameTutorial.h has the real page. */
+#ifndef MENU_REAL_TUTORIAL
 namespace Menu {
 enum InGameTutorialState { TUTORIAL_STATE_0 };
 /** The messages of the tutorial. */
@@ -93,6 +95,7 @@ public:
     void SetState(InGameTutorialState state);
 };
 }
+#endif
 
 /** Parts of the camera and light, set for every frame. */
 namespace AppMain {
