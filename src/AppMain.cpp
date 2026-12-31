@@ -59,6 +59,8 @@ extern Vectormath::Aos::Matrix4 g_worldviewproj, g_projectviewproj, g_world;
 extern PrimitiveBuffer* g_pPrimBufferCopy;
 extern Texture *g_pParticleTex, *g_pHudTex0, *g_pRefractTex, *g_pLoadingBackTex;
 extern float g_nearZ, g_farZ;
+extern FVec3 g_lightdir, g_extrudedir;
+extern Matrix44 g_shadowBias;
 
 /* The group of special stickers that the player last found one of, and the one last finished. */
 static int s_latestGroupCollected;
@@ -1322,6 +1324,21 @@ void Release() {
     Analytics* analytics = &g_analytics;
     Resource::Close();
     analytics->EndSession();
+}
+
+/** Sets the sun: the light on the models, and the camera that draws the shadows around the focus. */
+void SetLightDirection(const FVec3& direction, const FVec3& focus) {
+    g_lightdir = direction / Length(direction);
+    FVec3 extrude = direction * -10.0f;
+    g_extrudedir = extrude / Length(extrude);
+    float halfX = g_shadowHalfX;
+    float halfY = g_shadowHalfY;
+    Matrix44 view;
+    view.LookAt(focus + g_lightdir * 15.0f, focus, FVec3(0.0f, 1.0f, 0.0f));
+    Matrix44 projection =
+        Vectormath::Aos::Orthographic(-halfX, halfX, -halfY, halfY, 0.1f, 30.0f).ToMatrix44();
+    g_lightViewProj = view * projection;
+    g_shadowViewProj = g_lightViewProj * g_shadowBias;
 }
 
 /** Everything that draws needs: the shaders, the buffers and the projection. */

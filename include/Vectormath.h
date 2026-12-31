@@ -69,6 +69,19 @@ inline Matrix4 Perspective(float fovY, float aspect, float zNear, float zFar) {
     return r;
 }
 
+/** The projection without perspective. */
+inline Matrix4 Orthographic(float left, float right, float bottom, float top, float zNear, float zFar) {
+    float recipWidth = 1.0f / (right - left);
+    float recipHeight = 1.0f / (top - bottom);
+    float recipDepth = 1.0f / (zNear - zFar);
+    Matrix4 r;
+    r.rows[0] = Vector4(recipWidth + recipWidth, 0.0f, 0.0f, 0.0f);
+    r.rows[1] = Vector4(0.0f, recipHeight + recipHeight, 0.0f, 0.0f);
+    r.rows[2] = Vector4(0.0f, 0.0f, recipDepth + recipDepth, 0.0f);
+    r.rows[3] = Vector4(-(left + right) * recipWidth, -(bottom + top) * recipHeight, (zNear + zFar) * recipDepth, 1.0f);
+    return r;
+}
+
 /** The inverse of a matrix that only turns and moves things. */
 inline Matrix4 OrthoInverse(const Matrix4& m) {
     Matrix4 r;
