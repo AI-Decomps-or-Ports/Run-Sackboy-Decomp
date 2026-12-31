@@ -1,24 +1,32 @@
 #pragma once
+#include "AsyncFile.h"
 #include "types.h"
 
 typedef unsigned long long u64;
 enum AnalyticsMetrics { ANALYTICS_METRIC_0 };
 enum AnalyticsDimensions { ANALYTICS_DIMENSION_0 };
 
-namespace Pak { class Archive; }
+class Texture;
 
 /** A friend's Facebook picture on the leaderboard. */
 struct LeaderboardIcon {
-    UNKNOWN(0x0, 0x4);
-    void* texture;      /* 0x4, probably; null until the picture is there */
-    UNKNOWN(0x8, 0xc);
+    u32 friendId;       /* 0x0, as from facebook_GetLeaderboardID */
+    Texture* texture;   /* 0x4 */
+    bool pixelsReady;   /* 0x8: Java has the picture, but it is not in the texture yet */
+    bool loaded;        /* 0x9 */
+};
+
+/** One line of a text that is being drawn. */
+struct LineInfo {
+    char text[256];
+    int width;          /* 0x100 */
 };
 
 /** The Android side of each service, in Java behind the JNI layer. */
 void droid_OpenURL(const char* url);
 float GetDisplayDensity();
 bool iap_PurchaseAvailable();
-void iap_RequestProductData();
+bool iap_RequestProductData();
 bool iap_ProductDataAvailable();
 int iap_GetProductCount();
 int iap_FindProduct(const char* id);
@@ -28,7 +36,7 @@ bool iap_PurchaseSucceeded();
 bool iap_PurchaseFailed();
 bool iap_PurchaseCancelled();
 void iap_ResetPurchase();
-int droid_GetRegion();
+const char* droid_GetRegion();
 bool droid_NetRequestVoucherFailed();
 bool droid_NetRequestVoucherSucceeded();
 const char* droid_NetRequestGetVoucherData(u32& outSize);
@@ -37,7 +45,7 @@ bool droid_NetFileDownloadBegin(const char* url);
 bool droid_NetFileDownloadFailed();
 bool droid_NetFileDownloadSucceeded();
 void* droid_NetFileDownloadGetData(u32& outSize);
-void droid_NetFileDownloadEnd();
+bool droid_NetFileDownloadEnd();
 void facebook_ResetScore();
 bool facebook_HasConnection();
 bool facebook_HasPublishPermissions();
@@ -49,15 +57,15 @@ void facebook_Login(bool showDialog);
 bool facebook_RequestingPermissions();
 bool facebook_LoggingIn();
 void facebook_UpdateLeaderboard();
-bool facebook_GotLeaderboard();
+int facebook_GotLeaderboard();
 int facebook_GetNumLeaderBoardResults();
 void facebook_GetLeaderboardName(char* outName, int index);
-const char* facebook_GetLeaderboardID(int index);
+u32 facebook_GetLeaderboardID(int index);
 u32 facebook_GetLeaderboardScore(int index);
 int facebook_GetMyLeaderboardPosition();
 void* facebook_GetFacebookProfilePixels(int index);
 bool facebook_GetProfilePictureDataReady(int index);
-int facebook_GetBragStatus(int costume);
+bool facebook_GetBragStatus(int costume);
 void CheckServerTime();
 u32 GetServerTime();
 void analytics_Enable(bool enable);
@@ -67,7 +75,7 @@ void analytics_SendCustomMetric(const char* screen, AnalyticsMetrics metric, con
 void analytics_SendCustomDimension(const char* screen, AnalyticsDimensions dimension, const char* value);
 bool advert_IsReady(int zone);
 void advert_ShowAdvert(int zone);
-int advert_GetReward(int zone);
+bool advert_GetReward(int zone);
 void ShowSystemMsgAndroid(const char* message);
 const char* GetLoc(int stringId, int locale);
 void CompanionUtilSignin();
@@ -77,17 +85,37 @@ bool IsInternetAvailableAndroid();
 
 extern bool g_bHaveOpenGLES3;
 
+class AudioEffect;
+
 namespace Resource {
 extern char g_saveDataPath[256], g_saveDataID[256], g_deviceID[256], g_searchPath[];
 extern int g_fontRegion, g_gameRegion, g_currentLocale, g_deviceVariant, g_width, g_height;
-extern Pak::Archive* g_pArchive[];
-extern int g_archiveCount;
-extern int g_touchID[];
-extern bool g_bTouchTap[], g_bTouchDrag[], g_bTouchHold[], g_render3d;
-extern FVec2 g_touchStartPosition[], g_touchPosition[], g_touchEndPosition[], g_touchDragDelta[];
+extern u32 g_archiveCount;
+extern u32 g_touchID[5], g_touchFramesSinceBegan[5];
+extern bool g_bTouchTap[5], g_bTouchDrag[5], g_bTouchHold[5], g_bTouchMoved[5], g_render3d;
+extern FVec2 g_touchStartPosition[5], g_touchPosition[5], g_touchEndPosition[5], g_touchDragDelta[5];
 extern FVec3 g_accelerometerPosition;
 extern const char* g_szLastProduct;
-extern LeaderboardIcon m_pLeaderboardFBIcons[];
+extern LeaderboardIcon m_pLeaderboardFBIcons[50];
+extern bool g_bSupportShadows;
+extern double g_lastTime;
+extern char* g_pCompanionAppCertData;  /* sent to the PlayStation server with a voucher request */
+extern u32 g_uCompanionAppCertDataSize;
+extern LineInfo g_tempLineInfo[10];
+extern int g_formatLineCount, g_formatLineHeight, g_formatBoundWidth, g_formatBoundHeight;
 
-void ClosePak();
+bool ClosePak();
+AudioEffect* LoadAudioEffect(const char* name);
+int RequestFile(const char* name, const char* extension, AsyncFile::Priority priority);
+char* LoadFile(const char* name, const char* extension);
+char* LoadFile(const char* name, const char* extension, u32& outSize);
+int GetLocale();
+void SetSystemFramebuffer();
+void DetectGpuCapabilities();
+void UpdateLocale();
+void InvalidateFacebookTexures();
+void OnTouchBegan(u32 touch, float x, float y, bool rear);
+void OnTouchMoved(u32 touch, float x, float y);
+void OnTouchEnded(u32 touch, float x, float y);
+void ResetTouches();
 }

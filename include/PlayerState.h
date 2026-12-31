@@ -42,9 +42,12 @@ struct PlayerState {
     UNKNOWN(0x2c, 0x3c);
     u32 boostPurchases;          /* 0x3c, PURCHASE_DOUBLE_BUBBLE; other bits unknown */
     u32 flags;                   /* 0x40, PlayerFlag bits */
-    UNKNOWN(0x44, 0xc0);
+    UNKNOWN(0x44, 0xbc);
+    int statBC;                  /* 0xbc: the score that the base Leaderboard class shows for the player; probably unused */
     int counterC0;               /* 0xc0, only counts while it is 0 or more; meaning unknown */
-    UNKNOWN(0xc4, 0xf38);
+    UNKNOWN(0xc4, 0x288);
+    int unknown288;              /* 0x288: the player's score on the Facebook leaderboard, probably the best one */
+    UNKNOWN(0x28c, 0xf38);
     int counterF38;              /* 0xf38, only counts while it is 0 or more; meaning unknown */
     UNKNOWN(0xf3c, 0x10a0);
     bool dirty;                  /* 0x10a0, something changed and has to be saved */
