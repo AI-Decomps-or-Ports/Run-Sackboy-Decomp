@@ -1,0 +1,22 @@
+# Runs for tools/play.py: a name, then the options. tools/play.py folder --script name (or --script all)
+# Useful places in AppMain::g_playerState, see include/PlayerState.h: 0x4 purchases, 0x1c bubbles, 0x3c progress (0x31c: the tutorial
+# is done and every page has explained itself), 0x3f4 and 0x3f8 chests, 0x434 hearts, 0x4c4 stickers, 0x50c special stickers.
+
+first-start      --frames 4000 --touch player --first 330 --seed 2
+tutorial         --frames 3000 --touch player --first 330 --seed 20
+long-run         --frames 9000 --touch player --first 330 --seed 3 --poke "5:AppMain::g_playerState+0x3c=0x31c/4; 5:AppMain::g_bGodMode=1"
+fast-run         --frames 6000 --touch player --first 330 --seed 4 --poke "5:AppMain::g_playerState+0x3c=0x31c/4; 5:AppMain::g_bGodMode=1; 5:AppMain::g_bMaxSpeed=1"
+dying            --frames 5000 --touch player --first 330 --seed 5 --poke "5:AppMain::g_playerState+0x3c=0x31c/4; 5:AppMain::g_playerState+0x434=6/4"
+rich             --frames 6000 --touch player --first 330 --seed 6 --poke "5:AppMain::g_playerState+0x3c=0x31c/4; 5:AppMain::g_playerState+0x1c=9000000/4; 5:AppMain::g_playerState+0x434=60/4; 5:AppMain::g_playerState+0x3f4=20/4; 5:AppMain::g_playerState+0x3f8=20/4"
+stickers         --frames 5000 --touch player --first 330 --seed 7 --poke "5:AppMain::g_playerState+0x3c=0x31c/4; 5:AppMain::g_playerState+0x4c4=0xffffffff0fffffff/8; 5:AppMain::g_playerState+0x50c=0xf7ff/4; 5:AppMain::g_playerState+0x554=1"
+owns-all         --frames 5000 --touch player --first 330 --seed 8 --friends --poke "5:AppMain::g_playerState+0x3c=0x31e/4; 5:AppMain::g_playerState+0x4=0xc1f/4; 5:AppMain::g_playerState+0x1c=900000/4"
+friends          --frames 5000 --touch player --first 330 --seed 9 --friends --android43 --poke "5:AppMain::g_playerState+0x3c=0x31c/4"
+interruptions    --frames 3500 --touch player --first 330 --seed 10 --also "150:pause; 200:resume; 700:pause; 760:resume; 1200:back; 1500:pause; 1560:resume; 2200:pause; 2230:resume; 2600:back; 3000:pause; 3100:resume" --poke "5:AppMain::g_playerState+0x3c=0x31c/4"
+arabic           --frames 2500 --touch player --first 330 --seed 11 --language ar --country AE --poke "5:AppMain::g_playerState+0x3c=0x31c/4; 5:AppMain::g_playerState+0x1c=123456/4"
+japanese         --frames 2500 --touch player --first 330 --seed 12 --language ja --country JP --poke "5:AppMain::g_playerState+0x3c=0x31c/4; 5:AppMain::g_playerState+0x1c=123456/4"
+chinese          --frames 2500 --touch player --first 330 --seed 13 --language zh --country TW --poke "5:AppMain::g_playerState+0x3c=0x31c/4"
+turkish          --frames 2500 --touch player --first 330 --seed 14 --language tr --country TR --poke "5:AppMain::g_playerState+0x3c=0x31c/4"
+christmas        --frames 3000 --touch player --first 330 --seed 15 --date 1450600000 --poke "5:AppMain::g_playerState+0x3c=0x31c/4"
+valentine        --frames 3000 --touch player --first 330 --seed 16 --date 1455400000 --poke "5:AppMain::g_playerState+0x3c=0x31c/4"
+small-screen     --frames 2500 --touch player --first 330 --seed 17 --size 480x320 --extensions "" --poke "5:AppMain::g_playerState+0x3c=0x31c/4"
+large-screen     --frames 2500 --touch player --first 330 --seed 18 --size 2560x1440 --poke "5:AppMain::g_playerState+0x3c=0x31c/4"

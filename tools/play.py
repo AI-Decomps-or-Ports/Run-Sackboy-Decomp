@@ -11,6 +11,7 @@ thread runs only while the first one waits. The archives are not part of this re
 
 usage: tools/play.py folder [--frames 600] [--touch script | --touch player [--seed 1]] [--android43] [--language en] [--country US] [--size 1280x720]
                      [--friends] [--saves folder] [--poke changes] [--reached file] [--only original|ours] [--logs folder]
+       tools/play.py folder --script name    a run from tools/play-scripts.txt
        tools/play.py --reached file      which functions no run with this file has reached
   folder    holds main.25.com.playstation.runsackboyrun.obb and patch.42....obb
   --touch   what the player does, by frame: "300:tap 640,360; 400:swipe 600,400 600,100; 500:down 10,10; 510:up; 520:back;
@@ -24,6 +25,7 @@ import math
 import os
 import random
 import re
+import shlex
 import shutil
 import struct
 import sys
@@ -1383,7 +1385,26 @@ def main():
     parser.add_argument("--only", choices=list(LIBRARIES))
     parser.add_argument("--logs", help="where to put the two lists of calls (outside the repository)")
     parser.add_argument("--progress", action="store_true")
+    parser.add_argument("--script", help="a run from tools/play-scripts.txt, or all of them, one after the other")
     options = parser.parse_args()
+    if options.script:
+        return scripts(parser, options)
+    return compare(options)
+
+
+def scripts(parser, options):
+    """Runs from the list. Options from the command line that aren't in the list still count."""
+    result = 0
+    for line in open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "play-scripts.txt")):
+        words = shlex.split(line, comments=True)
+        if words and options.script in (words[0], "all"):
+            print("--- " + words[0], flush=True)
+            run = parser.parse_args([options.folder] + words[1:], argparse.Namespace(**dict(vars(options), script=None)))
+            result |= compare(run)
+    return result
+
+
+def compare(options):
     if not options.folder:
         return unreached(options.reached)
     options.pokes = read_pokes(options.poke)
