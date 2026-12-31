@@ -419,7 +419,7 @@ void FrontEnd::TriggerPrizeOn(ChestReward reward) {
     prizeAnims[prize].to.ticks = 0;
     prizeAnims[prize].SetClip(clip, false);
     prizeData[prize].clips[clip].loops = false;
-    prizeState = 0;
+    prizeTime = 0.0f;
 }
 
 void FrontEnd::TriggerChestOpen(ChestAwardType) {
@@ -467,4 +467,49 @@ void FrontEnd::TriggerChestOff() {
         confettiOn[i] = false;
     sprayOn = false;
     confettiStarted = false;
+}
+
+/** Draws the chest and all that comes out of it. */
+void FrontEnd::RenderChest(u32 pass) {
+    if (!chestModel)
+        return;
+    if (chest == CHEST_0)
+        AppMain::SetModelMatrix(Matrix44::Translation(FVec3(0.38f, 0.0f, 0.0f)), 0.05f);
+    else
+        AppMain::SetModelMatrix(Matrix44::Translation(FVec3(0.275f, 0.0f, 0.0f)), 0.05f);
+    chestAnims[chest].Render(chestModel, chestData[chest], pass, ~0u);
+    if (godraysShown && !sprayOn) {
+        AppMain::SetModelMatrix(Matrix44::Translation(FVec3(-0.2f, 0.0f, 0.0f)), 0.05f);
+        godraysAnim.Render(godraysShown, godraysData, pass, ~0u);
+    }
+    if (confettiOn[1]) {
+        AppMain::SetModelMatrix(Matrix44::Translation(FVec3(-1.75f, 2.0f, 1.2f)), 0.05f);
+        confettiAnims[1].Render(confettiModels[1], confettiData[1], pass, ~0u);
+        AppMain::SetModelMatrix(Matrix44::Translation(FVec3(0.25f, 2.0f, 1.2f)), 0.05f);
+        confettiAnims[1].Render(confettiModels[1], confettiData[1], pass, ~0u);
+    }
+    AppMain::SetModelMatrix(Matrix44::Translation(FVec3(0.275f, 0.0f, 0.0f)), 0.05f);
+    if (confettiOn[0])
+        confettiAnims[0].Render(confettiModels[0], confettiData[0], pass, ~0u);
+    if (sprayOn)
+        sprayAnim.Render(sprayModel, sprayData, pass, ~0u);
+    if (fireworksOn)
+        fireworksAnim.Render(fireworksModel, fireworksData, pass, ~0u);
+    if (prizeModel) {
+        FVec3 position(0.275f, 0.0f, 0.0f);
+        position.y += sinf(prizeTime * 4.0f) * 0.05f + 0.2f;
+        AppMain::SetModelMatrix(Matrix44::Translation(position), 0.05f);
+        prizeAnims[prize].Render(prizeModel, prizeData[prize], pass, ~0u);
+    }
+}
+
+/** Draws what throws a shadow. */
+void FrontEnd::RenderFrameShadowBuffer() {
+    int hat = player->unknown4;
+    AppMain::SetModelMatrix(Matrix44::RotationZ(config.podRotate * (3.14159265f / 180.0f)) * Matrix44::Translation(config.podPosition), 0.05f);
+    AppMain::SetModelMatrix(Matrix44::Translation(FVec3(0.0f, 0.0f, 0.0f)), 0.05f);
+    u32 meshMask = 1 | 1 << hat;
+    for (int part = 0; part < 3; part++)
+        player->anim.Render(Player::m_costumeData[part].model, Player::m_costumeData[part].anim, 1, meshMask);
+    RenderChest(1);
 }

@@ -105,7 +105,7 @@ public:
     AnimBlend prizeAnims[7];     /* 0x5f04 */
     AnimData prizeData[7];       /* 0x6038 */
     int prize;                   /* 0x8cbc, ChestReward */
-    int prizeState;              /* 0x8cc0 */
+    float prizeTime;             /* 0x8cc0: seconds it has been shown */
     GenericModel* godraysModel;  /* 0x8cc4 */
     GenericModel* godraysShown;  /* 0x8cc8: the same model while it is on the screen, or null */
     AnimBlend godraysAnim;       /* 0x8ccc */

@@ -44,7 +44,8 @@ struct CostumeData {
 class Player {
 public:
     int unknown0;
-    UNKNOWN(0x4, 0xc);
+    int unknown4;                /* 0x4: chooses which meshes of the costume are drawn; probably the size of the head part or a hat */
+    UNKNOWN(0x8, 0xc);
     Texture* shieldFxTexture;    /* 0xc */
     Texture* shieldUvTexture;    /* 0x10 */
     AnimBlend spawnAnim;         /* 0x14 */
