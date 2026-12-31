@@ -1,4 +1,5 @@
 #pragma once
+#include <arm_neon.h>
 #include <math.h>
 
 
@@ -58,18 +59,53 @@ inline FVec2 Rotate(const FVec2& v, float angle) {
     float c = cosf(angle);
     return FVec2(v.x * c - v.y * s, v.x * s + v.y * c);
 }
+/** A row of a matrix as one NEON register. It may lie at any float. */
+struct __attribute__((packed, aligned(4))) Row4 {
+    float32x4_t v;
+};
+
+/** Rows of a matrix; a point is a row vector to the left of it. */
 struct Matrix44 {
     float m[4][4];
 
-    static Matrix44 Translation(const FVec3& position) {
+    Row4& Row(int i) { return *(Row4*)m[i]; }
+    const Row4& Row(int i) const { return *(const Row4*)m[i]; }
+
+    static Matrix44 Identity() {
         Matrix44 r;
-        r.m[0][0] = 1.0f; r.m[0][1] = 0.0f; r.m[0][2] = 0.0f; r.m[0][3] = 0.0f;
-        r.m[1][0] = 0.0f; r.m[1][1] = 1.0f; r.m[1][2] = 0.0f; r.m[1][3] = 0.0f;
-        r.m[2][0] = 0.0f; r.m[2][1] = 0.0f; r.m[2][2] = 1.0f; r.m[2][3] = 0.0f;
-        r.m[3][0] = position.x; r.m[3][1] = position.y; r.m[3][2] = position.z; r.m[3][3] = 1.0f;
+        r.Row(0).v = (float32x4_t){1.0f, 0.0f, 0.0f, 0.0f};
+        r.Row(1).v = (float32x4_t){0.0f, 1.0f, 0.0f, 0.0f};
+        r.Row(2).v = (float32x4_t){0.0f, 0.0f, 1.0f, 0.0f};
+        r.Row(3).v = (float32x4_t){0.0f, 0.0f, 0.0f, 1.0f};
+        return r;
+    }
+    static Matrix44 Translation(FVec3 position) {
+        Matrix44 r;
+        r.Row(0).v = (float32x4_t){1.0f, 0.0f, 0.0f, 0.0f};
+        r.Row(1).v = (float32x4_t){0.0f, 1.0f, 0.0f, 0.0f};
+        r.Row(2).v = (float32x4_t){0.0f, 0.0f, 1.0f, 0.0f};
+        r.Row(3).v = (float32x4_t){position.x, position.y, position.z, 1.0f};
+        return r;
+    }
+    static Matrix44 RotationZ(float radians) {
+        float s = sinf(radians);
+        float c = cosf(radians);
+        Matrix44 r;
+        r.Row(0).v = (float32x4_t){c, s, 0.0f, 0.0f};
+        r.Row(1).v = (float32x4_t){-s, c, 0.0f, 0.0f};
+        r.Row(2).v = (float32x4_t){0.0f, 0.0f, 1.0f, 0.0f};
+        r.Row(3).v = (float32x4_t){0.0f, 0.0f, 0.0f, 1.0f};
         return r;
     }
 };
+inline Matrix44 operator*(const Matrix44& a, const Matrix44& b) {
+    Matrix44 r;
+    for (int i = 0; i < 4; i++)
+        r.Row(i).v = vaddq_f32(vaddq_f32(vaddq_f32(vmulq_n_f32(b.Row(0).v, a.m[i][0]), vmulq_n_f32(b.Row(1).v, a.m[i][1])),
+                                       vmulq_n_f32(b.Row(2).v, a.m[i][2])),
+                             vmulq_n_f32(b.Row(3).v, a.m[i][3]));
+    return r;
+}
 
 /** Bytes of a class that no matched function has explained yet. */
 #define UNKNOWN(from, to) char unknown_##from[to - from]

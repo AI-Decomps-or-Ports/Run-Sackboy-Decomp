@@ -231,6 +231,7 @@ bool GetEnableOffscreenRender();
 bool GetCreditsActive();
 bool GetTutorialActive();
 bool GetGameRunning();
+float GetLogicalWidth();
 bool GetGodModeEnabled();
 bool GetSpecialActive(int special);
 int GetUpdateHandler();

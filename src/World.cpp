@@ -480,12 +480,14 @@ void World::RenderConfetti() {
     glDisable(GL_CULL_FACE);
     int frameCount = confettiModel->meshes->frameCount;
     for (int i = 0; i < 4; i++) {
-        if (confettiFrames[i] >= 0) {
-            int frame = confettiFrames[i] >> 2;
-            if (frame < frameCount && frame + 1 < frameCount) {
+        int ticks = confettiFrames[i];
+        if (ticks >= 0) {
+            int frame = ticks >> 2;
+            int next = 1 + (ticks >> 2);
+            if (frame < frameCount && next < frameCount) {
                 AppMain::SetModelMatrix(Matrix44::Translation(confettiPositions[i]), 1.0f / 16.0f);
-                confettiModel->RenderModelBlend(PROGRAM_OF_MESH, 0xff, 0, frame, frame + 1,
-                                                (float)(confettiFrames[i] & 3) * 0.25f, 0xffffffff);
+                confettiModel->RenderModelBlend(PROGRAM_OF_MESH, 0xff, 0, frame, next, (float)(ticks & 3) * 0.25f,
+                                                0xffffffff);
             }
         }
     }

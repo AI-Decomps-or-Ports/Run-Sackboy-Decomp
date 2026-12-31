@@ -354,17 +354,12 @@ bool Player::LoadCostumePart(CostumePart part, int costume, AnimSet set) {
     if (set == ANIM_SET_FRONTEND)
         folder = "Models/Sackboy/frontend/costume";
     static char path[128];
-    switch (part) {
-    case COSTUME_HEAD:
+    if (part == COSTUME_HEAD)
         sprintf(path, "%s%d/head/model", folder, costume);
-        break;
-    case COSTUME_BODY:
+    if (part == COSTUME_BODY)
         sprintf(path, "%s%d/body/model", folder, costume);
-        break;
-    case COSTUME_LEGS:
+    if (part == COSTUME_LEGS)
         sprintf(path, "%s%d/legs/model", folder, costume);
-        break;
-    }
     m_costumeData[part].model =
         Resource::LoadModel(path, false, true, AppMain::GetEnableOffscreenRender(), AsyncFile::PRIORITY_0);
     LoadAnimClip(m_costumeData[part].anim, path, AsyncFile::PRIORITY_0);
@@ -390,17 +385,12 @@ bool Player::LoadCostumePartAsync(CostumePart part, int costume, AnimSet set) {
     if (set == ANIM_SET_FRONTEND)
         folder = "Models/Sackboy/frontend/costume";
     static char path[128];
-    switch (part) {
-    case COSTUME_HEAD:
+    if (part == COSTUME_HEAD)
         sprintf(path, "%s%d/head/model", folder, costume);
-        break;
-    case COSTUME_BODY:
+    if (part == COSTUME_BODY)
         sprintf(path, "%s%d/body/model", folder, costume);
-        break;
-    case COSTUME_LEGS:
+    if (part == COSTUME_LEGS)
         sprintf(path, "%s%d/legs/model", folder, costume);
-        break;
-    }
     m_costumeDataAsync[part].model =
         Resource::LoadModel(path, false, true, AppMain::GetEnableOffscreenRender(), AsyncFile::PRIORITY_1);
     m_costumeDataAsync[part].request = LoadAnimClip(m_costumeDataAsync[part].anim, path, AsyncFile::PRIORITY_1);

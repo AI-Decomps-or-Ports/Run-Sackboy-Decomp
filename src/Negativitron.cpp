@@ -69,3 +69,40 @@ void Player::NegativitronRandomRoar(float deltaTime) {
         }
     }
 }
+
+/** The solid parts of him. In the intro sparks come from his hand while it is near the ground. */
+void Player::RenderNegativitron() {
+    if (data.negativitronState == NEGATIVITRON_INTRO)
+        return;
+    Matrix44 matrix;
+    if (data.negativitronState == 1) {
+        if (!AppMain::GetGame()->introScreenActive) {
+            matrix = Matrix44::Identity();
+            AppMain::SetModelMatrix(matrix, 0.05f);
+            FVec3 hand = negativitronAnim.GetCurrentTrans(data.negativitronData, data.sparksBone) * 0.05f;
+            if (hand.y < 0.15f)
+                AppMain::GetGame()->world->AddSpark(5, hand);
+        }
+    } else {
+        matrix = Matrix44::Translation(FVec3(data.negativitronX * AppMain::GetLogicalWidth() / 1136.0f,
+                                             data.negativitronY + sackboy.halfHeight, negativitron.zDepth));
+        AppMain::SetModelMatrix(Matrix44::RotationZ(data.unknown17f0 * (3.14159f / 180.0f)) * matrix, 0.05f);
+    }
+    negativitronAnim.Render(data.negativitronModel, data.negativitronData, 1, 0xffffffff);
+}
+
+/** The see-through parts of him. */
+void Player::RenderAlphaNegativitron() {
+    if (data.negativitronState == NEGATIVITRON_INTRO)
+        return;
+    Matrix44 matrix;
+    if (data.negativitronState == 1) {
+        matrix = Matrix44::Identity();
+        AppMain::SetModelMatrix(matrix, 0.05f);
+    } else {
+        matrix = Matrix44::Translation(FVec3(data.negativitronX * AppMain::GetLogicalWidth() / 1136.0f,
+                                             data.negativitronY + sackboy.halfHeight, negativitron.zDepth));
+        AppMain::SetModelMatrix(Matrix44::RotationZ(data.unknown17f0 * (3.14159f / 180.0f)) * matrix, 0.05f);
+    }
+    negativitronAnim.Render(data.negativitronModel, data.negativitronData, 6, 0xffffffff);
+}

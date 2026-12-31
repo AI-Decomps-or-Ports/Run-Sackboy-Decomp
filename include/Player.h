@@ -174,7 +174,7 @@ public:
         float negativitronSpeed;     /* 0x1158 */
         UNKNOWN(0x115c, 0x1160);
         float negativitronX;         /* 0x1160: from Sackboy */
-        UNKNOWN(0x1164, 0x1168);
+        float negativitronY;         /* 0x1164 */
         float negativitronAudioTime; /* 0x1168: seconds since it last could roar */
         float negativitronGooTime;   /* 0x116c: seconds in goo before he speeds up */
         UNKNOWN(0x1170, 0x1174);
