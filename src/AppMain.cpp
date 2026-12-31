@@ -71,18 +71,120 @@ void Render3D(bool renderScreen);
 void SetCullFace();
 void SetDefaultLights();
 int GetTransitionTicks();
-extern Vectormath::Aos::Matrix4 g_worldviewproj, g_projectviewproj, g_world;
-extern PrimitiveBuffer* g_pPrimBufferCopy;
-extern Texture *g_pParticleTex, *g_pHudTex0, *g_pRefractTex, *g_pLoadingBackTex, *g_pSplashTex;
-extern float g_nearZ, g_farZ;
-extern FVec3 g_lightdir, g_extrudedir;
-extern Vectormath::Aos::Matrix4 g_shadowBias;
-extern u32 g_frameOutCounter;
-extern int g_loadTip;
 
-/* The camera: from the level to the camera, and from there to the screen. The last one is what FrustumClip looks at. */
+/** From -1..1 on the shadow map's screen to 0..1 in its picture, and a little nearer to the light. */
+static inline Vectormath::Aos::Matrix4 MakeShadowBias() {
+    Vectormath::Aos::Matrix4 r;
+    r.rows[0] = Vectormath::Aos::Vector4(0.5f, 0.0f, 0.0f, 0.0f);
+    r.rows[1] = Vectormath::Aos::Vector4(0.0f, 0.5f, 0.0f, 0.0f);
+    r.rows[2] = Vectormath::Aos::Vector4(0.0f, 0.0f, 0.5f, 0.0f);
+    r.rows[3] = Vectormath::Aos::Vector4(0.5f, 0.5f, 0.495f, 1.0f);
+    return r;
+}
+
+/* The app's variables, in the order of the original. */
+bool g_bBackCanQuit = true;
+bool g_bRender2d = true;
+float g_musicVolume = 1.0f;
+bool g_sfxOn = true;
+int g_trueTypeFontSize[FONT_COUNT] = {32, 32, 16};
+float g_fovY = 55.0f;
+float g_nearZ = 0.1f, g_farZ = 22.0f;
+float g_reflectAlpha = 1.0f;
+float g_resolutionScalar = 1.0f, g_resolutionScalarRecip = 1.0f;
+bool m_EnableIAPChecking = true;
+float g_shadowHalfX = 15.0f, g_shadowHalfY = 15.0f;
+
+/* What the shop sold for real money, by the names in Google's store. */
+#define PRODUCT(name) "com.playstation.runsackboyrun." name
+const char* kProductBubblePack1String = PRODUCT("bubblepack1");
+const char* kProductBubblePack2String = PRODUCT("bubblepack2");
+const char* kProductBubblePack3String = PRODUCT("bubblepack3");
+const char* kProductBubblePack4String = PRODUCT("bubblepack4");
+const char* kProductBubblePack5String = PRODUCT("bubblepack5");
+const char* kProductBubblePack6String = PRODUCT("bubblepack6");
+const char* kProductBubblePackSaleString = PRODUCT("bubblepacksale");
+const char* kProductHeartPack1String = PRODUCT("heartpack1");
+const char* kProductHeartPack2String = PRODUCT("heartpack2");
+const char* kProductHeartPack3String = PRODUCT("heartpack3");
+const char* kProductHeartPack4String = PRODUCT("heartpack4");
+const char* kProductHeartPack5String = PRODUCT("heartpack5");
+const char* kProductHeartPack6String = PRODUCT("heartpack6");
+const char* kProductDoubleBubbleString = PRODUCT("doublebubbles");
+const char* kProductStickerChance = PRODUCT("stickerchance");
+const char* kProductFreeBost = PRODUCT("freeboost");
+const char* kProductAutoShield = PRODUCT("autoshield");
+const char* kProductBumperpack = PRODUCT("bumperpack");
+const char* kProductMegaPack = PRODUCT("megapack");
+const char* kProductCostumeSantaClaus = PRODUCT("santaclaus");
+
+bool g_bBackPressed;
+bool g_bGodMode, g_bMaxSpeed, g_bHalfSpeed, g_bBoostUp, g_bUsedHeart;
+bool g_bIsTouching, g_bWasTouching;
+bool g_bHaveEntered;
+Screen *g_pCurrentScreen, *g_pPendingScreen;
+bool g_bScreenChangeRequested;
+void* g_pSession;                /* never used */
+ToolTipManager g_ToolTipManager;
+FrontEnd* g_pFrontEnd;
+Game* g_pGame;
+StickerBook* g_pStickerBook;
+GenericModel* g_pLocator;
+Menu::Poppit* g_pPoppit;
+Menu::NagPage* g_pNagPage;
+Tether* g_pTether;
+Texture* g_pTetherTex;
+int g_initStep, g_loadStep;
+bool g_bLoaded, g_bInitialised, g_bResourceReady, g_bAbortFlag;
+bool g_bCanShowAdvert;
+float g_timeSinceAdvert;
+int g_advertPurchaseCheck;
+bool g_bAttemptPause;
+int g_ShopArea;
+const char* g_nagProduct;
+int g_loadTip;
+u32 g_VoucherIdx;
+u64 g_splashTimeRef;
+u32 g_ticks;
+PlayerState g_playerState;
+
+ParamTable g_paramTable;
+bool g_bIsGLES2;
+bool g_bFirstFrame;              /* never used */
+Texture *g_pCopyBuffer, *g_pFrameBuffer, *g_pShadowBuffer;
+Texture *g_pSplashTex, *g_pRefractTex, *g_pLoadingTex, *g_pLoadingBackTex, *g_pCubeMapTex;
+Texture *g_pHudTex0, *g_pHudTex1, *g_pFeTex, *g_pStickerTex;    /* the second one is never used */
+PrimitiveBuffer *g_pPrimBuffer, *g_pPrimBufferCopy;
+Font* g_pFont[FONT_COUNT];
+FreeTypeFont* g_pTrueTypeFont[FONT_COUNT];
+Particle::Manager* g_pParticle;
+Texture* g_pParticleTex;
+
+/* The camera: from the level to the camera, and from there to the screen. g_clipviewproj is what FrustumClip looks at. */
+Vectormath::Aos::Matrix4 g_world, g_view, g_proj, g_projectviewproj, g_viewproj, g_worldviewproj;
 Matrix44 g_clipviewproj;
-Vectormath::Aos::Matrix4 g_view, g_viewproj, g_proj, g_projectviewproj;
+Vectormath::Aos::Matrix4 g_lightViewProj, g_shadowViewProj;
+bool g_bReversed, g_bShadowPass;
+FVec3 g_lightdir = Normalise(FVec3(-1.0f, 2.0f, -1.0f));
+FVec3 g_extrudedir = g_lightdir * -5.0f;
+FVec3 g_lightcol(1.2f, 1.2f, 1.2f);
+FVec3 g_ambientcol(0.6f, 0.6f, 0.6f);
+FVec3 g_whitecol(1.0f, 1.0f, 1.0f), g_blackcol(0.0f, 0.0f, 0.0f);  /* never used */
+FVec3 g_eyePos(0.0f, 10.0f, 35.0f);
+FVec3 g_eyeDir(0.0f, 0.0f, 1.0f);
+float g_cameraWobble;
+float g_particleScrollX;
+FVec3 g_focusPos;
+FVec3 g_cameraPos(0.0f, 10.0f, 30.0f);
+FVec3 g_cameraUp(0.0f, 1.0f, 0.0f);
+FrustumClip g_frustumClip;
+float g_whiteOut;
+Analytics g_analytics;
+u32 g_frameOutCounter;
+bool g_bPerformanceWarning, g_bPerformanceWarningTripped;
+int m_stickerBoostPropIndex;
+Vectormath::Aos::Matrix4 g_shadowBias = MakeShadowBias();
+float g_frameDeltaTime;
 
 /* In the original these were static variables of this file; they stand together with the colours of the pages. */
 using Menu::g_menuColours;
@@ -1292,7 +1394,7 @@ void Release() {
     AudioManager::g_audioManager.Release();
     DELETE(g_pPrimBuffer)
     DELETE(g_pPrimBufferCopy)
-    for (int i = 0; i < 29; i++)
+    for (int i = 0; i < FONT_COUNT; i++)
         DELETE(g_pFont[i])
     DELETE(g_pParticle)
     DELETE(g_pParticleTex)

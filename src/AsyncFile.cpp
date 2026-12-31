@@ -10,6 +10,16 @@
 namespace Resource { Pak::Archive* FindArchiveForFile(const char* path); }
 
 namespace AsyncFile {
+int g_pendingCurrent = -1;
+u32 g_preCachedFileCount;
+PreCachedFile g_preCachedFile[32];
+QueueItem g_queue[256];
+volatile int g_pendingCount, g_pendingCountMax;
+volatile int g_currentQueuePos, g_nextQueuePos;
+pthread_mutex_t g_mutex;
+pthread_t g_threadId;
+volatile bool g_bInitialised, g_bShutdownPending, g_bShutdownComplete;
+
 int pthread_sleep(int turns) {
     for (; turns; turns--)
         sched_yield();

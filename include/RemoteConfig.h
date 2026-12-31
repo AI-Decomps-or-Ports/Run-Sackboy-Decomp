@@ -40,6 +40,7 @@ public:
     char* data;              /* 0x40 */
     u32 userId;              /* 0x44: a random number that decides whether the player is in the experiment */
 
+    RemoteConfig() { memset(this, 0, sizeof(RemoteConfig)); }
     ~RemoteConfig();
 
     void Release() {
