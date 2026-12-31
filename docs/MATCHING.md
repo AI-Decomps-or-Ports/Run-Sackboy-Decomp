@@ -11,6 +11,8 @@ What has been learned about how the original was written and compiled. Add to th
 | `tools/vtable.py '<regex>'` | The virtual functions of a class, in order |
 | `tools/verify.py` | Build and compare everything |
 | `tools/verify.py --no-build --diff '<regex>'` | What still differs |
+| `tools/file_map.py [--check]` | Which source file of the original each function was in, and what is elsewhere here |
+| `tools/sort_functions.py src/X.cpp` | Puts the functions of a file in the original's order |
 
 ## Patterns
 
@@ -61,6 +63,11 @@ What has been learned about how the original was written and compiled. Add to th
 - **Loop unswitching has a budget for the whole source file.** The original compiled `AppMain.cpp` and all menu pages as
   one file, so the later functions there have loops with a constant condition left inside, which the compiler moves out
   in our smaller files. `-mllvm -loop-unswitch-threshold=0` on such a file gives the original's form.
+  The budget is 100 and each duplicated loop takes its size away. It can also be used up in part:
+  `World::PropExistsInQueue` matches when 25 to 66 are left at that point (and `Prefab::FindProp` is one loop with the
+  test of `visibleOnly` inside, which compares the type as a `u16`). So another function of World.cpp has a loop that the
+  compiler duplicated, and ours has that loop written twice or in another form. To test a function, try limits from 15 to
+  90 with that option.
 - **`if (!call())`** gives `cmp #0; beq`, `if (call() == true)` gives `cmp #1; bne`. `cmp #0` on a flag right after branches
   join means that the variable is an `int`, not a `bool`.
 - **`!found && count < 4` and `count < 4 && !found`** come out differently (`eor #1; tst #1` against `tst; addeq`): try
@@ -111,3 +118,102 @@ What has been learned about how the original was written and compiled. Add to th
 `Java_com_playstation_companionutil_CompanionUtilTokenUtil_sceConvert` (0x1c5ec0) and `..._sceInvert` (0x1c60d4) are not part of
 this project. They belong to Sony's library for the companion login, not to the game, and contain a secret key of that login.
 Writing them down would publish the key. Nothing in the library calls them; only Java could. Please don't add them.
+
+## Source files of the original
+
+The linker puts the functions of one source file next to each other: first its normal functions, in the order of the
+source, then its inline functions (weak symbols), but only those that no earlier file has brought already. So a normal
+function after an inline one starts a new file. More signs: all private variables of a file are in one block per section,
+start-up functions and data follow the same order, a file with vector constants starts at a multiple of 16, and the files
+of a folder are in alphabetical order (the folders: common, game, Android, engine).
+
+`tools/file_map.py` holds the table, `tools/file_map.py --check` lists what stands in another file or in another order here.
+The names are ours: they come from the classes and from the alphabet.
+
+| Addresses | File | Border | Notes |
+| --- | --- | --- | --- |
+| 04a44c-04c5ec | AsyncFile | certain | Pak::* are inline functions that it brings |
+| 04c5ec-04cd50 | BezierMesh | certain |  |
+| 04cd50-04ed44 | FreeTypeFont | certain | brings `UTF8toUTF32` as an inline function |
+| 04ed44-04f480 | FreeTypeFormat | certain |  |
+| 04f480-10b958 | (FreeType and libjpeg) | certain |  |
+| 10b958-10c718 | GetLoc | certain | our Locale.cpp; the name fits the alphabet better |
+| 10c718-10ca58 | JPG | certain |  |
+| 10ca58-10cfac | RemoteConfig | certain |  |
+| 10cfac-10d5f0 | Ribbon | likely |  |
+| 10d5f0-10d93c | VeryRandom | certain |  |
+| 10d93c-10e410 | DailyPlayTime | certain | brings `PlayerState::SaveState` |
+| 10e410-10e744 | Analytics | certain |  |
+| 10e744-10e8f0 | AudioFX | likely |  |
+| 10e8f0-115c70 | FrontEnd | certain | brings the functions of AnimBlend, GenericModel and SerialiseObject |
+| 115c70-17e7e0 | AppMain | certain | brings all menu pages, PlayerState, `Matrix44::LookAt`; see below |
+| 17e7e0-184394 | Game | certain | brings `ResetTutorialValues` and `PlayerState::SetMissionStat(int, float)` |
+| 184394-1843d8 | GameCamera | certain |  |
+| 1843d8-1866c0 | GameConfig | likely |  |
+| 1866c0-186990 | GameMission | certain | only `Game::UpdateMission` |
+| 186990-18730c | IntroStickers | certain |  |
+| 18730c-188070 | Leaderboard | likely |  |
+| 188070-188e00 | LeaderboardMain | certain |  |
+| 188e00-189080 | LeaderboardManager | certain |  |
+| 189080-18aa70 | Negativitron | likely | members of Player |
+| 18aa70-18b8c0 | Parallax | certain |  |
+| 18b8c0-198e60 | Player | certain |  |
+| 198e60-1992a0 | PlayerAnim | certain | our AnimClip.cpp; it stands between Player and Prefab |
+| 1992a0-19c2c0 | Prefab | certain |  |
+| 19c2c0-1a0860 | PrefabProps | certain |  |
+| 1a0860-1a1fb0 | PrefabRender | certain | brings `Matrix44::PointYAt` |
+| 1a1fb0-1a21c0 | StickerBook | certain |  |
+| 1a21c0-1a2c10 | Tether | certain |  |
+| 1a2c10-1a354c | ToolTipManager | likely |  |
+| 1a354c-1a3fc0 | VoucherServiceURL | likely |  |
+| 1a3fc0-1aff50 | World | certain |  |
+| 1aff50-1b1b94 | Audio (OpenSL) | certain |  |
+| 1b1b94-1b4080 | Jni | certain |  |
+| 1b4080-1baa54 | AndroidMain | certain |  |
+| 1baa54-1beed0 | (zlib's minizip) | certain |  |
+| 1beed0-1c0650 | android_native_app_glue | certain |  |
+| 1c0650-1c1538 | nv_dds | likely | NVIDIA's sample library |
+| 1c1538-1c18f0 | nv_apk | likely | NVIDIA's sample library |
+| 1c18f0-1c19a0 | Obb | likely |  |
+| 1c19a0-1c5ec0 | Resource | certain | brings `GenericModel::Init` and `Pak::Archive` |
+| 1c5ec0-1c628c | CompanionUtil | certain | C and JNI code |
+| 1c628c-1c6524 | Font | likely |  |
+| 1c6524-1c78ec | GenericMesh | likely |  |
+| 1c78ec-1cb888 | Particle | certain |  |
+| 1cb888-1cc108 | PostEffects | certain |  |
+| 1cc108-1d03f8 | PrimitiveBuffer | likely |  |
+| 1d03f8-1d0da8 | Profile | certain | `CpuProfile` |
+| 1d0da8-1d14bc | Program | certain | joined with Shaders, two functions of Shaders stop matching |
+| 1d14bc-1d1d70 | Shaders | certain |  |
+| 1d1d70-1d35fc | Texture | certain |  |
+| 1d35fc-1d3f4c | VertexBuffer | likely | our BufferObject.cpp |
+| 1d3f4c-1d73a0 | Hud | likely |  |
+| 1d73a0-1db608 | Menu | likely |  |
+| 1db608-1dba34 | Transition | likely |  |
+
+What follows from this:
+
+- **All menu pages were compiled in AppMain.cpp**, as classes in headers with the functions inside the class. The proof:
+  their colours are private variables in AppMain's block (0x2419f0), next to the variables of the special stickers, the
+  loading picture, the save symbol and the text of `GetCantAffordNeedBubblesString`. That is why small functions of AppMain
+  are inlined in the pages, why loops there are not duplicated (see loop unswitching), and why arguments that a page
+  function doesn't use are still passed (the compiler drops them for normal functions, not for inline ones).
+- **The colours are objects with a constructor** (`static Colour COLOUR_BLUE(51, 166, 253);`), not numbers: unused ones
+  would be gone otherwise. A copy of such an object is a small memcpy, as in `SetWidgetColour`.
+- **AppMain.cpp shares its variables with the pages.** Here `MenuColours` stands for the block. In the original they are
+  separate private variables. Tried in a scratch copy with all pages in one file (the colours as objects, the
+  functions of AppMain.cpp in the original order by `tools/sort_functions.py`), the whole block comes out right, with one
+  exception: the variables for the sticker groups and the save symbol have to be used earlier in the file than their
+  functions stand (the original mentioned them there, probably in code that did nothing). What is still open and matched there:
+  - `SetReflectParams`: only with separate variables, because the mark "already set" of its static `s_recipScreen` lies
+    in the same block;
+  - `TouchTestRect` and `TouchGetDragDelta`: AppMain.cpp without loop unswitching, like the menu pages; nothing is lost;
+  - `Menu::Main::Main`: the compiler has to see the constructor of the real `Shoppit` in the same file (then it calls the
+    symbol ending in C2 instead of C1).
+- **Menu.cpp is a file of its own** in the engine folder, so it doesn't need the menu pages' setting for loop unswitching.
+- **The keyword `inline` was used rarely.** The compiler inlines functions with the keyword up to a cost of 325, others up
+  to 275, also when they are inside a class. With a limit of 275 for all, only seven functions stop matching:
+  `FrontEnd::RenderFrame3D`, `World::RenderShadowBuffer`, `FreeTypeFont::RenderWithCache` and `GetMetrics`,
+  `GameConfig::LoadCache`, `PlayerState::LoadState` and `SaveState`.
+- Sorting the functions of the other files changes nothing. Joining files that the map keeps apart makes functions stop
+  matching: Program with Shaders, Prefab with PrefabProps, Player with Negativitron.

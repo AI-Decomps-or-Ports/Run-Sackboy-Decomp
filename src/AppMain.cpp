@@ -68,6 +68,8 @@ void EndTransition();
 void UpdateTransition();
 void RenderTransition(PrimitiveBuffer* buffer);
 void Render3D(bool renderScreen);
+void SetCullFace();
+void SetDefaultLights();
 int GetTransitionTicks();
 extern Vectormath::Aos::Matrix4 g_worldviewproj, g_projectviewproj, g_world;
 extern PrimitiveBuffer* g_pPrimBufferCopy;
@@ -79,8 +81,8 @@ extern u32 g_frameOutCounter;
 extern int g_loadTip;
 
 /* The camera: from the level to the camera, and from there to the screen. The last one is what FrustumClip looks at. */
-Matrix44 g_view, g_clipviewproj;
-Vectormath::Aos::Matrix4 g_viewproj, g_proj, g_projectviewproj;
+Matrix44 g_clipviewproj;
+Vectormath::Aos::Matrix4 g_view, g_viewproj, g_proj, g_projectviewproj;
 
 /* In the original these were static variables of this file; they stand together with the colours of the pages. */
 using Menu::g_menuColours;
@@ -721,7 +723,7 @@ void SetCameraUp(const FVec3& up) { g_cameraUp = up; }
 void SetCameraFov(float fovY) { g_fovY = fovY; }
 void SetCameraWobble(float wobble) { g_cameraWobble = wobble; }
 float GetCameraFov() { return g_fovY; }
-const Matrix44& GetView() { return g_view; }
+const Matrix44& GetView() { return (const Matrix44&)g_view; }
 const Matrix44& GetProj() { return (const Matrix44&)g_proj; }
 const Matrix44& GetViewProj() { return *(const Matrix44*)&g_viewproj; }
 const FVec3& GetEyePos() { return g_eyePos; }
@@ -1407,20 +1409,15 @@ void Render3D(bool renderScreen) {
     g_eyeDir = direction / Length(direction);
     Matrix44 view;
     view.LookAt(g_eyePos, g_focusPos, g_cameraUp);
-    CopyRows(g_view, view);
-    (Matrix44&)g_viewproj = g_view * (roll * (const Matrix44&)g_proj);
-    Matrix44 clip = g_view * (roll * (const Matrix44&)g_proj);
+    CopyRows((Matrix44&)g_view, view);
+    (Matrix44&)g_viewproj = (const Matrix44&)g_view * (roll * (const Matrix44&)g_proj);
+    float blend = 0.0f;
+    Matrix44 clip = (const Matrix44&)g_view * (roll * (const Matrix44&)g_proj);
     CopyRows(g_clipviewproj, clip);
     CopyRows((Matrix44&)g_projectviewproj, clip);
     g_reflectAlpha = 1.0f;
     g_frustumClip.Init(g_clipviewproj);
-    if (g_pGame) {
-        float ambient = g_pGame->config.ambient;
-        g_ambientcol = FVec3(ambient, ambient, ambient);
-        float diffuse = g_pGame->config.diffuse;
-        g_lightcol = FVec3(diffuse, diffuse, diffuse);
-    }
-    float blend = 0.0f;
+    SetDefaultLights();
     g_paramTable.Set(ParamTable::kViewProj, &g_viewproj);
     g_paramTable.Set(ParamTable::kLightCol, &g_lightcol);
     g_paramTable.Set(ParamTable::kAmbientCol, &g_ambientcol);
@@ -1443,7 +1440,7 @@ void Render3D(bool renderScreen) {
         SetShadowPass(true);
         g_pCurrentScreen->RenderFrameShadowBuffer();
         SetShadowPass(false);
-        glCullFace(g_bReversed ? GL_FRONT : GL_BACK);
+        SetCullFace();
         glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
         g_pShadowBuffer->EndFramebuffer();
     }
@@ -1516,9 +1513,9 @@ void Render3D(bool renderScreen) {
     glEnable(GL_DEPTH_TEST);
     SetModelMatrix(Matrix44::Identity(), 1.0f);
     if (g_pCurrentScreen && g_pCurrentScreen == g_pGame && g_pGame->paused)
-        g_pParticle->Update(0.0f, g_view, 0.0f);
+        g_pParticle->Update(0.0f, (const Matrix44&)g_view, 0.0f);
     else
-        g_pParticle->Update(g_frameDeltaTime, g_view, g_particleScrollX);
+        g_pParticle->Update(g_frameDeltaTime, (const Matrix44&)g_view, g_particleScrollX);
     g_pParticle->Render();
 }
 
