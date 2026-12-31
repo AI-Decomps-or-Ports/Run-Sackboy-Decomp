@@ -1,6 +1,6 @@
 #pragma once
-#include "Engine.h"
-#include "AppMainInline.h"
+#include "VeryRandom.h"
+#include "AppMainBase.h"
 #include "MenuParts.h"
 
 namespace Menu {

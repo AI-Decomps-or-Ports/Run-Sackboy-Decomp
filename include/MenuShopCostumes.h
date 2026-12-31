@@ -141,15 +141,7 @@ struct ShopCostumes : Page {
         AppMain::g_playerState.costumeWorn[2] = costume;
     }
     /** Dresses Sackboy anew and lets the list glide back to where it was. */
-    void RefreshCostume() {
-        if (AppMain::g_pFrontEnd)
-            AppMain::g_pFrontEnd->RefreshCostume();
-        FVec2 scroll = slider->GetScroll();
-        InitLayout(false);
-        savedScroll = slider->GetScroll();
-        scrollBack = true;
-        slider->SetScroll(scroll);
-    }
+    void RefreshCostume();
     void HideBragButton() {
         if (bragButton->flags & WIDGET_VISIBLE) {
             bragButton->SetVisible(false);

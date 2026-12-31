@@ -3,15 +3,12 @@
 #include "MenuMain.h"
 #include "Screen.h"
 #include "SerialiseObject.h"
+#include "ShopKinds.h"
 #include "types.h"
 
 class GenericModel;
 class Parallax;
 class Player;
-enum Chest { CHEST_0 };                 /* which of the two kinds of chest */
-enum ChestAwardType { CHEST_AWARD_0 };
-enum ChestReward { CHEST_REWARD_0 };    /* what comes out of it: one of the seven prize models */
-enum Upgradable { UPGRADE_GLIDER, UPGRADE_MAGNET, UPGRADE_2, UPGRADE_JETPACK, UPGRADE_SHIELD };
 
 /** The main menu, with Sackboy in his pod, the costume changer, the shop and the prize chests. */
 class FrontEnd : public Screen {

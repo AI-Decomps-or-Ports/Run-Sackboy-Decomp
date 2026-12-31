@@ -142,6 +142,7 @@ bool OwnsSantaCostume();
 bool GetCreditsActive();
 bool GetPaused();
 void SetPaused(bool pause);
+float GetPickupTime(int pickup, int level);
 void SetRender2d(bool render2d);
 bool ShowNag(int kind);
 bool IsEnteringTransition();
