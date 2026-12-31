@@ -126,8 +126,8 @@ struct World {
     float cameraHeightTarget;    /* 0xa0 */
     float cameraLead;            /* 0xa4: how far the camera looks ahead of the player */
     float gameStartBlend;        /* 0xa8 */
-    FVec3 gameStartCameraFocus;  /* 0xac */
-    FVec3 gameStartCameraPos;    /* 0xb8 */
+    FVec3 gameStartCameraPos;    /* 0xac */
+    FVec3 gameStartCameraFocus;  /* 0xb8 */
     int currentSlot;             /* 0xc4: slot the player is in, or -1 */
     int theme;                   /* 0xc8: theme the player is in */
     int queueTheme;              /* 0xcc: theme of the next prefab to load */
@@ -286,7 +286,7 @@ struct World {
     bool GetTutorialDashAllowed();
     void ResetTutorial();
     void ResetNegitivitronTutorial();
-    void SetGameStartCamera(const FVec3& focus, const FVec3& position);
+    void SetGameStartCamera(const FVec3& position, const FVec3& focus);
 
     void SetLeaderboardNeedsUpdating();
     void FacebookLogout();

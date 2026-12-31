@@ -541,9 +541,9 @@ void World::ResetTutorial() {
 }
 
 /** Where the camera is before the run starts; it then moves to the player. */
-void World::SetGameStartCamera(const FVec3& focus, const FVec3& position) {
-    gameStartCameraFocus = focus;
+void World::SetGameStartCamera(const FVec3& position, const FVec3& focus) {
     gameStartCameraPos = position;
+    gameStartCameraFocus = focus;
 }
 
 void World::UpdateCameraPickupPause(float deltaTime) {
@@ -763,4 +763,96 @@ World::~World() {
     SafeDelete(buffer2604);
     SafeDelete(buffer2608);
     SafeDelete(buffer2600);
+}
+
+/** Moves the camera: over the start position, behind Sackboy, or closer to him for a moment when he picks something up. */
+void World::UpdateCamera(float deltaTime) {
+    if (unknown2574 >= 1.0f) {
+        static float sway;
+        sway += deltaTime * 20.0f;
+        float x = game->config.cameraPos.x + sinf(sway * (3.14159f / 180.0f)) * 0.4f;
+        float y = game->config.cameraPos.y + cosf(sway * (3.14159f / 180.0f) * 1.6f) * 0.2f;
+        game->camera.position = FVec3(x, y, game->config.cameraPos.z);
+        game->camera.focus = game->config.cameraFocus;
+        game->camera.fovY = game->config.cameraFovY;
+        AppMain::SetShadowSize(10.0f, 8.0f);
+        AppMain::SetLightDirection(FVec3(0.25f, 1.0f, 0.5f), game->config.cameraFocus);
+    } else {
+        FVec3 focus;
+        FVec3 position;
+        if (AppMain::GetGame()->introScreenActive || AppMain::GetGame()->gameStart) {
+            static float sway;
+            sway += deltaTime * 20.0f;
+            float x = sinf(sway * (3.14159f / 180.0f));
+            float y = cosf(sway * (3.14159f / 180.0f) * 1.6f);
+            focus = FVec3(-4.0f, 2.0f, 0.0f);
+            position = focus + FVec3(x * 0.4f, y * 0.2f, 6.0f);
+            game->camera.fovY = game->config.cameraFovY;
+        } else {
+            float blend = player->data.unknownE08 ? 1.0f : themeBlend;
+            float speed = player->data.velocity.x;
+            float distanceMax = game->config.cameraDistRunMax;
+            float distanceFly = game->config.cameraDistFly;
+            float increment = game->config.cameraDistFrameIncrement;
+            if (!AppMain::GetGame()->introScreenActive && !AppMain::GetTutorialActive() && !AppMain::GetCreditsActive())
+                cameraDistanceTarget += increment;
+            if (cameraDistanceTarget > distanceMax)
+                cameraDistanceTarget = distanceMax;
+            float distance = cameraDistanceTarget;
+            if (player->data.pickupTime[PICKUP_JETPACK] > 0.0f)
+                distance = distanceFly;
+            if (player->data.spawnTime > 0.0f)
+                distance = Lerp(cameraDistance, distance, 0.02f);
+            else
+                distance = Lerp(cameraDistance, distance, 0.05f);
+            float lead = blend * speed * 20.0f + 0.0f;
+            cameraDistance = distance;
+
+            float climb = cameraHeightTarget - cameraHeight;
+            float rate = Abs(climb / 1.5f);
+            if (rate > 1.0f)
+                rate = 1.0f;
+            rate = rate * rate;
+            if (rate < 0.0f)
+                rate = 0.0f;
+            cameraHeight += climb * rate * 0.2f;
+
+            if (lead > 1.4f)
+                lead = 1.4f;
+            if (lead < -1.4f)
+                lead = -1.4f;
+            lead = AppMain::GetGame()->introScreenActive ? 2.0f : lead;
+            cameraLead += (lead - cameraLead) * 0.02f;
+            focus = FVec3(cameraLead + 1.25f, cameraHeight * 0.25f + cameraHeightTarget * 0.75f, 0.0f);
+            position = FVec3(cameraLead * -0.5f + 1.25f, focus.y, distance - 5.0f + 5.0f);
+
+            if (pickupPauseTime > 0.0f) {
+                pickupPauseBlend += game->config.cameraPickupPauseSpeed;
+                if (pickupPauseBlend > 1.0f)
+                    pickupPauseBlend = 1.0f;
+            } else {
+                pickupPauseBlend -= game->config.cameraPickupPauseSpeed;
+                if (pickupPauseBlend < 0.0f)
+                    pickupPauseBlend = 0.0f;
+            }
+            position = Lerp(position, FVec3(cameraLead * 0.45f, cameraHeightTarget, game->config.cameraPickupPauseDist),
+                            pickupPauseBlend);
+            focus = Lerp(focus, FVec3(cameraLead * 0.25f, cameraHeightTarget, 0.0f), pickupPauseBlend);
+        }
+        if (AppMain::GetGame()->gameStart) {
+            gameStartBlend += deltaTime;
+            if (gameStartBlend > 1.0f)
+                gameStartBlend = 1.0f;
+        } else {
+            gameStartBlend -= deltaTime;
+            if (gameStartBlend < 0.0f)
+                gameStartBlend = 0.0f;
+        }
+        position = position + (gameStartCameraPos - position) * gameStartBlend;
+        focus = focus + (gameStartCameraFocus - focus) * gameStartBlend;
+        game->camera.position = position;
+        game->camera.focus = focus;
+        AppMain::SetShadowSize(15.0f, 10.0f);
+        AppMain::SetLightDirection(FVec3(0.25f, 1.0f, 0.5f), focus);
+    }
 }
