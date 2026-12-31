@@ -4,13 +4,18 @@ usage: tools/emulate.py REGEX [--runs N] [--seed S] [-v FAILURES] [options below
 "same" proves only the part that was seen: look at "not seen" by hand, or steer the test there with --set.
 
 Memory gets its values when it is first read: pointers, small numbers, floats, bools, depending on how the original reads it,
-often numbers that the function compares with, so that many branches are taken.
+often numbers that the function compares with, so that many branches are taken. In half of the runs (seed 2 and 3 of every 4)
+some words are four small bytes (levels, flags and counters next to each other) and some floats are as large as positions.
+The arguments of sprintf and snprintf are found with their format. When the format is made up too (a text from GetLoc), the
+registers behind it and the stack words written for the call are compared: a register that holds something left over can then
+be a false alarm.
 --set 26dc=0,1a0=1|2.5|x : values of fields of `this` by hex offset, one of them per run (x: made up). `e0a=b1` sets one byte,
   `7c=h-1` two bytes. `dd4>90=0.0` goes through a pointer, `AppMain::GetGame>28=b0` starts from what a function returns.
   `arg3=0.0|x` is the fourth word of the arguments (`this` is the first), `@a300004=1` an address.
   `World::CollideVertical()=1.0|x` is what a function returns, `World::CollideVertical#4=0|43` what it writes to its argument 4,
   and `#4+8` 8 bytes behind that; VCALL#1+8 does it for calls through a table of virtual functions.
 --one SEED --all: one run with every call printed. --havoc 15: calls change 15% of the memory. --limit: basic blocks per run.
+--unmatched: only functions that tools/verify.py found not to match (it must have run before).
 --strings runs the functions of std::string for real, --through REGEX others.
 --cover FILE adds up the code seen by several tests. --replay FILE.pkl runs the failures of the last test again, --nth one of them,
 --watch 1234,5678 prints every write to these addresses."""
@@ -213,6 +218,22 @@ class Plan:
                 if abs(v) < 1e7 and v == v:
                     s.floats += [v, v * 1.01, v * 0.99]
         for n, i in enumerate(L):
+            if i.mnemonic.startswith(("ldrb", "ldrsb")):
+                # a byte that is counted with or used as an index is no bool
+                r = i.op_str.split(",")[0]
+                for j in L[n + 1 : n + 30]:
+                    if j.mnemonic.startswith(("tst", "cmp", "str", "b")) or re.match(r"%s\b" % r, j.op_str):
+                        if not re.search(r"\b%s\b" % r, j.op_str):
+                            continue
+                        k = re.search(r"#(-?0x[0-9a-f]+|-?\d+)$", j.op_str)
+                        if j.mnemonic.startswith("cmp") and k and int(k[1], 0) not in (0, 1):
+                            s.hint[i.address] = "bytes"
+                        break
+                    if re.search(r", %s\b" % r, j.op_str):
+                        if j.mnemonic.startswith(("add", "sub", "rsb", "mul", "mla", "lsl", "ldr", "vmov", "uxt")):
+                            s.hint[i.address] = "bytes"
+                        break
+                continue
             if not i.mnemonic.startswith("ldr") or i.mnemonic[3:4] in ("b", "h", "s", "d", "e"):
                 continue
             r = i.op_str.split(",")[0]
@@ -327,6 +348,16 @@ class World:
         q = (h >> 8) % 100
         c = h >> 20
         P = s.plan
+        if s.seed % 4 > 1 and not salt:
+            # the other half of the runs: four small bytes in a word, and floats as large as positions on the screen or in the run
+            e = H(s.seed, addr, "mix")
+            few = 4 if s.seed % 4 == 2 else 6
+            if kind == "bytes" or e % 100 < {"int": 35, "any": 12}.get(kind, 0):
+                return sum((e >> (8 + 8 * i)) % few << (8 * i) for i in range(4))
+            if kind in ("float", "num", "any") and e % 100 < 65 - 20 * (kind == "any"):
+                return f2i((e >> 8) % 16000 / 4.0 - 500.0)
+        if kind == "bytes":
+            kind = "bool"
         if kind == "spill":
             kind = "ptr" if q < 70 else "int"
         if kind == "mix":
@@ -457,6 +488,7 @@ class Side:
         s.exc = set()
         s.skip = set()
         s.low = False
+        s.given = set()  # stack words written since the last call
 
     def setup(s):
         u = s.u = Uc(UC_ARCH_ARM, UC_MODE_ARM)
@@ -504,7 +536,7 @@ class Side:
             v = s.w.mat.get(wd)
             if v is None:
                 if size == 1:
-                    k = "bool"
+                    k = "bytes" if pc and s.w.plan.hint.get(pc - BASE) == "bytes" else "bool"
                 elif size == 2:
                     k = "half"
                 elif size > 4:
@@ -543,6 +575,8 @@ class Side:
             s.mat(addr, size, u.reg_read(UC_ARM_REG_PC))
 
     def write(s, u, acc, addr, size, val, ud):
+        if STACK <= addr < STACK + STKSZ:
+            s.given.update(range(addr & ~3, addr + size, 4))
         if any(w not in s.seen for w in range(addr & ~3, addr + size, 4)):
             s.mat(addr, size, None)
         if addr < 0x10000 or addr & 3 and size == 4:
@@ -788,6 +822,7 @@ class Side:
             for nm, v in zip(names, A):
                 if "char const*" in nm or "const char*" in nm:
                     fmt = s.cstr(v[0])
+                    made = not s.own(v[0]) and b"%" not in fmt
             for sp in re.findall(rb"%[-+ 0#\d.*]*(?:ll|l|h)?([a-zA-Z%])", fmt or b""):
                 if sp == b"%":
                     continue
@@ -802,6 +837,16 @@ class Side:
                 else:
                     shown.append(g(wi))
                     wi += 1
+            while made and (wi < 4 or s.sp + 4 * (wi - 4) in s.given):
+                x = g(wi)
+                c = s.canon(x)
+                if x >> 16 == 0xDEAD:
+                    c = "left over"
+                elif isinstance(c, (str, tuple, Own)) and c != "nan":
+                    c = ("str", s.cstr(x))
+                shown.append(c)
+                wi += 1
+        s.given = set()
         s.log.append(("CALL", d, tuple(shown), s.flush()))
         # what it gives back
         for ni, (nm, v) in enumerate(zip(names, A)):
@@ -839,8 +884,14 @@ class Side:
                     s.mat(v[0], 1, None)
                     u.mem_write(v[0], bytes([H(s.w.seed, key) & 1]))
                     s.mark(v[0], 1)
-                elif t2 == "char" and base in ("sprintf", "strcpy", "strcat", "Pak::strcpy"):
-                    b = b"text%d\0" % (n % 7)
+                elif t2 == "char" and base in ("sprintf", "snprintf", "strcpy", "strcat", "Pak::strcpy"):
+                    b = b"text%d" % (n % 7)
+                    if s.w.seed % 4 > 1:
+                        # some code splits a text where it finds a space, a hyphen or an end of line
+                        b = (b, b"a text%d" % (n % 7), b"two-text%d" % (n % 7), b"one\ntext %d" % (n % 7))[
+                            H(s.w.seed, key, "text") % 4
+                        ]
+                    b = (b[: max(0, A[1][0] - 1)] if base == "snprintf" else b) + b"\0"
                     s.touch(v[0], len(b))
                     s.mat(v[0], len(b), None)
                     u.mem_write(v[0], b)
@@ -982,6 +1033,7 @@ class Side:
             if nm:
                 s.call(nm)
             else:
+                s.given = set()
                 s.nc["v"] = s.nc.get("v", 0) + 1
                 # how many arguments it has is not known, so a register that holds something left over can be a false alarm
                 va = [u.reg_read(RB["r%d" % r]) for r in range(4)]
@@ -1466,6 +1518,7 @@ if __name__ == "__main__":
     ap.add_argument("--one", type=int)
     ap.add_argument("--replay")
     ap.add_argument("--cover")
+    ap.add_argument("--unmatched", action="store_true")
     ap.add_argument("--strings", action="store_true")
     ap.add_argument("--watch", default="")
     ap.add_argument("--nth", type=int)
@@ -1486,6 +1539,7 @@ if __name__ == "__main__":
     SETS = [(x.split("=")[0], x.split("=")[1].split("|")) for x in o.set.split(",") if x]
     if o.through:
         THROUGH |= {n for n in retail.funcs if re.search(o.through, dm(n))}
+    only = set(__import__("json").load(open("build/report.json"))["nonmatching"]) if o.unmatched else None
     for p in o.objs or sorted(glob.glob("build/*.o")):
         ob = Obj(p)
         fs = [
@@ -1495,6 +1549,7 @@ if __name__ == "__main__":
             and f[0] not in seen
             and retail.funcs[f[0]][0] in game
             and re.search(o.regex, dm(f[0]))
+            and (only is None or dm(f[0]) in only)
         ]
         if not fs:
             continue
