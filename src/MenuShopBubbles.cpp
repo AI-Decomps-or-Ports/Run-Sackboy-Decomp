@@ -953,7 +953,7 @@ __attribute__((used)) inline int ShopBubbles::OnUpdate(float deltaTime) {
             if (!pricesKnown) {
                 /* Moving dots instead of the prices. */
                 static float counter = 0;
-                static u32 count = 0;
+                static u32 count = 1;
                 counter += deltaTime;
                 if (counter > 1.0f) {
                     counter = 0;

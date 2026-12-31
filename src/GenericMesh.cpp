@@ -12,6 +12,8 @@ int GetDevice();
 FVec3 g_specTint(0.1f, 0.1f, 0.3f);
 float g_specBoost = 1.0f;
 bool g_bEnableShadowMaps;
+int GenericMesh::m_metricsIndexCount, GenericMesh::m_metricsMeshCount;
+GenericModel* GenericModel::g_pFirstPending;
 
 /** Loads the files that have arrived; at most one model each time. */
 void GenericModel::UpdateAsync() {

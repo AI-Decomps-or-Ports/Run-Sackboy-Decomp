@@ -53,10 +53,10 @@ static volatile u32 menuColours[13] = {
 CostumeData Player::m_costumeData[COSTUME_PART_COUNT];
 CostumeData Player::m_costumeDataAsync[COSTUME_PART_COUNT];
 GenericModel* Player::m_pModelPickup[4];
-int Player::m_tetherTransformIndexRight;
-int Player::m_tetherTransformIndexLeft;
-int Player::m_gliderTransformIndex;
-int Player::m_jetpackTransformIndex;
+int Player::m_tetherTransformIndexRight = -1;
+int Player::m_tetherTransformIndexLeft = -1;
+int Player::m_gliderTransformIndex = -1;
+int Player::m_jetpackTransformIndex = -1;
 int Player::Data::m_pickupTransform[4];
 
 /** Stops the loading of a part of the costume. */
@@ -838,7 +838,7 @@ Player::~Player() {
 }
 
 /** Colour of the string. */
-static FVec4 tetherColour(0.392157f, 0.733333f, 0.996094f, 1.0f);
+static FVec4 tetherColour(100.0f / 255.0f, 187.0f / 255.0f, 254.0f / 255.0f, 1.0f);
 
 /** Moves the ends of the string along with his hands, and shows what hangs on it: a sticker or a bubble, with its name
  *  in a circle around it. */

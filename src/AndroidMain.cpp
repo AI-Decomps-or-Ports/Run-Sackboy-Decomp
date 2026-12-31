@@ -48,7 +48,7 @@ int g_buildMonth;
 int g_buildYear = 2000;
 int g_buildDay = 1;
 const char* kStringJNIClassName = "com/playstation/runsackboyrun/JNI";
-extern const char* g_buildDate;  // the day the library was built: "Mar 24 2015"
+const char* g_buildDate = "Mar 24 2015";   // __DATE__ in the original: the day the library was built
 bool g_bHaveOpenGLES3;
 char g_szRet[512];               // the last string a Java call returned
 

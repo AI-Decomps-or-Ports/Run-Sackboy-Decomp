@@ -14,6 +14,13 @@ FVec2 TouchGetDragDelta(bool physical);
 }
 
 namespace Menu {
+Layer g_layers[LAYER_COUNT];
+Layer g_savedLayers[LAYER_COUNT];
+bool g_bHaveSavedLayers;
+Widget g_pWidget[MAX_WIDGETS];
+int g_currentWidget;
+bool g_bScreenPressed, g_bScreenWasPressed;
+bool g_bEnableInput = true;
 
 /** Page transitions take 1 / TRANSITION_SPEED seconds. */
 static const float TRANSITION_SPEED = 5.0f;

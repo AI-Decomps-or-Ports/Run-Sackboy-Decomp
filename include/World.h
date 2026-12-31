@@ -21,7 +21,7 @@ struct Prefab;
 struct PrefabTheme {
     u32 name;               /* 0x0 */
     int groupCount;         /* 0x4 */
-    int firstGroup;         /* 0x8: index in PrefabQueueData::indices */
+    int firstGroup;         /* 0x8: where its list of group numbers starts, see Indices */
     FVec3 diffuse;          /* 0xc */
     FVec3 ambient;          /* 0x18 */
     bool alternative;       /* 0x24: uses the "Alt" ground and tiles */
@@ -32,7 +32,7 @@ struct PrefabTheme {
 /** Prefabs of about the same difficulty; the run picks one of them at random. */
 struct PrefabGroup {
     int prefabCount;        /* 0x0 */
-    int firstPrefab;        /* 0x4: index in PrefabQueueData::indices */
+    int firstPrefab;        /* 0x4: where its list of prefab numbers starts, see Indices */
 };
 
 struct PrefabInfo {
@@ -49,6 +49,8 @@ struct PrefabQueueData {
     int* indices;           /* 0x10 */
 
     const char* Text(u32 offset) const { return (const char*)offset + (u32)text; }
+    /** A list of numbers. The offset is in bytes. */
+    const int* Indices(u32 offset) const { return (const int*)((const char*)offset + (u32)indices); }
 };
 
 /** Start of the prefab queue file. */

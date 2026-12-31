@@ -9,12 +9,12 @@ class PrimitiveBuffer;
 struct CpuProfileObject {
     enum { MAX_OBJECTS = 32 };
 
-    UNKNOWN(0x0, 0x8);
+    int unknown0;            /* 0x0: never read; -1 at the start */
     u64 start;               /* 0x8, in the units of Resource::GetTime */
     u64 end;                 /* 0x10 */
     const char* name;        /* 0x18 */
 
-    CpuProfileObject() {}
+    CpuProfileObject() : unknown0(-1), start(0), end(0), name("") {}
 
     static CpuProfileObject g_profileObjects[MAX_OBJECTS];
     static u32 g_profileCount;
