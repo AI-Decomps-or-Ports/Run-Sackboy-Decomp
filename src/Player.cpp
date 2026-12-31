@@ -19,6 +19,37 @@
 #include "Stickers.h"
 #include "World.h"
 
+/** The colours of the menu. The original has them in a header that this file uses too: every file gets its own copy, and
+ *  the inline functions of the menu read them. Nothing in this file does.
+ *  MATCHING AID (not original code): `volatile` keeps the compiler from dropping them, as those functions did in the
+ *  original. Without them the other static variables lie elsewhere. */
+static inline u32 MakeColour(u32 red, u32 green, u32 blue) { return red | green << 8 | blue << 16 | 0xff000000; }
+static volatile u32 menuColour0 = MakeColour(0x33, 0xa6, 0xfd);
+static volatile u32 menuColour1 = MakeColour(0xff, 0x76, 0xff);
+static volatile u32 menuColour2 = MakeColour(0xe2, 0x00, 0xd0);
+static volatile u32 menuColour3 = MakeColour(0x1e, 0x32, 0x57);
+static volatile u32 menuColour4 = MakeColour(0xff, 0x76, 0xff);
+static volatile u32 menuColour5 = MakeColour(0x17, 0x2e, 0x57);
+static volatile u32 menuColour6 = MakeColour(0x03, 0xdc, 0x56);
+static volatile u32 menuColour7 = MakeColour(0x55, 0xb9, 0x49);
+static volatile u32 menuColour8 = MakeColour(0xa6, 0xb3, 0x49);
+static volatile u32 menuColour9 = MakeColour(0xf7, 0xb0, 0x48);
+static volatile u32 menuColour10 = MakeColour(0x60, 0x8c, 0xf5);
+static volatile u32 menuColour11 = MakeColour(0x23, 0x3b, 0x66);
+static volatile u32 menuColour12 = MakeColour(0xff, 0x76, 0xff);
+static volatile u32 menuColour13 = MakeColour(0x33, 0xa6, 0xfd);
+static volatile u32 menuColour14 = MakeColour(0x33, 0xa6, 0xfd);
+static volatile u32 menuColour15 = MakeColour(0x25, 0x3d, 0x69);
+static volatile u32 menuColour16 = MakeColour(0xff, 0x76, 0xff);
+static volatile u32 menuColour17 = MakeColour(0xdf, 0x1d, 0x31);
+static volatile u32 menuColour18 = MakeColour(0x00, 0xe2, 0xb7);
+static volatile u32 menuColours[13] = {
+    MakeColour(0xe9, 0x1c, 0xb6), MakeColour(0xec, 0x8c, 0xba), MakeColour(0xe8, 0xbe, 0x18),
+    MakeColour(0x65, 0x91, 0xc6), MakeColour(0x7f, 0x7f, 0x7f), MakeColour(0xfb, 0x13, 0x59),
+    MakeColour(0x6a, 0xa1, 0x39), MakeColour(0x6a, 0xa1, 0x39), MakeColour(0x0b, 0xc6, 0xc7),
+    MakeColour(0x9f, 0x21, 0xce), MakeColour(0xec, 0x8c, 0xba), MakeColour(0xd0, 0x1a, 0x0d),
+    MakeColour(0xd0, 0xd0, 0xd0)};
+
 CostumeData Player::m_costumeData[COSTUME_PART_COUNT];
 CostumeData Player::m_costumeDataAsync[COSTUME_PART_COUNT];
 GenericModel* Player::m_pModelPickup[4];
@@ -715,7 +746,7 @@ Player::Player(World* newWorld) {
         data.fairyWandTextures[8] = Resource::LoadTexture("Textures/fairy/fairy_wand_frame9", false, false);
         data.starTexture = Resource::LoadTexture("Textures/fairy/star", false, false);
         data.twinkleTexture = Resource::LoadTexture("Textures/fairy/twinkle", false, false);
-        data.unknownFc8 = 0.0f;
+        data.fairyFrame = 0;
         data.fairyOffset = FVec2(-3.0f, 0.0f);
         data.fairyPhase = 0.0f;
         data.fairyWand = FVec2(-3.0f, 0.0f);
@@ -833,8 +864,8 @@ void Player::UpdateTether(float deltaTime) {
     AppMain::Project(FVec3(data.tetherEnd.x, data.tetherEnd.y, 0.0f), screen);
     if (!AppMain::GetGame()->paused)
         data.tetherTime += deltaTime;
-    float alpha;
     float scale;
+    float alpha;
     if (data.tetherTime < 0.25f) {
         alpha = data.tetherTime * 4.0f;
         scale = sinf(alpha * 3.14159f * 0.75f) * 1.4142f;
@@ -1694,6 +1725,112 @@ void Player::RenderShadow() {
     }
 }
 
+/** Moves and draws the fairy that gives the auto shield, with the trail of stars and the twinkles around her. */
+void Player::RenderAutoShieldFairy(float deltaTime) {
+    if (!AppMain::GetGame()->specialActive[1])
+        return;
+    FVec2 screen(0.0f, 0.0f);
+    float size = data.world->pickupPauseBlend * 2.0f + 1.0f;
+    FVec2 lag = data.velocity * 3.0f;
+    if (AppMain::GetGame()->paused)
+        return;
+
+    FVec2 step = (data.fairyPosition - data.fairyWand - lag) * 0.1f;
+    data.fairyWand.x += step.x;
+    data.fairyWand.y += step.y;
+    data.fairyPhase += deltaTime;
+    if (data.fairyTicks >= 4) {
+        data.fairyTicks = 0;
+        if (data.autoShieldState == FAIRY_SHIELD_GIVEN) {
+            if (data.fairyFrame <= 9)
+                data.fairyFrame++;
+        } else if (data.fairyFrame == 0) {
+            data.fairyFrame = 1;
+        } else if (data.fairyFrame >= 1) {
+            data.fairyFrame = 0;
+        }
+    } else {
+        data.fairyTicks++;
+    }
+
+    AppMain::Project(FVec3(data.fairyWand.x, data.fairyWand.y, 0.0f), screen);
+    PrimitiveBuffer* buffer = AppMain::GetPrimitiveBuffer();
+    buffer->SetBlendMode(PrimitiveBuffer::BLEND_ALPHA);
+    // The pictures with the wand lie right behind the two of the flight.
+    buffer->SetTexture(data.fairyFlyTextures[data.fairyFrame]);
+    float width = size * 24.0f;
+    FVec2 low = FVec2(-width, -width) - FVec2(24.0f, 24.0f);
+    FVec2 high = FVec2(width, width) - FVec2(24.0f, 24.0f);
+    buffer->AddQuad(FVec2(low.x + screen.x, low.y + screen.y), FVec2(high.x + screen.x, low.y + screen.y),
+                    FVec2(high.x + screen.x, high.y + screen.y), FVec2(low.x + screen.x, high.y + screen.y),
+                    FVec2(0.0f, 0.0f), FVec2(1.0f, 0.0f), FVec2(1.0f, 1.0f), FVec2(0.0f, 1.0f), 0xffffffff, 0xffffffff,
+                    0xffffffff, 0xffffffff);
+
+    buffer->SetTexture(data.starTexture);
+    float half = size * 8.0f;
+    for (int i = 0; i < 9; i++) {
+        data.starPositions[i].x -= deltaTime * 3.0f;
+        if (data.starPositions[i].x < data.fairyWand.x - 2.5f) {
+            data.starPositions[i].x = data.fairyWand.x - VeryRandom::GetRange(0.35f, 0.15f);
+            data.starPositions[i].y = data.fairyWand.y + VeryRandom::GetRange(-0.15f, 0.15f);
+            data.starTurns[i] = VeryRandom::GetRange(0.0f, 8.0f);
+            data.starFlags[i] = true;
+            data.starTimes[i] = 0.0f;
+            data.starLifetimes[i] = VeryRandom::GetRange(2.0f, 7.0f);
+        }
+        if (data.autoShieldState <= FAIRY_HERE && data.starTimes[i] < 1.0f && data.starFlags[i]) {
+            // ORIGINAL BEHAVIOR: takes the speed of another star, counted from the other end.
+            data.starTimes[i] += data.starLifetimes[8 - i] * deltaTime;
+            if (data.starTimes[i] > 1.0f) {
+                data.starTimes[i] = 1.0f;
+                data.starFlags[i] = false;
+            }
+        }
+        if (!data.starFlags[i]) {
+            data.starTimes[i] -= data.starLifetimes[i] * deltaTime;
+            if (data.starTimes[i] < 0.0f)
+                data.starTimes[i] = 0.0f;
+        }
+        float alpha = data.starTimes[i];
+        data.starPositions[i].y += (data.fairyWand.y - data.starPositions[i].y) * 0.01f;
+        AppMain::Project(FVec3(data.starPositions[i].x, data.starPositions[i].y, 0.0f), screen);
+        float scale = data.starTimes[i];
+        float turn = data.starTurns[i];
+        // The corners are at (half, turn) from the middle, turned by a quarter each, so a turned star is bigger too.
+        FVec2 p0 = FVec2(turn - half, -half - turn) * scale;
+        FVec2 p1 = FVec2(half + turn, turn - half) * scale;
+        FVec2 p2 = FVec2(half - turn, half + turn) * scale;
+        FVec2 p3 = FVec2(-half - turn, half - turn) * scale;
+        FVec2 centre = screen - FVec2(24.0f, 24.0f);
+        u32 colour = 0xffffff | (int)(alpha * 255.0f) << 24;
+        buffer->AddQuad(centre + p0, centre + p1, centre + p2, centre + p3, FVec2(0.0f, 0.0f), FVec2(1.0f, 0.0f),
+                        FVec2(1.0f, 1.0f), FVec2(0.0f, 1.0f), colour, colour, colour, colour);
+    }
+
+    buffer->SetTexture(data.twinkleTexture);
+    for (int i = 0; i < 5; i++) {
+        data.twinkle1118[i] -= deltaTime * 3.0f;
+        if (data.twinkle1118[i] < 0.01f) {
+            data.twinklePositions[i] = FVec2(VeryRandom::GetRange(-0.4f, 0.1f), VeryRandom::GetRange(-0.1f, 0.4f));
+            data.twinkle1118[i] = 1.0f;
+        }
+        float life = data.twinkle1118[i];
+        data.twinkle1104[i] = life;
+        AppMain::Project(FVec3(data.fairyWand.x + data.twinklePositions[i].x,
+                               data.fairyWand.y + data.twinklePositions[i].y, 0.0f), screen);
+        float turn = data.twinkle1104[i];
+        float half = size * 8.0f * life;
+        FVec2 middle(8.0f, 8.0f);
+        FVec2 p0 = FVec2(turn - half, -half - turn) - middle;
+        FVec2 p1 = FVec2(half + turn, turn - half) - middle;
+        FVec2 p2 = FVec2(half - turn, half + turn) - middle;
+        FVec2 p3 = FVec2(-half - turn, half - turn) - middle;
+        u32 colour = 0xffffff | (int)(life * 255.0f) << 24;
+        buffer->AddQuad(screen + p0, screen + p1, screen + p2, screen + p3, FVec2(0.0f, 0.0f), FVec2(1.0f, 0.0f),
+                        FVec2(1.0f, 1.0f), FVec2(0.0f, 1.0f), colour, colour, colour, colour);
+    }
+}
+
 /** Draws Sackboy and everything around him that is solid: the pod he comes out of, what he wears, the shield and the
  *  string. It also chooses his animation, and moves the ribbons behind the glider. */
 void Player::Render(float deltaTime) {
@@ -1768,7 +1905,7 @@ void Player::Render(float deltaTime) {
             anim.SetClip(5, false);
         } else if (data.world->unknown2574 >= 1.0f) {
             // At the results: from time to time he does something else for once.
-            static float idleTime = 0.0f;
+            static float idleTime = 2.0f;
             if (idleTime < 0.0f) {
                 if (anim.to.clip == 0) {
                     VeryRandom::Get();
@@ -1894,7 +2031,7 @@ void Player::Render(float deltaTime) {
 
     if (!game->paused) {
         // The ribbons get lighter and darker, and turn around now and then at random.
-        static int ribbonShade = 0;
+        static int ribbonShade = 127;
         static int ribbonShadeStep = 8;
         Vectormath::Aos::Matrix4 glider(data.pickupMatrices[PICKUP_GLIDER]);
         Vectormath::Aos::Vector4 left0 = TransformPoint(glider, FVec3(-0.9f, 0.4f, -0.3f));
@@ -1997,4 +2134,87 @@ void Player::Render(float deltaTime) {
         if (data.magnetRingAngles[3] > 6.28318f)
             data.magnetRingAngles[3] -= 6.28318f;
     }
+}
+
+/** Draws what lies over everything else around Sackboy: the rings of the magnet, the ribbons, the Negativitron and the
+ *  fairy. */
+void Player::RenderAlpha(float deltaTime) {
+    ParamTable* parameters = AppMain::GetParamTable();
+    FVec3 black(0.0f, 0.0f, 0.0f);
+    FVec3 white(1.0f, 1.0f, 1.0f);
+    parameters->Set(ParamTable::kLightCol, &black);
+    if (HasPickup(PICKUP_MAGNET)) {
+        AppMain::SetReflectParams();
+        PlayerState* state = AppMain::GetPlayerState();
+        float reach = AppMain::GetGame()->config.magnetDistPerUpgradeLevel * (float)state->upgradeLevel[PICKUP_MAGNET];
+        reach = AppMain::GetGame()->config.magnetDistMax + reach;
+        float x = data.position.x;
+        if (data.unknownE0a || data.deathTicks >= 1)
+            x += data.unknownE14;
+        Matrix44 translation = Matrix44::Translation(
+            FVec3(x + sackboy.pickupOffset, data.position.y + sackboy.halfHeight, 0.0f));
+        // The rings start at the reach of the magnet and shrink to nothing, while they get brighter. Every new one is
+        // turned at random. Slow devices get only one of each kind.
+        static float ringTimes[2] = {0.0f, 0.5f};
+        static float ringLayer2Times[2] = {0.25f, 0.75f};
+        Game* game = AppMain::GetGame();
+        float step = (data.unknownE0f ? AppMain::GetGame()->config.magnetPulseActive : game->config.magnetPulseIdle) *
+                     deltaTime;
+        int device = Resource::GetDevice();
+        for (int i = device < 10 ? 1 : 0; i < 2; i++) {
+            if (!AppMain::GetGame()->paused) {
+                ringTimes[i] += step;
+                if (ringTimes[i] > 1.0f) {
+                    ringTimes[i] -= 1.0f;
+                    data.magnetRingAngles[i] = VeryRandom::GetRange(0.0f, 6.28318f);
+                }
+            }
+            float time = ringTimes[i];
+            static FVec3 ambient;
+            static FVec3 alpha;
+            ambient = FVec3(time * 0.5f, time * 0.5f, time * 0.5f);
+            float size = 1.0f - time;
+            float radius = reach * size;
+            float bright = 1.0f - size * size;
+            alpha = FVec3(bright, bright, bright);
+            parameters->Set(ParamTable::kAmbientCol, &ambient);
+            parameters->Set(ParamTable::kReflectAlpha, &alpha);
+            Matrix44 rotation = Matrix44::RotationZ(data.magnetRingAngles[i]);
+            AppMain::SetModelMatrix(rotation * translation, radius * 0.1f);
+            data.magnetRingModel->RenderBlended(PROGRAM_OF_MESH);
+        }
+        game = AppMain::GetGame();
+        step = (data.unknownE0f ? AppMain::GetGame()->config.magnetPulseActive2 : game->config.magnetPulseIdle2) *
+               deltaTime;
+        int count = device < 10 ? 1 : 2;
+        for (int i = 0; i < count; i++) {
+            if (!AppMain::GetGame()->paused) {
+                ringLayer2Times[i] += step;
+                if (ringLayer2Times[i] > 1.0f) {
+                    ringLayer2Times[i] -= 1.0f;
+                    data.magnetRingAngles[i + 2] = VeryRandom::GetRange(0.0f, 6.28318f);
+                }
+            }
+            float time = ringLayer2Times[i];
+            static FVec3 ambient;
+            static FVec3 alpha;
+            ambient = FVec3(time * 0.5f, time * 0.5f, time * 0.5f);
+            float size = 1.0f - time;
+            float radius = reach * size;
+            float bright = 1.0f - size * size;
+            alpha = FVec3(bright, bright, bright);
+            parameters->Set(ParamTable::kAmbientCol, &ambient);
+            parameters->Set(ParamTable::kReflectAlpha, &alpha);
+            Matrix44 rotation = Matrix44::RotationZ(data.magnetRingAngles[i + 2]);
+            AppMain::SetModelMatrix(rotation * translation, radius * 0.1f);
+            data.magnetRingLayer2Model->RenderBlended(PROGRAM_OF_MESH);
+        }
+    }
+    AppMain::SetModelMatrix(Matrix44::Identity(), 1.0f);
+    parameters->Set(ParamTable::kAmbientCol, &white);
+    data.ribbons[0]->Render();
+    data.ribbons[1]->Render();
+    AppMain::SetDefaultLights();
+    RenderAlphaNegativitron();
+    RenderAutoShieldFairy(deltaTime);
 }
