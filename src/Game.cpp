@@ -11,8 +11,11 @@
 #include "PrimitiveBuffer.h"
 #include "ToolTipManager.h"
 
-extern bool g_bFlyCam;
-extern FVec3 g_flyCamPos, g_flyCamDir;
+/* A camera that flies freely; nothing in the released game turns it on. */
+bool g_bFlyCam;
+FVec3 g_flyCamPos;
+FVec3 g_flyCamDir(0.0f, 0.0f, 1.0f);
+FVec3 g_flyCamSide(1.0f, 0.0f, 1.0f);
 
 void PrintNumber(int number, char* outText);
 int GetCachedLocalesFormatDecMark();

@@ -17,7 +17,7 @@ public:
         int pictures;          /* 0x84: 1 to 3 small pictures beside the text, or -1; probably the finished missions */
         bool twoLines;         /* 0x88 */
 
-        Tip(const char* newText, int newPictures, int newSound) {
+        Tip(const char* newText = 0, int newPictures = -1, int newSound = -1) {
             pictures = newPictures;
             sound = newSound;
             text[0] = 0;
@@ -31,7 +31,6 @@ public:
                     break;
                 }
         }
-        Tip() {}
     };
 
     const char* text;          /* 0x0: of the tip on the screen, or null */
@@ -40,6 +39,7 @@ public:
     int first;                 /* 0x468: the tip on the screen */
     int next;                  /* 0x46c: where the next new one goes */
 
+    ToolTipManager() : text(0), time(0.0f), first(0), next(0) {}
     void Flush();
     void AddTip(const char* text, int pictures, AudioFX::ID sound);
     void Update(float deltaTime);

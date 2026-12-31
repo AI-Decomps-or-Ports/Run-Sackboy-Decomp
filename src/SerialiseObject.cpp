@@ -4,6 +4,8 @@
 
 namespace Resource { Pak::File* OpenFile(const char* path); }
 
+SerialiseObject* SerialiseObject::g_pList;
+
 /** Reads the values from a text file. */
 bool SerialiseObject::SerialiseIn(const char* newPath) {
     path = newPath;

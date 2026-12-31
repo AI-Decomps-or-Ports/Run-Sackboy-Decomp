@@ -196,7 +196,7 @@ bool InitialiseStep(int& step) {
         g_pParticle = new Particle::Manager(0x400, 0x400);
         g_pParticleTex = Resource::LoadAtlas("Textures/particle");
         g_pParticle->texture = g_pParticleTex;
-        for (int i = 0; i < 29; i++)
+        for (int i = 0; i < FONT_COUNT; i++)
             g_pParticle->CreateEffect(s_effectNames[i]);
         g_pParticle->UpdateDependencies();
     }

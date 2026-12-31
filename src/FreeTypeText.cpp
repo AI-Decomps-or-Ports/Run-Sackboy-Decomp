@@ -47,14 +47,14 @@ struct FTStringCache {
 
 namespace Resource { int GetFontRegion(); }
 
-extern FTStringCache g_ftStringCache[CACHE_SIZE];
-extern int g_ftStringCurrent;
-extern FT_Library g_ftLibrary;
-extern std::vector<FTFontCache> g_ftFonts;
-extern u32 g_ftStringUTF32[513];
-extern u32 g_ftStringLength;
-extern FTStringBounds g_ftStringBounds;
-extern FTStringMetrics g_ftStringMetrics[513];
+FTStringCache g_ftStringCache[CACHE_SIZE];
+int g_ftStringCurrent;
+FT_Library g_ftLibrary;
+std::vector<FTFontCache> g_ftFonts;
+u32 g_ftStringUTF32[513];
+u32 g_ftStringLength;
+FTStringBounds g_ftStringBounds;
+FTStringMetrics g_ftStringMetrics[513];
 
 bool FreeTypeFontInit() {
     if (!g_ftLibrary && FT_Init_FreeType(&g_ftLibrary)) {

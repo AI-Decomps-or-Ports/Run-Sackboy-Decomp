@@ -13,7 +13,7 @@
 #include "ToolTipManager.h"
 
 class PrimitiveBuffer;
-extern float g_feCameraOffset;
+float g_feCameraOffset;
 void AudioStopMusic();
 void AudioSetMusicVolume(float volume);
 namespace AppMain {
