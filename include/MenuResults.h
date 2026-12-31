@@ -48,7 +48,9 @@ struct Results : Page {
     bool hasFacebook;            /* 0xb70 */
     bool canPublish;             /* 0xb71 */
     float facebookTimer;         /* 0xb74 */
-    char unknownB78[0x50];       /* 0xb78, a text */
+    char unknownB78[0x48];       /* 0xb78, a text */
+    bool unknownBc0;             /* 0xbc0: false if no mission was done, true after the finished missions were shown */
+    UNKNOWN(0xbc1, 0xbc8);
     char scoreString[0x10];      /* 0xbc8 */
     int unknownBd8;              /* 0xbd8 */
     UNKNOWN(0xbdc, 0xbe0);

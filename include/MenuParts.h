@@ -147,6 +147,8 @@ struct AttachedWidget {
     int ticks;                   /* 0x14, for animations */
 
     AttachedWidget() : widget(0), scale(1.0f), ticks(0) {}
+    /** ORIGINAL BEHAVIOR: the page for finished missions keeps an angle in degrees in the same place. */
+    float& Angle() { return (float&)ticks; }
     void Update() {
         widget->SetScale(scale * parent->scale);
         widget->SetPosition(FVec2(parent->GetPosition().x + parent->scale * offset.x, parent->GetPosition().y + parent->scale * offset.y));
