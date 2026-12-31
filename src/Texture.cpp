@@ -54,6 +54,9 @@ void Texture::UpdateAsync() {
     }
 }
 
+/** Loads a texture file, or loads it again from the copy that is kept.
+ *  ORIGINAL BEHAVIOR: a damaged line of the atlas is not counted, but still gets a place, so the last ones may be written
+ *  behind the end of the array. */
 bool Texture::Init(const void* data, u32 size, bool cubeMap, const void* atlas, u32 atlasSize, const char* name,
                    bool unused) {
     if (pending) {
