@@ -33,3 +33,19 @@ What has been learned about how the original was written and compiled. Add to th
 - **Two copies of a destructor** (`D2` and `D0`) come from one virtual destructor.
 - **Local statics** without an exported name are reached as `GOTOFF`; several in one file are merged into one block, so
   all of the file's statics have to be declared, in the right order, before those functions match.
+- **`X::X()` called as `C2`** (`_ZN..C2Ev`) means that the constructor was inline and visible to the caller: the compiler then
+  replaces `C1` by `C2`. A call to `C1` means it is defined in another file.
+- **A value returned as a constant 0 or 1** by a function in the same file is known to its callers. If the original still
+  carries the value around, the function was in another file, or can return both.
+- **The operands of `+` and `*` on floats** are sorted by when they were computed: what was loaded first comes first. If two
+  are swapped, load one of them earlier, or into a local of its own; swapping them in the expression does nothing.
+- **`x += (b - x) * t`** through an `operator+=` of a struct reads the old value a second time, `x = x + (b - x) * t` once. That
+  changes the order of the operands of the last addition.
+- **A template or inline function instead of a macro**: in `if (a) { DELETE(p) }` the compiler joins both conditions; if the
+  test and the delete come from an inline function, it does not.
+- **`FVec2` parameters by value or by reference** to an inline constructor: by value they can become pairs of integers, which
+  gives plain `str` and `stm`; a helper that then reads the members back gives one vector constant.
+- **`if (a) .. else if (b)` or `switch`**: the order of the blocks at the end follows the order of the tests. Turning round two
+  `else if` branches that exclude each other is worth a try before anything else.
+- **`while (cond) { if (i >= n) break; i++; }`** compares the old `i` in the loop's last test; `while (cond && i++ < n)` does so
+  too, but leaves `i` one further.
