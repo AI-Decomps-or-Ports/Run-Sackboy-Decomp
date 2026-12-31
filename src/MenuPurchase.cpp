@@ -1,4 +1,5 @@
 #include "MenuPurchase.h"
+#include "AppMainInline.h"
 #include "Tether.h"
 #include <math.h>
 

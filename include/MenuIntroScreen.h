@@ -13,23 +13,11 @@ extern float g_frameDeltaTime;
 extern FreeTypeFont* g_pTrueTypeFont[];
 extern int g_trueTypeFontSize[];
 
-inline bool FacebookHasConnection() {
-    if (g_pCurrentScreen && g_pCurrentScreen == g_pGame && g_pGame->world)
-        return g_pGame->world->FacebookHasConnection();
-    return false;
-}
-inline void SetPostRaceScreenActive(bool active) {
-    if (IsGameScreen())
-        g_pGame->SetPostRaceScreenActive(active);
-}
-inline void SetIntroScreenActive(bool active) {
-    if (IsGameScreen())
-        g_pGame->SetIntroScreenActive(active);
-}
-inline void SetGameStart(bool start) {
-    if (IsGameScreen())
-        g_pGame->SetGameStart(start);
-}
+/* In AppMainInline.h. */
+bool FacebookHasConnection();
+void SetPostRaceScreenActive(bool active);
+void SetIntroScreenActive(bool active);
+void SetGameStart(bool start);
 }
 
 namespace Menu {

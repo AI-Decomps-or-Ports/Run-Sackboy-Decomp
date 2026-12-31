@@ -1,5 +1,6 @@
 #pragma once
 #include "Engine.h"
+#include "AppMainInline.h"
 #include "MenuParts.h"
 
 namespace Menu {

@@ -1,4 +1,5 @@
 #include "MenuMissionComplete.h"
+#include "AppMainInline.h"
 #include "Player.h"
 #include <math.h>
 

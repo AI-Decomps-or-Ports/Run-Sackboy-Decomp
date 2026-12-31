@@ -1,7 +1,11 @@
+#pragma once
 #include "FrontEnd.h"
 #include "Game.h"
 
-Game::Config::Config()
+/* The settings and prices with their names in the files, and the values that count when a file is missing. Inline because the
+ * constructors of Game and FrontEnd call them as functions that they can see. */
+
+inline Game::Config::Config()
     : ambient(0.6f), diffuse(1.2f), cameraPos(0.0f, 2.0f, 7.0f), cameraFocus(2.4f, 2.5f, 0.0f), cameraFovY(45.0f),
       cameraDistRunStart(7.5f), cameraDistRunMax(10.0f), cameraDistFly(14.0f), cameraDistFrameIncrement(0.0007f),
       cameraPickupPauseTime(0.75f), cameraPickupPauseSpeed(0.2f), cameraPickupPauseDist(5.0f),
@@ -193,7 +197,7 @@ Game::Config::Config()
     Add(&saveMeHeartAdverts, "SaveMeHeartAdverts", "Are Save me hearts enabled or not");
 }
 
-CommerceConfig::CommerceConfig() {
+inline CommerceConfig::CommerceConfig() {
     costumePrice[0][0] = 0;
     costumePrice[0][1] = 0;
     costumePrice[0][2] = 0;
@@ -323,7 +327,7 @@ CommerceConfig::CommerceConfig() {
     AddHeading("//////////////////////////////////////////////////////////////////////");
 }
 
-FrontEnd::Config::Config()
+inline FrontEnd::Config::Config()
     : cameraPos(0.0f, 0.7f, 1.75f), cameraFocus(0.0f, 0.8f, 0.0f), cameraFovY(70.0f),
       cameraMenuPos(0.0f, 0.7f, 1.75f), cameraMenuFocus(0.0f, 0.8f, 0.0f), cameraMenuFovY(70.0f),
       cameraChestPos(0.0f, 0.7f, 1.75f), cameraChestFocus(0.0f, 0.8f, 0.0f), cameraChestFovY(70.0f),

@@ -1,4 +1,5 @@
 #include "MenuOptionsPage.h"
+#include "AppMainInline.h"
 #include "MenuNagPage.h"
 #include <math.h>
 #include <time.h>

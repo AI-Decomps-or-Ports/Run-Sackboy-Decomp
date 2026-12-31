@@ -1,4 +1,5 @@
 #include "MenuLuckyChestInfo.h"
+#include "AppMainInline.h"
 
 namespace Menu {
 

@@ -72,10 +72,7 @@ struct MissionComplete : Page {
     void ShowStoneDialogContents(int contents);
     void InitLevelUpTexts(bool lastLevel);
 
-    static void SetConfetti(bool active) {
-        if (AppMain::g_pGame)
-            AppMain::g_pGame->world->missionConfettiActive = active;
-    }
+    static void SetConfetti(bool active);
     void UpdateGlow(u16 alpha) {
         glow.Update(alpha);
         glow.widget->colour &= 0xb0ffffff;

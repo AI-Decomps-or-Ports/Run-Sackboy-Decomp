@@ -1,8 +1,13 @@
 #pragma once
+#include "AudioFX.h"
 #include "Screen.h"
 #include "SerialiseObject.h"
 #include "GameCamera.h"
-#include "MenuPages.h"
+#include "MenuContinue.h"
+#include "MenuInGameTutorial.h"
+#include "MenuIntroScreen.h"
+#include "MenuPause.h"
+#include "MenuPauseCredits.h"
 #include "PlayerState.h"
 #include "World.h"
 #include "types.h"
@@ -32,7 +37,6 @@ enum CostumePickup {
     PICKUP_ZAPPER = 2,           /* probably */
     PICKUP_JETPACK = 3
 };
-namespace AudioFX { enum ID { ID_0, MENU = 0x1b }; }  /* MENU stands for a group of sounds */
 
 /** Prices, all in bubbles. Read from Config/Commerce.txt and from the game's web server. */
 struct CommerceConfig : public SerialiseObject {
@@ -167,7 +171,8 @@ public:
     bool specialActive[SPECIAL_COUNT];  /* 0x2d: boosts bought for this run */
     bool canHeadStart;           /* 0x34 */
     bool unknown35;              /* 0x35 */
-    UNKNOWN(0x36, 0x38);
+    bool showsGuideArrow;        /* 0x36: with the jetpack, when the bubbles are elsewhere */
+    bool guideArrowUp;           /* 0x37 */
     bool unknown38;              /* 0x38 */
     bool unknown39;              /* 0x39 */
     GameCamera camera;           /* 0x3c: for the results */
@@ -183,18 +188,18 @@ public:
     int frameCount;              /* 0x3c8 */
     int runBubbles;              /* 0x3cc: collected in this run, less what was spent */
     u32 shieldBubbles;           /* 0x3d0 */
-    int unknown3d4;              /* 0x3d4 */
-    int unknown3d8;              /* 0x3d8 */
-    float unknown3dc;            /* 0x3dc */
-    bool unknown3e0;             /* 0x3e0 */
-    float unknown3e4;            /* 0x3e4 */
-    bool unknown3e8;             /* 0x3e8 */
-    bool unknown3e9;             /* 0x3e9 */
+    u32 shieldGlowTicks;         /* 0x3d4: for the moving glow around the button when the shield is ready */
+    float shieldShown;           /* 0x3d8: shield bubbles as the ring around the button shows them; follows the real number */
+    float shieldButtonScale;     /* 0x3dc */
+    bool shieldButtonGrows;      /* 0x3e0 */
+    float shieldGlowScale;       /* 0x3e4 */
+    bool shieldGlowGrows;        /* 0x3e8 */
+    bool shieldInUse;            /* 0x3e9 */
     int score;                   /* 0x3ec */
     int bonusScore;              /* 0x3f0 */
     int continuesUsed;           /* 0x3f4, a continue costs one Save-Me Heart more than this */
     int multiplier;              /* 0x3f8 */
-    UNKNOWN(0x3fc, 0x41c);
+    char runBubblesText[0x20];   /* 0x3fc: runBubbles as a text */
 
     /** The boosts that can be bought in the first seconds of a run. */
     struct StartSpecials {
@@ -224,7 +229,7 @@ public:
         bool opensShop;              /* 0x84: too few bubbles: offers to buy some */
         int selected;                /* 0x88: the slot that was pressed, -1 for none */
 
-        StartSpecials() { Init(); }
+        StartSpecials(FVec2 position = FVec2(0.0f, 0.0f)) : pressedPosition(position) { Init(); }
         void Init();
         /** Starts again with the same two boosts. */
         void Restart() {
@@ -246,14 +251,14 @@ public:
     } startSpecials;             /* 0x41c */
     float specialPressTime;      /* 0x4a8: seconds since one of these boosts was pressed */
     bool isTutorialRun;          /* 0x4ac */
-    int unknown4b0;              /* 0x4b0 */
+    u32 gaugeBlinkTicks;         /* 0x4b0: pickups that are nearly over blink */
     /* The pages, each with its real layout in the header of its own. */
-    Menu::MissionOverlayStorage missionOverlay;   /* 0x4b4 */
-    Menu::PauseStorage pausePage;                 /* 0x103c */
-    Menu::PauseCreditsStorage pauseCreditsPage;   /* 0x1fc0 */
-    Menu::IntroScreenStorage introScreenPage;     /* 0x2080 */
-    Menu::ContinueStorage continuePage;           /* 0x5e04 */
-    Menu::TutorialStorage tutorialPage;           /* 0x8f44 */
+    Menu::MissionOverlay missionOverlay;   /* 0x4b4 */
+    Menu::Pause pausePage;                 /* 0x103c */
+    Menu::PauseCredits pauseCreditsPage;   /* 0x1fc0 */
+    Menu::IntroScreen introScreenPage;     /* 0x2080 */
+    Menu::Continue continuePage;           /* 0x5e04 */
+    Menu::InGameTutorial tutorialPage;           /* 0x8f44 */
 
     static bool m_bEnableDrawDebug;
 

@@ -12,7 +12,6 @@ bool HasBackBeenPressed();
 float GetResolutionScalarRecip();
 FVec2 TouchGetDragDelta(bool physical);
 }
-namespace AudioFX { void Play(ID sound, float volume, float pitch, bool loop, bool unknown); }
 
 namespace Menu {
 

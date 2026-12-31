@@ -6,7 +6,6 @@
 #include "PrimitiveBuffer.h"
 #include "Texture.h"
 
-namespace AudioFX { void Play(ID sound, float volume, float pitch, bool loop, bool highPriority); }
 namespace AppMain {
 float GetLogicalWidth();
 FreeTypeFont* GetTrueTypeFont(FontStyle style);

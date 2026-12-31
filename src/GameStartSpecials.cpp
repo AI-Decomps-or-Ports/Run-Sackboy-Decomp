@@ -5,6 +5,7 @@
 
 #include "AppMain.h"
 #include "Hud.h"
+#include "AppMainInline.h"
 #include "Menu.h"
 #include "PrimitiveBuffer.h"
 
@@ -156,13 +157,13 @@ void Game::RenderSpecialsSelection2D(PrimitiveBuffer* buffer) {
                             AudioManager::g_audioManager.Pause();
                             AudioPauseMusic();
                             AudioFX::Play((AudioFX::ID)0, 1.0f, 1.0f, false, false);
-                            pausePage.purchaseBubbles = 10000;
-                            pausePage.purchaseOldHearts = 0;
-                            pausePage.purchaseHearts = 0;
-                            pausePage.purchaseImage->SetImage((Hud::Image)slot.image);
-                            pausePage.previewImage->SetImage((Hud::Image)slot.image);
-                            pausePage.purchaseSpecialImage = 0xffff;
-                            pausePage.purchaseSpecial = special;
+                            pausePage.purchase.bubbles = 10000;
+                            pausePage.purchase.oldHearts = 0;
+                            pausePage.purchase.hearts = 0;
+                            pausePage.purchase.spinnerImage->SetImage((Hud::Image)slot.image);
+                            pausePage.confirm.previewImage->SetImage((Hud::Image)slot.image);
+                            pausePage.purchase.specialImage = 0xffff;
+                            pausePage.purchase.special = special;
                             pausePage.purchaseNameId = slot.textId;
                             pausePage.purchaseCost = commerce.specialPrice[special];
                             SetPaused(true, false);
@@ -217,7 +218,7 @@ void Game::RenderSpecialsSelection2D(PrimitiveBuffer* buffer) {
                 priceColour = 0xffff76ff;
                 if (specialPressTime > 0.5f && alpha == 1.0f) {
                     if (startSpecials.opensShop)
-                        Menu::PushPage((Menu::Page*)&pausePage, 0, false);
+                        Menu::PushPage(&pausePage, 0, false);
                     else
                         Menu::PopPage(0, false);
                     startSpecials.timer = startSpecials.slotState[startSpecials.selected] < 2 ? 255 : 256;
