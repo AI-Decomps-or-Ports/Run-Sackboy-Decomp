@@ -143,7 +143,8 @@ struct NegativitronTutorial {
 
 /** The level while it is being played: the prefabs ahead, the player, the camera, the leaderboard boards and the credits. */
 struct World {
-    UNKNOWN(0x0, 0x8);
+    float nextScoreSize;         /* 0x0: of the picture of the next player to beat */
+    UNKNOWN(0x4, 0x8);
     AnimBlend boardAnim;         /* 0x8, of the board that shows the next leaderboard score */
     bool missionConfettiActive;  /* 0x34 */
     FVec4 light38;               /* 0x38, probably the colour of the light */
@@ -192,10 +193,13 @@ struct World {
     int boardState;              /* 0x238 */
     AnimData boardData;          /* 0x23c */
     int boardBone;               /* 0x898: the bone "trSkel_body_board" */
-    UNKNOWN(0x89c, 0x958);
+    UNKNOWN(0x89c, 0x8f4);
+    Texture* nextScoreAvatar;    /* 0x8f4 */
+    UNKNOWN(0x8f8, 0x934);
+    char nextScoreText[0x24];    /* 0x934: how much is missing; real length unknown */
     bool facebookPermissions;    /* 0x958 */
     UNKNOWN(0x959, 0x2338);
-    int leaderboardPosition;     /* 0x2338 */
+    int leaderboardPosition;     /* 0x2338: of the next player to beat; below 0 when all are beaten */
     UNKNOWN(0x233c, 0x254c);
     int ticksSinceBubble;        /* 0x254c, from here: how many bubbles were collected without a pause */
     bool bubbleSequencePending;  /* 0x2550: enough of them; it is shown once the player stops collecting */
@@ -321,7 +325,7 @@ struct World {
     void RenderCredits(float deltaTime);
     void RenderDebug(PrimitiveBuffer* buffer, bool unknown);
     void RenderNegitivitronTutorial(float deltaTime);
-    void RenderNextLeaderboardScore(float, float);
+    void RenderNextLeaderboardScore(float x, float y);
     void RenderPickupEffect(float deltaTime);
     void RenderResults(float deltaTime);
     void RenderShadowBuffer();

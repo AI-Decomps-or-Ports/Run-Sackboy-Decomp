@@ -7,10 +7,13 @@
 #include "AppMain.h"
 #include "Game.h"
 #include "Hud.h"
+#include "Leaderboard.h"
 #include "Player.h"
 #include "Prefab.h"
 #include "PrimitiveBuffer.h"
 #include "World.h"
+
+namespace AppMain { void FormatKNumberString(int number, char* out); }
 
 float g_clipFactorX = 1.25f;
 float g_clipFactorY = 0.8f;
@@ -256,4 +259,63 @@ void World::RenderNegitivitronTutorial(float deltaTime) {
                          tutorial.fingerScale, true, tutorial.fingerAlpha << 24 | 0xffffff);
     Hud::AddScaledSprite((Hud::Image)211, buffer, tutorial.touchPosition.x, tutorial.touchPosition.y, tutorial.touchScale,
                          tutorial.touchScale, true, tutorial.touchAlpha << 24 | 0xffffff);
+}
+
+/** Shows who is next on the leaderboard and how much is missing, or how much is missing to the player's own best. */
+void World::RenderNextLeaderboardScore(float x, float y) {
+    if (game->paused || game->introScreenActive || player->data.unknownE0a)
+        return;
+    int score = AppMain::GetPlayerState()->runStats[STAT_SCORE];
+    if (leaderboards->getLeaderboardNumEntries(0) > 0) {
+        if (leaderboardPosition >= 0) {
+            if ((int)leaderboards->getLeaderboardScore(0, leaderboardPosition) < score) {
+                leaderboardPosition--;
+                nextScoreAvatar = leaderboards->getLeaderboardAvatar(0, leaderboardPosition);
+            }
+            AppMain::FormatKNumberString(leaderboards->getLeaderboardScore(0, leaderboardPosition) - score, nextScoreText);
+            FreeTypeFont* font = AppMain::GetTrueTypeFont((AppMain::FontStyle)10);
+            AppMain::GetPrimitiveBuffer()->PrintRotate(font, FVec2(x + nextScoreSize / 2.2f, y + (nextScoreSize + 20.0f)),
+                                                       AppMain::GetTrueTypeFontSize((AppMain::FontStyle)0), 1.0f, 5.0f,
+                                                       0xffffffff, TEXT_ALIGN_CENTRE | TEXT_ALIGN_MIDDLE, "%s", nextScoreText);
+            if (!nextScoreAvatar && leaderboards->getLeaderboardEntryType(0, leaderboardPosition) == 1)
+                nextScoreAvatar = leaderboards->getLeaderboardAvatar(0, leaderboardPosition);
+            else if (!leaderboards->hasAvatar(0, leaderboardPosition))
+                nextScoreAvatar = 0;
+            if (leaderboards->getLeaderboardEntryType(0, leaderboardPosition) == 0 &&
+                (int)leaderboards->getLeaderboardAvatarID(0, leaderboardPosition) > 0 &&
+                (int)leaderboards->getLeaderboardAvatarID(0, leaderboardPosition) < Hud::IMAGE_COUNT) {
+                Hud::AddScaledSprite((Hud::Image)leaderboards->getLeaderboardAvatarID(0, leaderboardPosition),
+                                     AppMain::GetPrimitiveBuffer(), x + 30.0f, y + 32.0f, 1.0f, 1.0f, true, 0xffffffff);
+                Hud::AddScaledSprite((Hud::Image)70, AppMain::GetPrimitiveBuffer(), x + 30.0f, y + 32.0f, 1.0f, 1.0f, true,
+                                     0xffffffff);
+            } else if (nextScoreAvatar) {
+                AppMain::GetPrimitiveBuffer()->SetTexture(nextScoreAvatar);
+                AppMain::GetPrimitiveBuffer()->AddQuad(
+                    FVec2(x, y), FVec2(x + nextScoreSize, y + 4.0f), FVec2(x + (nextScoreSize - 4.0f), y + nextScoreSize),
+                    FVec2(x - 4.0f, y + (nextScoreSize - 4.0f)), FVec2(0.0f, 1.0f), FVec2(1.0f, 1.0f), FVec2(1.0f, 0.0f),
+                    FVec2(0.0f, 0.0f), 0xffffffff, 0xffffffff, 0xffffffff, 0xffffffff);
+                Hud::AddScaledSprite((Hud::Image)70, AppMain::GetPrimitiveBuffer(), x + 30.0f, y + 32.0f, 1.0f, 1.0f, true,
+                                     0xffffffff);
+            } else {
+                Hud::AddScaledSprite((Hud::Image)72, AppMain::GetPrimitiveBuffer(), x + 30.0f, y + 32.0f, 1.0f, 1.0f, true,
+                                     0xffffffff);
+            }
+        } else if (AppMain::GetPlayerState()->bestStats[STAT_SCORE].i > AppMain::GetPlayerState()->runStats[STAT_SCORE]) {
+            AppMain::FormatKNumberString(AppMain::GetPlayerState()->bestStats[STAT_SCORE].i - score, nextScoreText);
+            FreeTypeFont* font = AppMain::GetTrueTypeFont((AppMain::FontStyle)10);
+            AppMain::GetPrimitiveBuffer()->PrintRotate(font, FVec2(x + nextScoreSize / 2.2f, y + (nextScoreSize + 20.0f)),
+                                                       AppMain::GetTrueTypeFontSize((AppMain::FontStyle)0), 1.0f, -5.0f,
+                                                       0xffffffff, TEXT_ALIGN_CENTRE | TEXT_ALIGN_MIDDLE, "%s", nextScoreText);
+            Hud::AddScaledSprite((Hud::Image)72, AppMain::GetPrimitiveBuffer(), x + 30.0f, y + 35.0f, 1.1f, 1.1f, true,
+                                 0xffffffff);
+        }
+    } else if (AppMain::GetPlayerState()->bestStats[STAT_SCORE].i > AppMain::GetPlayerState()->runStats[STAT_SCORE]) {
+        AppMain::FormatKNumberString(AppMain::GetPlayerState()->bestStats[STAT_SCORE].i - score, nextScoreText);
+        FreeTypeFont* font = AppMain::GetTrueTypeFont((AppMain::FontStyle)10);
+        AppMain::GetPrimitiveBuffer()->PrintRotate(font, FVec2(x + nextScoreSize / 2.2f, y + (nextScoreSize + 20.0f)),
+                                                   AppMain::GetTrueTypeFontSize((AppMain::FontStyle)0), 1.0f, -5.0f,
+                                                   0xffffffff, TEXT_ALIGN_CENTRE | TEXT_ALIGN_MIDDLE, "%s", nextScoreText);
+        Hud::AddScaledSprite((Hud::Image)72, AppMain::GetPrimitiveBuffer(), x + 30.0f, y + 35.0f, 1.1f, 1.1f, true,
+                             0xffffffff);
+    }
 }

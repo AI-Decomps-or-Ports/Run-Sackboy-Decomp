@@ -58,6 +58,7 @@ enum PlayerFlag {
 
 /** Statistics that missions count. Most are kept twice: for the whole save game and for the current run. */
 enum PlayerStat {
+    STAT_SCORE = 24,
     STAT_BUBBLES_COLLECTED = 25,
     STAT_BUBBLES_SPENT = 26,
     STAT_BUBBLES_BY_MAGNET = 27,
