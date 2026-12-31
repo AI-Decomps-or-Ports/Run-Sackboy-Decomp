@@ -4,6 +4,20 @@
 #include "World.h"
 #include "types.h"
 
+/** Boosts that can be bought before a run. */
+enum Special {
+    SPECIAL_MULTIPLIER = 0,
+    SPECIAL_SHIELD = 1,
+    SPECIAL_HEAD_START = 2,      /**< to Avalonia */
+    SPECIAL_MEGA_HEAD_START = 3, /**< to the Canyons */
+    SPECIAL_BLUE_BUBBLES = 4,
+    SPECIAL_MORE_PRIZES = 5,
+    SPECIAL_MISSILE_JAMMER = 6,
+    SPECIAL_COUNT = 7
+};
+
+typedef unsigned long long u64;
+
 class IntroStickers;
 namespace Menu { class InGameTutorial; }
 enum CostumePickup { PICKUP_0 };
@@ -134,7 +148,7 @@ public:
     bool gameStart;              /* 0x2a */
     bool running;                /* 0x2b */
     bool unknown2c;              /* 0x2c */
-    bool specialActive[7];       /* 0x2d: boosts bought for this run */
+    bool specialActive[SPECIAL_COUNT];  /* 0x2d: boosts bought for this run */
     bool canHeadStart;           /* 0x34 */
     bool unknown35;              /* 0x35 */
     UNKNOWN(0x36, 0x38);
@@ -170,6 +184,10 @@ public:
     int bonusScore;              /* 0x3f0 */
     int continuesUsed;           /* 0x3f4, a continue costs one Save-Me Heart more than this */
     int multiplier;              /* 0x3f8 */
+    UNKNOWN(0x3fc, 0x4ac);
+    bool isTutorialRun;          /* 0x4ac */
+    UNKNOWN(0x4ad, 0x425c);
+    bool runAgainMode;           /* 0x425c, inside the intro screen page */
 
     static bool m_bEnableDrawDebug;
 

@@ -1,7 +1,8 @@
 #include "Menu.h"
-#include "Resource.h"
 #include <math.h>
 #include <string.h>
+
+const char* GetLoc(int stringId, int locale);
 
 namespace AppMain {
 FreeTypeFont* GetTrueTypeFont(FontStyle style);

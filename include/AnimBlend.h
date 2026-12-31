@@ -22,18 +22,31 @@ struct BoneFrame {
 struct AnimBone {
     u32 hash;            /* 0x0: StringCrc32 of its name */
     BoneFrame* frames;   /* 0x4 */
+
+    ~AnimBone() { delete[] frames; }
 };
 
-/** The animations of a model, with the path of every bone. */
-struct AnimData {
+/** The animations that a model has. */
+struct AnimClips {
     int frameCount;      /* 0x0, probably */
     int boneCount;       /* 0x4 */
     AnimClip clips[101]; /* 0x8 */
+
+    AnimClips() : frameCount(0), boneCount(0) {}
+};
+
+/** The animations of a model, with the path of every bone. */
+struct AnimData : AnimClips {
     AnimBone* bones;     /* 0x658 */
 
-    AnimData() : frameCount(0), boneCount(0), bones(0) {}
-
+    AnimData() : bones(0) {}
     ~AnimData() { delete[] bones; }
+
+    AnimData& operator=(const AnimData& other) {
+        AnimClips::operator=(other);
+        bones = other.bones;
+        return *this;
+    }
 
     int FindBone(u32 hash) const {
         for (int i = 0; i < boneCount; i++)
@@ -64,15 +77,21 @@ inline float GetAnimClipBlendDuration(AnimClipID clip) {
     return sClipDuration[clip];
 }
 
+/** An animation, and how far it is. */
+struct AnimState {
+    int clip;            /* 0x0, AnimClipID */
+    u32 ticks;           /* 0x4 */
+
+    AnimState() : clip(ANIM_CLIP_NONE), ticks(0) {}
+};
+
 /** Plays an animation, and blends into it from the one before. */
 class AnimBlend {
 public:
-    int fromClip;        /* 0x0 */
-    int fromTicks;       /* 0x4 */
-    int clip;            /* 0x8 */
-    int ticks;           /* 0xc */
+    AnimState from;      /* 0x0 */
+    AnimState to;        /* 0x8 */
     int subFrameShift;   /* 0x10: ticks >> this is the frame */
-    int subFrameMask;    /* 0x14: ticks & this is the part of a frame */
+    u32 subFrameMask;    /* 0x14: ticks & this is the part of a frame */
     int unknown18;       /* 0x18 */
     float subFrameScale; /* 0x1c: 1 / ticks per frame */
     bool finished;       /* 0x20, probably */
@@ -81,23 +100,29 @@ public:
     float blendRate;     /* 0x28: blend per second */
 
     AnimBlend()
-        : fromClip(ANIM_CLIP_NONE), fromTicks(0), clip(ANIM_CLIP_NONE), ticks(0), subFrameShift(2), subFrameMask(3),
-          subFrameScale(0.25f), finished(false), reversed(false), blend(0.0f), blendRate(1.0f) {}
+        : subFrameShift(2), subFrameMask(3), subFrameScale(0.25f), finished(false), reversed(false), blend(0.0f),
+          blendRate(1.0f) {}
 
-    void Render(GenericModel* model, const AnimData& data, u32 instance, u32 flags);
+    void Render(GenericModel* model, const AnimData& data, u32 flags, u32 meshMask);
     FVec3 GetCurrentTrans(const AnimData& data, int bone);
     Matrix44 GetCurrentMatrix(const AnimData& data, int bone);
 
-    /** Starts an animation, unless it is playing already and force is off. */
-    void SetClip(int newClip, bool keepIfSame) {
-        if (clip == newClip && keepIfSame)
-            return;
-        fromClip = clip;
-        fromTicks = ticks;
-        clip = newClip;
-        ticks = 0;
-        blend = 0.0f;
-        blendRate = 1.0f / GetAnimClipBlendDuration((AnimClipID)newClip);
-        finished = false;
+    /** Sets how many ticks a frame takes, as a power of two. */
+    void SetSubFrames(int shift) {
+        subFrameScale = 1.0f / (float)(1 << shift);
+        subFrameShift = shift;
+        subFrameMask = (1 << shift) - 1;
+    }
+
+    /** Blends into an animation from its start. If it is playing already, that needs restart. */
+    void SetClip(int clip, bool restart) {
+        if (to.clip != clip || restart == true) {
+            from = to;
+            to.clip = clip;
+            to.ticks = 0;
+            blend = 0.0f;
+            blendRate = 1.0f / GetAnimClipBlendDuration((AnimClipID)clip);
+            finished = false;
+        }
     }
 };

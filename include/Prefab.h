@@ -19,14 +19,14 @@ struct PropManager {
     static PropManager g_propManager;
 
     /** Index of a path that is in use already, or -1. */
-    int Find(u32 hash) const {
+    inline int Find(u32 hash) const {
         for (u32 i = 0; i < 256; i++)
             if (hashes[i] == hash)
                 return i;
         return -1;
     }
 
-    int Add(const char* path, bool async) {
+    inline int Add(const char* path, bool async) {
         u32 hash = StringCrc32(path);
         int index = Find(hash);
         if (index != -1) {
@@ -92,11 +92,12 @@ enum PropFlag {
     PROP_FLAG_BEHAVIOUR = 1 << 0,
     PROP_FLAG_ACTIVATE = 1 << 1,
     PROP_FLAG_DEADLY = 1 << 2,         /* probably */
-    PROP_FLAG_HIDDEN = 1 << 3,         /* not there until something shows it */
+    PROP_FLAG_UNBREAKABLE = 1 << 3,    /* probably: stays when Sackboy hits it */
     PROP_FLAG_OWN_SCALE = 1 << 8,      /* not relative to the parent */
     PROP_FLAG_OWN_ROTATION = 1 << 9,
     PROP_FLAG_OWN_POSITION = 1 << 10,
     PROP_FLAG_ROPE = 1 << 21,          /* probably: the lengths to its parents are stored */
+    PROP_FLAG_TUTORIAL = 1 << 27,      /* only there for the tutorial */
     PROP_FLAG_RANDOM_PHASE = 1 << 31
 };
 
@@ -146,9 +147,7 @@ public:
     Prefab* prefab;          /* 0x34 */
     FVec3 position;          /* 0x38, from the start of the prefab */
     FVec3 offset;            /* 0x44, probably */
-    float unknown50;         /* 0x50 */
-    float unknown54;         /* 0x54 */
-    float unknown58;         /* 0x58 */
+    FVec3 velocity;          /* 0x50, probably */
     float scale;             /* 0x5c */
     float radius;            /* 0x60, probably: unknown18 * scale / 20 */
     float unknown64;         /* 0x64, starts at 1 */
@@ -171,21 +170,22 @@ public:
     bool unknown8a;          /* 0x8a */
     bool unknown8b;          /* 0x8b */
     bool unknown8c;          /* 0x8c */
-    AudioHandle sound;       /* 0x90 */
+    AudioSource* sound;      /* 0x90: only ours while its playId is soundId */
+    u32 soundId;             /* 0x94 */
 
-    Prop() : position(), offset(), unknown50(0.0f) {}
+    Prop() {}
     ~Prop() {
-        if (sound.source) {
-            sound.source->Stop();
-            sound.source = 0;
+        if (sound) {
+            sound->Stop();
+            sound = 0;
         }
         PropManager::g_propManager.Release(model);
     }
 
-    bool InitState(Pak::File* file, PrefabPropBehaviourData* behaviours, PrefabPropActivateData* activates, Prefab* owner);
+    void InitState(Pak::File* file, PrefabPropBehaviourData* behaviours, PrefabPropActivateData* activates, Prefab* owner);
     static void InitGeometry(Prop* prop, float x, bool alternative, bool async);
     FVec3 GetPosWorldSpace();
-    int PosToRippleIndex(float x, float y);
+    static int PosToRippleIndex(float x, float y);
     bool RayTest(const FVec2& from, const FVec2& to, FVec2& outHit) const;
     void ResolveCollision();
 };
@@ -285,6 +285,32 @@ struct Prefab {
     /** The prefabs that are still loading. */
     static Prefab* g_pFirstPending;
 
+    /** Loads it now, or starts loading it in the background. */
+    Prefab(const char* path, float startX, bool useAlternative, bool async, bool backup) {
+        memset(this, 0, sizeof(Prefab));
+        diffuse.x = 1.2f;
+        diffuse.y = 1.2f;
+        diffuse.z = 1.2f;
+        ambient.x = 0.6f;
+        ambient.y = 0.6f;
+        ambient.z = 0.6f;
+        pending = false;
+        keepBackup = backup;
+        if (async == true) {
+            alternative = useAlternative;
+            pending = true;
+            request = Resource::RequestFile(path, 0, AsyncFile::PRIORITY_1);
+            nextPending = g_pFirstPending;
+            g_pFirstPending = this;
+            if (nextPending)
+                nextPending->previousPending = this;
+        } else {
+            Pak::File* file = Resource::OpenFile(path);
+            Init(file, startX, useAlternative, false, backup);
+            file->Close();
+            delete file;
+        }
+    }
     ~Prefab();
     void Init(Pak::File* file, float x, bool alternative, bool async, bool keepBackup);
     static void UpdateAsync();
@@ -325,9 +351,15 @@ struct Prefab {
     int FindProp(int type, bool visibleOnly) const {
         if (pending)
             return -1;
-        for (u32 i = 0; i < propCount; i++)
-            if (props[i].type == type && (!visibleOnly || props[i].visible))
-                return i;
+        if (visibleOnly == true) {
+            for (u32 i = 0; i < propCount; i++)
+                if (props[i].type == type && props[i].visible)
+                    return i;
+        } else {
+            for (u32 i = 0; i < propCount; i++)
+                if (props[i].type == type)
+                    return i;
+        }
         return -1;
     }
 
