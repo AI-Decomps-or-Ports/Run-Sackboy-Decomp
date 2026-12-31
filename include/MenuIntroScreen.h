@@ -99,8 +99,58 @@ struct IntroScreen : Page {
         bool askedToPublish;         /* 0x1f89 */
         char scoreString[0x22];      /* 0x1f8a */
 
-        PlayerProgress();
-        ~PlayerProgress();
+        PlayerProgress() {
+            blinkTime = 0;
+            blink = true;
+            openMissions = false;
+            scrollsBack = false;
+            moreAbove = 0;
+            moreBelow = 0;
+            dragging = false;
+            visible = false;
+            unknownFa = false;
+            unknownFb = false;
+            updatingAngle = 0;
+            parts[ROW_COSTUMES] = 0;
+            parts[ROW_STICKERS] = 0;
+            parts[ROW_UPGRADES] = 0;
+            parts[ROW_LEVEL] = 0;
+            unknown1f54 = true;
+            idleTime = 0;
+            scroll.y = 0;
+            scroll.x = 0;
+            starScale = 0.54f;
+            imageScale = 0.35f;
+            unknownFont = AppMain::g_pTrueTypeFont[9];
+            listFont = AppMain::g_pTrueTypeFont[21];
+            countStrings[ROW_COSTUMES] = new char[5];
+            countStrings[ROW_STICKERS] = new char[5];
+            countStrings[ROW_UPGRADES] = new char[5];
+            countStrings[ROW_LEVEL] = new char[7];
+            totalStrings[ROW_COSTUMES] = new char[5];
+            totalStrings[ROW_STICKERS] = new char[5];
+            totalStrings[ROW_UPGRADES] = new char[5];
+            totalStrings[ROW_LEVEL] = new char[7];
+            starTexture = Resource::LoadTexture("Textures/star_filled", false, false);
+        }
+        ~PlayerProgress() {
+            for (int i = 0; i < ROWS; i++) {
+                if (countStrings[i]) {
+                    delete[] countStrings[i];
+                    countStrings[i] = 0;
+                }
+            }
+            for (int i = 0; i < ROWS; i++) {
+                if (totalStrings[i]) {
+                    delete[] totalStrings[i];
+                    totalStrings[i] = 0;
+                }
+            }
+            if (starTexture) {
+                delete starTexture;
+                starTexture = 0;
+            }
+        }
         void SetVisible(bool newVisible);
         void UpdatePressedWidget(const Widget* pressed);
         /** The original repeated this in three functions, or forced it into them: it is too big for the compiler to do that on
@@ -207,63 +257,11 @@ struct IntroScreen : Page {
     }
 };
 
-inline IntroScreen::PlayerProgress::PlayerProgress() {
-    blinkTime = 0;
-    blink = true;
-    openMissions = false;
-    scrollsBack = false;
-    moreAbove = 0;
-    moreBelow = 0;
-    dragging = false;
-    visible = false;
-    unknownFa = false;
-    unknownFb = false;
-    updatingAngle = 0;
-    for (int i = 0; i < ROWS; i++)
-        parts[i] = 0;
-    unknown1f54 = true;
-    idleTime = 0;
-    scroll.y = 0;
-    scroll.x = 0;
-    starScale = 0.54f;
-    imageScale = 0.35f;
-    unknownFont = AppMain::g_pTrueTypeFont[9];
-    listFont = AppMain::g_pTrueTypeFont[21];
-    countStrings[ROW_COSTUMES] = new char[5];
-    countStrings[ROW_STICKERS] = new char[5];
-    countStrings[ROW_UPGRADES] = new char[5];
-    countStrings[ROW_LEVEL] = new char[7];
-    totalStrings[ROW_COSTUMES] = new char[5];
-    totalStrings[ROW_STICKERS] = new char[5];
-    totalStrings[ROW_UPGRADES] = new char[5];
-    totalStrings[ROW_LEVEL] = new char[7];
-    starTexture = Resource::LoadTexture("Textures/star_filled", false, false);
-}
-
-inline IntroScreen::PlayerProgress::~PlayerProgress() {
-    for (int i = 0; i < ROWS; i++) {
-        if (countStrings[i]) {
-            delete[] countStrings[i];
-            countStrings[i] = 0;
-        }
-    }
-    for (int i = 0; i < ROWS; i++) {
-        if (totalStrings[i]) {
-            delete[] totalStrings[i];
-            totalStrings[i] = 0;
-        }
-    }
-    if (starTexture) {
-        delete starTexture;
-        starTexture = 0;
-    }
-}
-
 inline IntroScreen::IntroScreen() {
+    float centreX = AppMain::GetLogicalWidth() * 0.5f;
+    float centreY = AppMain::GetLogicalHeight() * 0.5f;
     float width = AppMain::GetLogicalWidth();
     float height = AppMain::GetLogicalHeight();
-    float centreX = width * 0.5f;
-    float centreY = height * 0.5f;
     stash.Init(this, 10.0f, 0, TRANSITION_FROM_TOP);
     Widget* w = AddImage(IMAGE_NONE, FVec2(0, 0), -1, TRANSITION_FADE);
     w->align = ALIGN_CENTRE;
@@ -327,25 +325,25 @@ inline IntroScreen::IntroScreen() {
     playImage.widget = w;
     unknown3d78 = false;
 
-    float x = -130.0f;
     float y = -140.0f;
+    float x = -130.0f;
     for (int i = 0; i < BUTTONS; i++) {
-        if (i == BUTTON_BACK) {
-            w = AddButton(IMAGE_NONE, FVec2(0, 0), -1, TRANSITION_FADE, IMAGE_NONE);
-            w->SetFlag(WIDGET_BACK_BUTTON);
-            buttons[BUTTON_BACK].widget = w;
+        if (i == BUTTON_SHOP) {
+            w = AddBox(FVec2(0, 0), FVec2(373.0f, 114.0f), "", TRANSITION_FADE);
+            w->SetBorder((Hud::Image)0x77, 42.0f);
+            w->SetFlag(WIDGET_TOUCH_BOX);
+            w->colour = Colour(COLOUR_SPECIAL);
+            buttons[i].widget = w;
         } else if (i == BUTTON_PLAY) {
             w = AddBox(FVec2(0, 0), FVec2(373.0f, 114.0f), "", TRANSITION_FADE);
             w->SetBorder((Hud::Image)0x77, 42.0f);
             w->SetFlag(WIDGET_TOUCH_BOX);
             w->colour = Colour(COLOUR_BLUE);
-            buttons[BUTTON_PLAY].widget = w;
-        } else if (i == BUTTON_SHOP) {
-            w = AddBox(FVec2(0, 0), FVec2(373.0f, 114.0f), "", TRANSITION_FADE);
-            w->SetBorder((Hud::Image)0x77, 42.0f);
-            w->SetFlag(WIDGET_TOUCH_BOX);
-            w->colour = Colour(COLOUR_SPECIAL);
-            buttons[BUTTON_SHOP].widget = w;
+            buttons[i].widget = w;
+        } else if (i == BUTTON_BACK) {
+            w = AddButton(IMAGE_NONE, FVec2(0, 0), -1, TRANSITION_FADE, IMAGE_NONE);
+            w->SetFlag(WIDGET_BACK_BUTTON);
+            buttons[i].widget = w;
         } else {
             w = AddBox(FVec2(0, 0), FVec2(118.0f, 118.0f), "", TRANSITION_FADE);
             w->SetBorder((Hud::Image)0x77, 42.0f);
@@ -353,34 +351,29 @@ inline IntroScreen::IntroScreen() {
             w->colour = Colour(COLOUR_SPECIAL);
             buttons[i].widget = w;
         }
-        buttons[i].offset.y = y;
-        buttons[i].offset.x = x;
+        buttons[i].offset = FVec2(x, y);
         buttons[i].widget->textPlacement = TEXT_CENTRE;
         buttons[i].widget->SetTextAlign(ALIGN_CENTRE);
         buttons[i].widget->align = ALIGN_CENTRE;
         buttons[i].widget->SetFont(0xd);
         buttons[i].widget->sound = 1;
         if (i <= BUTTON_STICKERS) {
-            images[i].offset.x = buttons[i].offset.x + 0.0f;
-            images[i].offset.y = buttons[i].offset.y - 5.0f;
+            images[i].offset = FVec2(buttons[i].offset.x + 0.0f, buttons[i].offset.y - 5.0f);
             images[i].widget->align = ALIGN_CENTRE;
-            texts[i].offset.x = buttons[i].offset.x + 0.0f;
-            texts[i].offset.y = buttons[i].offset.y + 56.0f;
+            texts[i].offset = FVec2(buttons[i].offset.x + 0.0f, buttons[i].offset.y + 56.0f);
             texts[i].widget->SetTextAlign(ALIGN_CENTRE);
         }
         if (i <= 1) {
             x += 130.0f;
         } else if (i == 2) {
-            y += 166.0f;
             x = 0.0f;
+            y += 166.0f;
         } else {
             y += 136.0f;
         }
     }
-    shopImage.offset.x = buttons[BUTTON_SHOP].offset.x - 120.0f;
-    shopImage.offset.y = buttons[BUTTON_SHOP].offset.y - 5.0f;
-    playImage.offset.x = buttons[BUTTON_PLAY].offset.x - 120.0f;
-    playImage.offset.y = buttons[BUTTON_PLAY].offset.y - 5.0f;
+    shopImage.offset = FVec2(buttons[BUTTON_SHOP].offset.x - 120.0f, buttons[BUTTON_SHOP].offset.y - 5.0f);
+    playImage.offset = FVec2(buttons[BUTTON_PLAY].offset.x - 120.0f, buttons[BUTTON_PLAY].offset.y - 5.0f);
     buttons[BUTTON_BACK].widget->SetImage((Hud::Image)0x3d);
     buttons[BUTTON_BACK].widget->SetImage((Hud::Image)0x3e, 1);
     w = AddImage((Hud::Image)0x71, FVec2(0, 0), -1, TRANSITION_FADE);
@@ -434,9 +427,9 @@ inline IntroScreen::IntroScreen() {
     advertButton = w;
     advertTimer = 2.0f;
 
+    panelPosition = FVec2(menuButton->position.x - 246.05f, centreY - 252.5f);
     panelSize = FVec2(423.0f, 505.0f);
     hiddenPosition = FVec2(centreX - 248.05f, centreY + 100.0f);
-    panelPosition = FVec2(menuButton->position.x - 246.05f, centreY - 252.5f);
     anchor->SetPosition(hiddenPosition);
     anchor->SetScale(0);
     backOffset = FVec2(194.5f, -232.5f);
