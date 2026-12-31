@@ -229,7 +229,7 @@ public:
         bool opensShop;              /* 0x84: too few bubbles: offers to buy some */
         int selected;                /* 0x88: the slot that was pressed, -1 for none */
 
-        StartSpecials() { Init(); }
+        StartSpecials(FVec2 position = FVec2(0.0f, 0.0f)) : pressedPosition(position) { Init(); }
         void Init();
         /** Starts again with the same two boosts. */
         void Restart() {
