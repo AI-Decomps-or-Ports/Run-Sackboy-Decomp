@@ -57,10 +57,14 @@ void Game::FlushToolTips() { AppMain::GetToolTipManager()->Flush(); }
 void Game::Exit() {
     Menu::SetPage(0, 0);
     AudioFX::Release((AudioFX::ID)SOUND_120);
-    delete introStickers;
-    introStickers = 0;
-    delete world;
-    world = 0;
+    if (introStickers) {
+        delete introStickers;
+        introStickers = 0;
+    }
+    if (world) {
+        delete world;
+        world = 0;
+    }
     if (g_bFlyCam)
         g_bFlyCam = false;
 }
@@ -72,55 +76,75 @@ void Game::ShowMissionOverlay() {
     PlayerState* state = AppMain::GetPlayerState();
     if (creditsActive)
         return;
-    if (!(world->tutorialActive & !AppMain::GetCreditsActive()) && (state->progress & PROGRESS_TUTORIAL_DONE)) {
-        if (Menu::GetPage(0) == (Menu::Page*)missionOverlay) {
-            if (missionOverlayTime > 0.35f && !isTutorialRun)
-                missionOverlayTime = 0.0f;
-        } else if (!missionDisplayActive) {
-            missionDisplayActive = true;
-            if (missionOverlayTime == 0.0f)
-                missionOverlayTime = 6.0f;
-            Menu::PushPage((Menu::Page*)missionOverlay, 0, missionOverlayTime != 6.0f);
-        }
+    if ((world->tutorialActive & !AppMain::GetCreditsActive()) || !(state->progress & PROGRESS_TUTORIAL_DONE)) {
+        if (Menu::GetPage(0) != (Menu::Page*)pausePage && Menu::GetPage(0) != (Menu::Page*)continuePage &&
+            Menu::GetPage(0) != (Menu::Page*)tutorialPage && world->player->data.deathTicks <= 0)
+            Menu::PushPage((Menu::Page*)tutorialPage, 0, true);
+        return;
     }
+    Menu::Page* tutorial = (Menu::Page*)tutorialPage;
+    int tutorialMenuState = this->tutorialMenuState;
+    if (tutorialMenuState == 0 || tutorialMenuState == 5) {
+        if (Menu::GetPage(0) != tutorial)
+            Menu::PushPage(tutorial, 0, true);
+    }
+    if (Menu::GetPage(0) == tutorial) {
+        if (tutorialMenuState == 6) {
+            Menu::PopPage(0, true);
+            missionDisplayActive = true;
+        }
+        return;
+    }
+    if (Menu::GetPage(0) == (Menu::Page*)missionOverlay || missionDisplayActive)
+        return;
+    missionDisplayActive = true;
+    if (missionOverlayTime == 0.0f)
+        missionOverlayTime = 6.0f;
+    if (!(missionOverlayTime > 0.35f) || isTutorialRun) {
+        missionOverlayTime = 0.0f;
+        return;
+    }
+    Menu::PushPage((Menu::Page*)missionOverlay, 0, missionOverlayTime != 6.0f);
 }
 
 int Game::GetCurrentMultiplier() { return multiplier; }
 
 double Game::CalculateScore() {
     PlayerState* state = AppMain::GetPlayerState();
-    float bubbles = state->runStats[STAT_BUBBLES_COLLECTED] * 2.5f;
-    return multiplier * ((double)state->RunStatFloat(STAT_DISTANCE) + bubbles + (float)bonusScore);
+    double score = (double)state->RunStatFloat(STAT_DISTANCE) + state->runStats[STAT_BUBBLES_COLLECTED] * 2.5f;
+    score += (float)bonusScore;
+    return (float)multiplier * score;
 }
 
 bool Game::HasShownMissionDisplay() { return missionDisplayActive && Menu::GetPage(0) != (Menu::Page*)missionOverlay; }
 
 void Game::SetPaused(bool pause, bool showMenu) {
-    if (pause == true && paused)
-        return;
-    if (introScreenActive) {
-        unknown27 = true;
-        return;
-    }
-    if (postRaceScreenActive)
-        return;
-    if (world->player->data.unknownE0a || world->player->data.deathTicks > 0 || world->player->data.unknownE34 > 0.0f ||
-        world->player->data.negativitronState == 1)
-        return;
-    AppMain::PauseAudio();
-    AudioFX::Play((AudioFX::ID)0, 1.0f, 1.0f, false, false);
-    if (Menu::GetPage(0) == (Menu::Page*)missionOverlay && missionOverlayTime > 0.35f)
-        missionDisplayActive = false;
-    if (Menu::GetPage(0) == (Menu::Page*)tutorialPage) {
-        Menu::Flush(false, 0);
-        Menu::Flush(false, 1);
-    }
-    if (showMenu == true) {
-        if (creditsActive) {
-            if (Menu::GetPage(0) != (Menu::Page*)pauseCreditsPage)
+    if (pause == true && !paused) {
+        if (introScreenActive) {
+            unknown27 = true;
+            return;
+        }
+        if (postRaceScreenActive)
+            return;
+        if (world->player->data.unknownE0a || world->player->data.deathTicks > 0 || world->player->data.unknownE34 > 0.0f ||
+            world->player->data.negativitronState == 1)
+            return;
+        AppMain::PauseAudio();
+        AudioFX::Play((AudioFX::ID)0, 1.0f, 1.0f, false, false);
+        if (Menu::GetPage(0) == (Menu::Page*)missionOverlay && missionOverlayTime > 0.35f)
+            missionDisplayActive = false;
+        if (Menu::GetPage(0) == (Menu::Page*)tutorialPage) {
+            Menu::Flush(false, 0);
+            Menu::Flush(false, 1);
+        }
+        if (showMenu == true) {
+            if (creditsActive) {
+                if (Menu::GetPage(0) == (Menu::Page*)pauseCreditsPage)
+                    return;
                 Menu::PushPage((Menu::Page*)pauseCreditsPage, 0, false);
-        } else {
-            Menu::PushPage((Menu::Page*)pausePage, 0, false);
+            } else {
+                Menu::PushPage((Menu::Page*)pausePage, 0, false);
+            }
         }
     }
     unknown4a0 = false;
@@ -173,12 +197,14 @@ void Game::EndRun() {
     unknown8985 = false;
     world->player->DumpShield();
     world->player->DumpAllPickups();
-    AppMain::GetGame()->specialActive[SPECIAL_SHIELD] = false;
-    AppMain::GetGame()->SetCurrentMultiplier();
+    Game* game = AppMain::GetGame();
+    game->specialActive[SPECIAL_SHIELD] = false;
+    game->SetCurrentMultiplier();
     world->player->DeadlyTouch((DeathType)5);
-    if (isTutorialRun)
+    if (isTutorialRun) {
         AppMain::GetGame()->tutorialState = 0;
-    ((Menu::InGameTutorial*)tutorialPage)->ResetTutorialValues();
+        ((Menu::InGameTutorial*)tutorialPage)->ResetTutorialValues();
+    }
     missionDisplayActive = true;
 }
 
@@ -192,16 +218,17 @@ void Game::UpdateStatsInOneGame() {
         return;
     PlayerState* state = AppMain::GetPlayerState();
     for (int i = 0; i < STAT_COUNT; i++) {
-        if (GetPlayerStatDataType((PlayerStatType)i) == 1) {
-            if (state->bestStats[i].f < state->RunStatFloat(i)) {
-                state->bestStats[i].f = state->RunStatFloat(i);
+        switch (GetPlayerStatDataType((PlayerStatType)i)) {
+            case 0:
+                if (state->bestStats[i].i < state->runStats[i])
+                    state->bestStats[i].i = state->runStats[i];
                 state->dirty = true;
-            }
-        } else if (GetPlayerStatDataType((PlayerStatType)i) == 0) {
-            if (state->bestStats[i].i < state->RunStat(i)) {
-                state->bestStats[i].i = state->RunStat(i);
+                break;
+            case 1:
+                if (state->bestStats[i].f < (float&)state->runStats[i])
+                    state->bestStats[i].f = (float&)state->runStats[i];
                 state->dirty = true;
-            }
+                break;
         }
     }
 }

@@ -206,7 +206,7 @@ public:
     bool unknown8985;            /* 0x8985: from Enter to EndRun */
     UNKNOWN(0x8986, 0x8f44);
     char tutorialPage[0x218];    /* 0x8f44, a Menu::InGameTutorial */
-    int tutorialMenuLastState;   /* 0x915c, inside the tutorial page, probably */
+    int tutorialMenuState;       /* 0x915c, inside the tutorial page, probably */
     int tutorialState;           /* 0x9160 */
 
     static bool m_bEnableDrawDebug;
