@@ -179,19 +179,19 @@ bool PrimitiveBuffer::Render(bool is3D, bool upload) {
                     } else {
                         glEnable(GL_BLEND);
                         glEnable(GL_BLEND);
-                    if (current->blendMode == BLEND_ALPHA || current->blendMode == BLEND_GLINT) {
-                        glBlendEquation(GL_FUNC_ADD);
-                        glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
-                    } else if (current->blendMode == BLEND_DEST_ALPHA) {
-                        glBlendEquation(GL_FUNC_ADD);
-                        glBlendFunc(GL_DST_ALPHA, GL_ONE_MINUS_DST_ALPHA);
-                    } else if (current->blendMode == BLEND_ADD) {
-                        glBlendEquation(GL_FUNC_ADD);
-                        glBlendFunc(GL_ONE, GL_ONE);
-                    } else if (current->blendMode == BLEND_ALPHA_ADD) {
-                        glBlendEquation(GL_FUNC_ADD);
-                        glBlendFunc(GL_SRC_ALPHA, GL_ONE);
-                    }
+                        if (current->blendMode == BLEND_ALPHA || current->blendMode == BLEND_GLINT) {
+                            glBlendEquation(GL_FUNC_ADD);
+                            glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+                        } else if (current->blendMode == BLEND_DEST_ALPHA) {
+                            glBlendEquation(GL_FUNC_ADD);
+                            glBlendFunc(GL_DST_ALPHA, GL_ONE_MINUS_DST_ALPHA);
+                        } else if (current->blendMode == BLEND_ADD) {
+                            glBlendEquation(GL_FUNC_ADD);
+                            glBlendFunc(GL_ONE, GL_ONE);
+                        } else if (current->blendMode == BLEND_ALPHA_ADD) {
+                            glBlendEquation(GL_FUNC_ADD);
+                            glBlendFunc(GL_SRC_ALPHA, GL_ONE);
+                        }
                     }
                 }
                 lastBlendMode = current->blendMode;
