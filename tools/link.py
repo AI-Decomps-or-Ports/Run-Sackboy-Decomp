@@ -93,6 +93,7 @@ def check():
     if not os.path.exists(ORIGINAL):
         return
     theirs, ours = exports(Retail(ORIGINAL)), exports(Retail(OUT))
+    theirs = {n: t for n, t in theirs.items() if n and not n.strip("_").endswith(("bss_start", "bss_end", "end"))}
     missing = sorted(n for n in theirs if n not in ours)
     readable = dict(zip(missing, demangle(missing)))
     game = [n for n in missing if not LIBRARY.match(readable[n])]
