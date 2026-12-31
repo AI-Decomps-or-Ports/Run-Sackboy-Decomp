@@ -10,6 +10,7 @@
 #include "Audio.h"
 #include "CopyText.h"
 #include "Pak.h"
+#include "VoucherServiceURL.h"
 
 // Parts of other modules that are used here. Their own headers describe them in full.
 int FindLocale(const char* name, bool, bool);
@@ -77,16 +78,6 @@ public:
     Program() : id(0) {}
     ~Program();
     int Init(const char* vertexSource, const char* fragmentSource, bool es3);
-};
-
-struct VoucherServiceURL {
-    /** What the address of the voucher server is made of. */
-    struct VoucherServiceURLParams {
-        const char* region;
-        const char* text2;
-        const char* text1;
-    };
-    static bool GetURLFromRegion(VoucherServiceURLParams& params, char* outUrl);
 };
 
 namespace Resource {
