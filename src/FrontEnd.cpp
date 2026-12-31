@@ -523,10 +523,8 @@ void FrontEnd::RenderFrameShadowBuffer() {
 /** Draws the pod and what stands in it, and hangs the string of the menu's panel on Sackboy. */
 void FrontEnd::RenderFrame3D() {
     /* The camera moves a little all the time. */
-    FVec3 eye = cameraPos;
-    eye.x += sinf(swayAngle * (3.14159f / 180.0f)) * 0.02f;
-    eye.y += cosf(swayAngle * (3.14159f / 180.0f) * 2.0f) * 0.01f;
-    eye.x += g_feCameraOffset;
+    FVec3 eye(cameraPos.x + sinf(swayAngle * (3.14159f / 180.0f)) * 0.02f + g_feCameraOffset,
+              cameraPos.y + cosf(swayAngle * (3.14159f / 180.0f) * 2.0f) * 0.01f, cameraPos.z);
     AppMain::SetCameraFocus(cameraFocus);
     AppMain::SetCameraPos(eye);
     AppMain::SetCameraFov(cameraFovY);
@@ -550,15 +548,16 @@ void FrontEnd::RenderFrame3D() {
     FVec2 position = poppit->position;
     FVec2 size = poppit->size;
     float hidden = 1.0f - poppit->shown;
-    size.x += hidden * (poppit->hiddenSize.x - size.x);
-    size.y += hidden * (poppit->hiddenSize.y - size.y);
     position.x += hidden * (poppit->hiddenPosition.x - position.x);
     position.y += hidden * (poppit->hiddenPosition.y - position.y);
+    size.x += hidden * (poppit->hiddenSize.x - size.x);
+    size.y += hidden * (poppit->hiddenSize.y - size.y);
     FVec2 centre(position.x + size.x * 0.5f, position.y + size.y * 0.5f);
     FVec3 point(centre.x - size.x * 0.5f + 1.0f, centre.y, 0.98f);
     AppMain::Unproject(point, point);
-    FVec3 direction = point - eye;
-    FVec3 end = eye + direction * (-eye.z / direction.z);
+    float depth = point.z - eye.z;
+    float part = -eye.z / depth;
+    FVec3 end = eye + (point - eye) * part;
     player->UpdateTether(1.0f / 60.0f);
     AppMain::GetTether()->SetEndPos(end);
 }
@@ -578,9 +577,8 @@ void FrontEnd::RenderFramePostCopy3D() {
         anim.Render(Player::m_costumeData[part].model, Player::m_costumeData[part].anim, 1, meshMask);
     if (heldModel) {
         Matrix44 transform = anim.GetCurrentMatrix(Player::m_costumeData[1].anim, heldBone);
-        transform.m[3][0] *= 0.05f;
-        transform.m[3][1] *= 0.05f;
-        transform.m[3][2] *= 0.05f;
+        FVec3& position = *(FVec3*)transform.m[3];
+        position = position * 0.05f;
         AppMain::SetModelMatrix(transform, heldScale * 0.05f);
         heldModel->RenderAll(PROGRAM_OF_MESH);
     }

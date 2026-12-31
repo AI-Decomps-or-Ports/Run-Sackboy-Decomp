@@ -960,19 +960,21 @@ void SetReflectParams() {
     ParamTable* parameters = Shaders::GetProgram(Shaders::PREFAB_VERTEX_SIMPLE)->paramTable;
     static FVec4 s_recipScreen;
     Texture* texture;
-    float width, height, amount;
+    float width, height, aspect, amount;
     if (GetEnableOffscreenRender()) {
         texture = g_pFrameBuffer;
         width = texture->width;
         height = texture->height;
+        aspect = width / height;
         amount = 0.01f;
     } else {
         texture = g_pRefractTex;
         width = GetLogicalWidth();
         height = GetLogicalHeight();
+        aspect = width / height;
         amount = 0.1f;
     }
-    s_recipScreen = FVec4(1.0f / width, 1.0f / height, width / height * amount, amount);
+    s_recipScreen = FVec4(1.0f / width, 1.0f / height, aspect * amount, amount);
     parameters->Set(ParamTable::kRecipScreen, &s_recipScreen);
     parameters->Set(ParamTable::kTex1, texture);
 }
