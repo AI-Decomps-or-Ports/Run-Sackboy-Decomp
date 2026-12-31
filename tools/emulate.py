@@ -7,7 +7,8 @@ Memory gets its values when it is first read: pointers, small numbers, floats, b
 often numbers that the function compares with, so that many branches are taken.
 --set 26dc=0,1a0=1|2.5|x : values of fields of `this` by hex offset, one of them per run (x: made up). `e0a=b1` sets one byte,
   `7c=h-1` two bytes. `dd4>90=0.0` goes through a pointer, `AppMain::GetGame>28=b0` starts from what a function returns.
-  `arg3=0.0|x` is the fourth word of the arguments (`this` is the first).
+  `arg3=0.0|x` is the fourth word of the arguments (`this` is the first), `@a300004=1` an address.
+  `World::CollideVertical()=1.0|x` is what a function returns, `World::CollideVertical#4=0|43` what it writes to its argument 4.
 --one SEED --all: one run with every call printed. --havoc 15: calls change 15% of the memory. --limit: basic blocks per run.
 --cover FILE adds up the code seen by several tests. --replay FILE.pkl runs the failures of the last test again, --nth one of them,
 --watch 1234,5678 prints every write to these addresses."""
@@ -242,6 +243,7 @@ class World:
         s.used = {}
         s.argv = None
         s.bools = set()
+        s.vals = set()
 
     def get(s, key, kind):
         v = s.over.get(key)
@@ -250,6 +252,7 @@ class World:
         if kind == "bool1":
             v &= 1
         s.used[key] = v
+        s.vals.add(v)
         return v
 
     def child(s, n, plan):
@@ -416,6 +419,7 @@ class Side:
         s.bad = None
         s.exc = set()
         s.skip = set()
+        s.low = False
 
     def setup(s):
         u = s.u = Uc(UC_ARCH_ARM, UC_MODE_ARM)
@@ -473,6 +477,7 @@ class Side:
                 if size == 1:
                     s.w.bools.add(wd)
                 v = s.w.mat[wd] = s.w.value(wd, k)
+            s.w.vals.add(v)
             p = wd & ~0xFFF
             if p not in s.pages and not BASE <= wd < ITOP:
                 s.u.mem_map(p, 0x1000)
@@ -501,6 +506,8 @@ class Side:
     def write(s, u, acc, addr, size, val, ud):
         if any(w not in s.seen for w in range(addr & ~3, addr + size, 4)):
             s.mat(addr, size, None)
+        if addr < 0x10000:
+            s.low = True  # through a null pointer: the real game would have crashed
         if addr & 3 and size == 4 and s.own(val & 0xFFFFFFFF):
             s.skip.update(range(addr & ~3, addr + size, 4))  # an address across two words
         if WATCH and any(addr <= x < addr + size for x in WATCH):
@@ -544,6 +551,10 @@ class Side:
 
     def canon(s, v, size=None, depth=0):
         v &= 0xFFFFFFFF
+        if 0x7F800000 < v & 0x7FFFFFFF < 0x7FFF0000:
+            return "nan"
+        if v in s.w.vals:
+            return v  # made up, not an address of ours
         if v in STUBADR:
             return "func:" + STUBS[(v - STUB) // 16]
         if s.u_low <= v < STACK + STKSZ and v >= STACK:
@@ -563,8 +574,6 @@ class Side:
             if len(c) >= 1 and all(32 <= x < 127 or x in (10, 13) or x >= 0x80 for x in c):
                 return ("str", c)
             return ("static", s.words(v, size or 4, depth))
-        if v & 0x7F800000 == 0x7F800000 and v & 0x7FFFFF:
-            return "nan"
         return v
 
     def words(s, p, size, depth=0):
@@ -756,8 +765,16 @@ class Side:
                     wi += 1
         s.log.append(("CALL", d, tuple(shown), s.flush()))
         # what it gives back
-        for nm, v in zip(names, A):
+        for ni, (nm, v) in enumerate(zip(names, A)):
             t = nm.strip()
+            if SETS and not nm.startswith("SRET"):
+                q = wanted(s.w, "%s#%d" % (base, ni), n)
+                if q is not None:
+                    s.touch(v[0], 4)
+                    s.mat(v[0], 4, None)
+                    u.mem_write(v[0], struct.pack("<I", q))
+                    s.mark(v[0], 4)
+                    continue
             if nm.startswith("SRET"):
                 s.fill(v[0], SRET[rk], "float", key)
                 ret = v[0]
@@ -799,6 +816,8 @@ class Side:
                         continue
                     u.mem_write(w, struct.pack("<I", nv))
                     s.cur[w] = nv
+        if ret is None and SETS:
+            ret = wanted(s.w, base + "()", n)
         if ret is None:
             if rk == "new":
                 ret = 0x08000000 + 0x4000 * s.allocs
@@ -1137,11 +1156,14 @@ def setup(w, seed):
     """the values that the user asked for with --set"""
     for path, vs in SETS:
         v = vs[H(seed, path) % len(vs)]
-        if v == "x" or path.startswith("arg"):
+        if v == "x" or path.startswith("arg") or "(" in path or "#" in path:
             continue
         steps = path.split(">")
         at = 0x0D000000
         for n, t in enumerate(steps):
+            if t[0] == "@":
+                at = int(t[1:], 16)
+                t = "0"
             if not re.match(r"[0-9a-f]+$", t):  # what a function returns
                 at = RETP.setdefault(t, 0x0B000000 + 0x10000 * (len(RETP) + 1))
                 continue
@@ -1163,6 +1185,23 @@ def setup(w, seed):
             w.mat[at] = (f2i(float(v)) if "." in v else int(v, 0)) & 0xFFFFFFFF
 
 
+def num(v):
+    return (f2i(float(v)) if "." in v else int(v, 0)) & 0xFFFFFFFF
+
+
+def wanted(w, what, n):
+    """--set for what a function returns or gives back, or None"""
+    for path, vs in SETS:
+        if path == what:
+            v = w.over.get(H(what, n))
+            if v is None:
+                v = vs[H(w.seed, what, n) % len(vs)]
+                v = None if v == "x" else num(v)
+            if v is not None:
+                w.used[H(what, n)] = v
+            return v
+
+
 def test(name, im, sec, start, size, runs, seed0, verbose, havoc):
     a, z = retail.funcs[name]
     d = dm(name)
@@ -1172,6 +1211,7 @@ def test(name, im, sec, start, size, runs, seed0, verbose, havoc):
     tl = 0
     ok = 0
     full = 0
+    null = 0
     ps = params(d) or []
     corpus = []
     rnd = random.Random(seed0)
@@ -1255,7 +1295,9 @@ def test(name, im, sec, start, size, runs, seed0, verbose, havoc):
             k = len(la)
             la = la + [("RESULT", A.canon(A.result))]
             lb = lb + [("RESULT", B.canon(B.result))]
-        if k is not None:
+        if k is not None and (A.low or B.low):
+            null += 1
+        elif k is not None:
             res.append((seed, k, la, lb, A.bad, B.bad))
             bad.append(w)
         else:
@@ -1281,8 +1323,16 @@ def test(name, im, sec, start, size, runs, seed0, verbose, havoc):
     allc = code_of(a, z)
     un = sorted(allc - cover)
     print(
-        "%-62s runs %d same %d, to the end %d, calls %d, code seen %d%%"
-        % (d[:62], runs, ok, full, tl, 100 * len(allc & cover) // len(allc)),
+        "%-62s runs %d same %d%s, to the end %d, calls %d, code seen %d%%"
+        % (
+            d[:62],
+            runs,
+            ok,
+            ", %d wrote to a null pointer" % null if null else "",
+            full,
+            tl,
+            100 * len(allc & cover) // len(allc),
+        ),
         flush=True,
     )
     if un and verbose:
