@@ -43,8 +43,11 @@ enum PurchaseFlag {
 
 /** Bits of PlayerState::progress. */
 enum ProgressFlag {
+    PROGRESS_MUSIC_OFF = 1 << 0,
     PROGRESS_DOUBLE_BUBBLE = 1 << 1,   /**< bought */
     PROGRESS_TUTORIAL_DONE = 1 << 2,
+    PROGRESS_SOUND_OFF = 1 << 13,
+    PROGRESS_ANALYTICS_OFF = 1 << 14,
     PROGRESS_GROUP_STARTED = 1 << 29,    /**< set while there is nothing to say about a new group of special stickers, probably */
     PROGRESS_GROUP_COMPLETED = 1 << 30,
     PROGRESS_USED_SHIELD = 1 << 25   /**< a filled shield was used once; the next ones cost more */

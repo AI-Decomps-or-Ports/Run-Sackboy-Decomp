@@ -17,6 +17,7 @@ namespace Menu { struct Poppit; }
 void AudioResumeMusic();
 
 namespace Resource {
+int GetDevice();
 int GetScreenWidth();
 int GetScreenHeight();
 int GetLocale();
@@ -61,6 +62,21 @@ inline float GetLogicalHeight() { return g_resolutionScalar * Resource::GetScree
 
 extern int g_advertPurchaseCheck;
 extern Texture* g_pLoadingTex;
+
+/** Whether the device is good enough for the glow and the refraction: these need the picture drawn to a texture first. */
+inline bool GetEnableOffscreenRender() {
+    int device = Resource::GetDevice();
+    if (device < 11)
+        return false;
+    switch (device) {
+        case 13:
+        case 14:
+        case 18:
+            return false;
+        default:
+            return true;
+    }
+}
 
 inline Menu::Poppit* GetPoppit() { return (Menu::Poppit*)g_pPoppit; }
 

@@ -868,7 +868,7 @@ void EndRun() {
 
 void SetRunAgainMode(bool again) {
     if (g_pCurrentScreen && g_pCurrentScreen == g_pGame)
-        g_pGame->runAgainMode = again;
+        g_pGame->introScreenPage.runAgainMode = again;
 }
 
 void BeginThemeMusic() {
@@ -1366,7 +1366,11 @@ void InitGraphics() {
     g_shadowHalfY = 10.0f;
     SetLightDirection(FVec3(0.25f, 1.0f, 0.5f), FVec3(0.0f, 0.0f, 0.0f));
     PostEffects::Init();
-if (DeviceSupportShadows()) { if (!g_pShadowBuffer) g_pShadowBuffer = new Texture(0x300, 0x300, true, -1, 0, 0, false);}    glBindFramebuffer(GL_FRAMEBUFFER, 0);
+    if (DeviceSupportShadows()) {
+        if (!g_pShadowBuffer)
+            g_pShadowBuffer = new Texture(0x300, 0x300, true, -1, 0, 0, false);
+    }
+    glBindFramebuffer(GL_FRAMEBUFFER, 0);
     g_pFrameBuffer = 0;
 }
 

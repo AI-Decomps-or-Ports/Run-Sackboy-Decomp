@@ -139,3 +139,9 @@ public:
     void TriggerPrizeOn(ChestReward reward);
     void TriggerGodrays();
 };
+
+inline FrontEnd::FrontEnd() : sprayOn(false) {
+    for (int i = 0; i < 2; i++)
+        confettiOn[i] = false;
+    unknown362c = 0;
+}

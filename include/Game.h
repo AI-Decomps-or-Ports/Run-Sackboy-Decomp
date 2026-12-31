@@ -2,6 +2,7 @@
 #include "Screen.h"
 #include "SerialiseObject.h"
 #include "GameCamera.h"
+#include "MenuPages.h"
 #include "PlayerState.h"
 #include "World.h"
 #include "types.h"
@@ -53,6 +54,11 @@ struct CommerceConfig : public SerialiseObject {
 
     CommerceConfig();
 };
+
+namespace Resource {
+u64 GetTime();
+float ScreenGetDisplayDensity();
+}
 
 /** The run: the level, the score and the pages that can lie over it. */
 class Game : public Screen {
@@ -196,11 +202,15 @@ public:
             int image;               /* 0x0, Hud::Image */
             char text[0xc];          /* 0x4 */
             int textId;              /* 0x10, -1 for none */
-            UNKNOWN(0x14, 0x1c);
+            int unknown14;           /* 0x14 */
+            int unknown18;           /* 0x18 */
             int unknown1c;           /* 0x1c */
             int special;             /* 0x20 */
-            UNKNOWN(0x24, 0x2c);
+            float unknown24;         /* 0x24 */
+            float unknown28;         /* 0x28 */
             float scale;             /* 0x2c */
+
+            Slot() : image(0x92), textId(-1), unknown14(0), unknown18(0), unknown1c(0), unknown24(1.0f), unknown28(0.0f) {}
         };
         Slot slots[2];               /* 0x0 */
         FVec2 pressedPosition;       /* 0x60: where the pressed one flies up from */
@@ -215,6 +225,7 @@ public:
         bool unknown84;              /* 0x84 */
         int selected;                /* 0x88: the slot that was pressed, -1 for none */
 
+        StartSpecials() { Init(); }
         void Init();
         /** Starts again with the same two boosts. */
         void Restart() {
@@ -237,22 +248,13 @@ public:
     int unknown4a8;              /* 0x4a8 */
     bool isTutorialRun;          /* 0x4ac */
     int unknown4b0;              /* 0x4b0 */
-    char missionOverlay[0x44];   /* 0x4b4, the page; its real layout belongs to the menu, like the pages below */
-    char missionWidgets[0xb40];  /* 0x4f8 */
-    float missionOverlayTime;    /* 0x1038 */
-    char pausePage[0xf84];       /* 0x103c */
-    char pauseCreditsPage[0xc0]; /* 0x1fc0 */
-    char introScreenPage[0x21dc];  /* 0x2080 */
-    bool runAgainMode;           /* 0x425c, inside the intro screen page */
-    UNKNOWN(0x425d, 0x5e04);
-    char continuePage[0x2b7c];   /* 0x5e04 */
-    StatValue bestScore;         /* 0x8980: from the runs before this one */
-    UNKNOWN(0x8984, 0x8985);
-    bool unknown8985;            /* 0x8985: from Enter to EndRun */
-    UNKNOWN(0x8986, 0x8f44);
-    char tutorialPage[0x218];    /* 0x8f44, a Menu::InGameTutorial */
-    int tutorialMenuState;       /* 0x915c, inside the tutorial page, probably */
-    int tutorialState;           /* 0x9160 */
+    /* The pages, each with its real layout in the header of its own. */
+    Menu::MissionOverlayStorage missionOverlay;   /* 0x4b4 */
+    Menu::PauseStorage pausePage;                 /* 0x103c */
+    Menu::PauseCreditsStorage pauseCreditsPage;   /* 0x1fc0 */
+    Menu::IntroScreenStorage introScreenPage;     /* 0x2080 */
+    Menu::ContinueStorage continuePage;           /* 0x5e04 */
+    Menu::TutorialStorage tutorialPage;           /* 0x8f44 */
 
     static bool m_bEnableDrawDebug;
 
@@ -311,3 +313,21 @@ public:
     void AddToolTip(const char* text, int icon, AudioFX::ID sound);
     void FlushToolTips();
 };
+
+inline Game::Game() {
+    world = 0;
+    paused = false;
+    introScreenActive = true;
+    postRaceScreenActive = false;
+    gameStart = false;
+    running = false;
+    startSpecials.unknown84 = false;
+    isTutorialRun = false;
+    creditsActive = false;
+    multiplier = 0;
+    configRequestTime = Resource::GetTime();
+    advertRequestTime = Resource::GetTime();
+    catalogRequestTime = Resource::GetTime();
+    displayDensity = Resource::ScreenGetDisplayDensity();
+    Reset();
+}

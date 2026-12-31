@@ -16,6 +16,16 @@ struct Poppit {
     FVec2 hiddenPosition, hiddenSize;   /* 0x34: where it comes from */
     FVec2 movePosition, moveSize;       /* 0x44: what is left to go */
 
+    Poppit(FVec2 position, FVec2 size, FVec2 targetPosition, FVec2 targetSize)
+        : visible(false), moveTime(0), fade(1.0f), shown(0), position(position), size(size),
+          targetPosition(targetPosition), targetSize(targetSize), hiddenPosition(0, 0), hiddenSize(0, 0) {
+        SetMove();
+        image = 4;
+    }
+    void SetMove() {
+        movePosition = targetPosition - position;
+        moveSize = targetSize - size;
+    }
     void Render(PrimitiveBuffer* buffer);
     /** Glides on for 0.2 seconds, and comes or goes in 0.6. */
     void Update(float deltaTime) {

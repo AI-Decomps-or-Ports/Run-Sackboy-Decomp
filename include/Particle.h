@@ -160,6 +160,14 @@ public:
         areaSize.y = areaMax.y - areaMin.y;
     }
 
+    Manager(int maxParticles, int maxParticles2D)
+        : effectCount(0), firstAdditive(NULL), firstAlpha(NULL), texture(NULL), additiveCount(0), alphaCount(0),
+          additiveCount2D(0), alphaCount2D(0), particles(NULL), firstFree(NULL), currentBuffer(0), vertexCount(0),
+          vertexCount2D(0), areaMin(-10.0f, 0.0f), areaMax(10.0f, 30.0f) {
+        areaSize.x = areaMax.x - areaMin.x;
+        areaSize.y = areaMax.y - areaMin.y;
+        Init(maxParticles, maxParticles2D);
+    }
     void Init(int maxParticles, int maxParticles2D);
     ~Manager();
     u32 CreateEffect(const char* path);
