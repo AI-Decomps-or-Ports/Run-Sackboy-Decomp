@@ -4,6 +4,7 @@
 #include "Screen.h"
 
 class Texture;
+class AudioSource;
 namespace Menu { struct Poppit; }
 namespace GameConfig { const char* GetAnalyticsReportCode(); }
 
@@ -46,7 +47,7 @@ void ShowSystemGenericIapError();
 const char* GetLoc(int stringId, int locale);
 int FindLocale(const char* code, bool unknown1, bool unknown2);
 
-namespace AudioFX { void Play(ID sound, float volume, float pitch, bool loop, bool unknown); }
+namespace AudioFX { AudioSource* Play(ID sound, float volume, float pitch, bool loop, bool unknown); }
 
 namespace AppMain {
 extern bool g_bInitialised, g_bLoaded, g_bHaveEntered, g_bScreenChangeRequested;
