@@ -868,7 +868,7 @@ void Player::UpdateTether(float deltaTime) {
                             AppMain::GetTrueTypeFontSize((AppMain::FontStyle)1), scale, data.tetherTime * -20.0f - 90.0f,
                             70.0f, false, colour, GetLoc(data.tetherProp, Resource::GetLocale()));
     }
-    FVec4 colour = TETHER_COLOUR;
+    FVec4 colour = STRING_COLOUR;
     colour.w = alpha;
     data.tether->SetRgba(colour);
 }

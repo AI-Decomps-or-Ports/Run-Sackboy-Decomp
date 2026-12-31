@@ -1,5 +1,5 @@
 #pragma once
-#include "types.h"
+#include "Tether.h"
 
 /** A colour of the menu, as ABGR. In the original every file that includes this header (AppMain.cpp with all menu pages, GameConfig.cpp
  *  and Player.cpp) has a copy of each colour, filled at start-up, used or not. The names are not in the library. */
@@ -39,11 +39,9 @@ struct Colour {
         MENU_COLOUR(0x6a, 0xa1, 0x39), MENU_COLOUR(0x6a, 0xa1, 0x39), MENU_COLOUR(0x0b, 0xc6, 0xc7),        \
         MENU_COLOUR(0x9f, 0x21, 0xce), MENU_COLOUR(0xec, 0x8c, 0xba), MENU_COLOUR(0xd0, 0x1a, 0x0d),        \
         MENU_COLOUR(0xd0, 0xd0, 0xd0)
-#define TETHER_COLOUR_VALUES 100 / 255.0f, 187 / 255.0f, 254 / 255.0f, 1.0f
 
 #ifdef MENU_COLOURS_OF_THIS_FILE
 /* Player.cpp and GameConfig.cpp: separate objects, as in the original. */
-static FVec4 TETHER_COLOUR(TETHER_COLOUR_VALUES);
 #define MENU_COLOUR(name, place, red, green, blue) static Colour name(red, green, blue);
 MENU_COLOUR_LIST_1(MENU_COLOUR)
 static Colour COSTUME_COLOURS[13] = {COSTUME_COLOUR_LIST(Colour)};
@@ -74,7 +72,7 @@ struct SharedColours {
 template <int block>
 MenuColours SharedColours<block>::value;
 static MenuColours& g_menuColours = SharedColours<0>::value;
-inline MenuColours::MenuColours() : tether(TETHER_COLOUR_VALUES) {
+inline MenuColours::MenuColours() : tether(STRING_COLOUR_VALUES) {
 #define MENU_COLOUR(name, place, red, green, blue) values[place] = Colour(red, green, blue);
     MENU_COLOUR_LIST_1(MENU_COLOUR)
     MENU_COLOUR_LIST_2(MENU_COLOUR)
@@ -87,6 +85,7 @@ inline MenuColours::MenuColours() : tether(TETHER_COLOUR_VALUES) {
 MENU_COLOUR_LIST_1(MENU_COLOUR)
 MENU_COLOUR_LIST_2(MENU_COLOUR)
 #undef MENU_COLOUR
+/* STRING_COLOUR of Tether.h, the copy in the block. */
 static const FVec4& TETHER_COLOUR = g_menuColours.tether;
 static const u32 (&COSTUME_COLOURS)[13] = g_menuColours.costumes;
 }
