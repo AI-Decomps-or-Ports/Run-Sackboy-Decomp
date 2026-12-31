@@ -10,14 +10,20 @@
 #include "PlayerState.h"
 #include "Poppit.h"
 #include "Tether.h"
+#include "ToolTipManager.h"
 
 class PrimitiveBuffer;
 extern float g_feCameraOffset;
 void AudioStopMusic();
 void AudioSetMusicVolume(float volume);
-namespace AppMain { void LoadFeTex(); }
+namespace AppMain {
+void LoadFeTex();
+bool TouchTestRect(const FVec2& position, const FVec2& size, FVec2* outPosition, bool allowRear);
+FVec2 TouchGetDragDelta(bool allowRear);
+}
 namespace Menu {
 class Page;
+Page* GetPage(u32 layer);
 bool RestoreState();
 void Flush(bool immediately, int layer);
 void SetPage(Page* page, int layer);
@@ -598,3 +604,284 @@ void FrontEnd::RenderFramePostCopy3D() {
 }
 
 FrontEnd::~FrontEnd() {}
+
+/** Moves the camera, picks what Sackboy does, and runs the chest with its prizes and confetti. */
+void FrontEnd::UpdateFrame(float deltaTime) {
+    player->CheckCostumeAsync();
+    RefreshPickupTransforms();
+    /* What Sackboy holds shrinks away before something else grows in its place. */
+    if (upgradeModel != heldModel) {
+        heldScale -= 0.1f;
+        if (heldScale <= 0.0f) {
+            heldScale = 0.0f;
+            heldModel = upgradeModel;
+            heldBone = upgradeBone;
+        }
+    } else {
+        heldScale += 0.1f;
+        if (heldScale > 1.0f)
+            heldScale = 1.0f;
+    }
+    AppMain::GetToolTipManager()->Update(deltaTime);
+
+    static float s_unusedAngle = 0.0f;
+    s_unusedAngle += deltaTime * 10.0f;
+    if (s_unusedAngle > 200.0f)
+        s_unusedAngle -= 200.0f;
+    swayAngle += deltaTime * 50.0f;
+    if (swayAngle > 360.0f)
+        swayAngle -= 360.0f;
+
+    FVec3 focus = config.cameraFocus;
+    FVec3 position = config.cameraPos;
+    float fovY = config.cameraFovY;
+    bool showsChest = false;
+    Menu::Page* page = Menu::GetPage(0);
+    g_feCameraOffset *= 0.99f;
+    float width = AppMain::GetLogicalWidth();
+    float height = AppMain::GetLogicalHeight();
+    if (AppMain::TouchTestRect(FVec2(0.0f, 0.0f), FVec2(width, height), 0, false) == true) {
+        FVec2 drag = AppMain::TouchGetDragDelta(true);
+        g_feCameraOffset += drag.x * -0.002f;
+    }
+    if (g_feCameraOffset < -2.0f)
+        g_feCameraOffset = -2.0f;
+    else if (g_feCameraOffset > 2.0f)
+        g_feCameraOffset = 2.0f;
+    if (page) {
+        if (Menu::GetPage(0) == (Menu::Page*)&menu) {
+            position = config.cameraMenuPos;
+            focus = config.cameraMenuFocus;
+            fovY = config.cameraMenuFovY;
+        } else {
+            bool chestWaits = false;
+            if (chestModel) {
+                chestWaits = !confettiStarted;
+                g_feCameraOffset *= 0.1f;
+            }
+            if (chestWaits) {
+                position = config.cameraChestPos;
+                focus = config.cameraChestFocus;
+                fovY = config.cameraChestFovY;
+                showsChest = true;
+            } else {
+                /* ORIGINAL BEHAVIOR: of the settings for the shop only the angle is used. */
+                position = FVec3(0.0f, 0.65f, 3.0f);
+                focus = FVec3(0.0f, 0.8f, 0.0f);
+                fovY = config.cameraShoppitFovY;
+            }
+        }
+        float aspect = AppMain::GetLogicalWidth() / AppMain::GetLogicalHeight();
+        fovY += aspect * -9.0f;
+        if (!showsChest)
+            focus.x += (aspect - 2.0) * 0.75;
+    }
+    cameraFocus += (focus - cameraFocus) * 0.05f;
+    cameraPos += (position - cameraPos) * 0.05f;
+    cameraFovY += (fovY - cameraFovY) * 0.05f;
+
+    bool finished = player->anim.finished;
+    int clip = player->anim.to.clip;
+    bool restart = false;
+    int nextClip = 49;
+    if (costumeScreenActive) {
+        if (clip == 50) {
+            nextClip = 51;
+            finished = false;
+        } else if (clip == ANIM_CLIP_FRONT_END) {
+            nextClip = ANIM_CLIP_FRONT_END;
+            if (finished)
+                nextClip = 46;
+        } else {
+            nextClip = clip;
+        }
+        if (purchaseNewCostume && !player->IsCostumeLoadPending()) {
+            nextClip = 54 + AppMain::GetPlayerState()->costumeWorn[1];
+            purchaseNewCostume = false;
+            restart = true;
+        } else if (purchaseFailed) {
+            purchaseFailed = false;
+            nextClip = 53;
+            restart = true;
+        } else if (clip == 46 && !(VeryRandom::Get() & 0xff)) {
+            nextClip = (VeryRandom::Get() & 1) + 47;
+        }
+        if (finished == true) {
+            if (clip == 47 || clip == 48 || clip == 51 || clip == 52 || clip == 53 || clip == 54 || clip == 55 || clip == 56 ||
+                clip == 57 || clip == 58 || clip == 59 || clip == 60 || clip == 61 || clip == 62 || clip == 63 || clip == 64 ||
+                clip == 66)
+                nextClip = 46;
+            else if (clip == 49)
+                nextClip = 51;
+            else if (clip == 65)
+                nextClip = 46;
+        }
+    } else {
+        switch (clip) {
+            case 38:
+                nextClip = 38;
+                if (player->anim.finished)
+                    nextClip = 46;
+                break;
+            case 39:
+                nextClip = 39;
+                if (player->anim.finished)
+                    nextClip = 46;
+                break;
+            case 40:
+                nextClip = 40;
+                if (player->anim.finished)
+                    nextClip = 42;
+                break;
+            case 41:
+                nextClip = 41;
+                if (player->anim.finished)
+                    nextClip = 49;
+                break;
+            case 42:
+                nextClip = customScreenActive == false ? 41 : 42;
+                break;
+            case 43:
+                nextClip = 43;
+                if (player->anim.finished)
+                    nextClip = 45;
+                break;
+            case 44:
+                nextClip = 44;
+                if (player->anim.finished)
+                    nextClip = 49;
+                break;
+            case 45:
+            case 50:
+                nextClip = clip;
+                if (clip == 45 && !customScreenActive)
+                    nextClip = 44;
+                break;
+            case 49:
+                nextClip = 49;
+                if (player->anim.finished)
+                    nextClip = 50;
+                break;
+            case 52:
+                nextClip = 52;
+                if (player->anim.finished)
+                    nextClip = 54 + AppMain::GetPlayerState()->costumeWorn[1];
+                break;
+            case 53:
+                nextClip = 53;
+                if (player->anim.finished)
+                    nextClip = 50;
+                break;
+            case 67:
+                nextClip = 67;
+                if (player->anim.finished)
+                    nextClip = 49;
+                break;
+            case 68:
+                nextClip = 68;
+                if (player->anim.finished)
+                    nextClip = 49;
+                break;
+            case 69:
+                nextClip = 69;
+                if (player->anim.finished)
+                    nextClip = 49;
+                break;
+        }
+        if (purchaseSucceeded) {
+            purchaseSucceeded = false;
+            nextClip = 52;
+            restart = true;
+        }
+        if (purchaseFailed) {
+            purchaseFailed = false;
+            nextClip = 53;
+            restart = true;
+        }
+        if (moveToBubbles) {
+            moveToBubbles = false;
+            nextClip = 40;
+            restart = true;
+        }
+        if (moveToHearts) {
+            moveToHearts = false;
+            nextClip = 43;
+            restart = true;
+        }
+        if (upgradeMagnet) {
+            upgradeMagnet = false;
+            nextClip = 69;
+            restart = true;
+        }
+        if (upgradeGlider) {
+            upgradeGlider = false;
+            nextClip = 67;
+            restart = true;
+        }
+        if (upgradeJetpack) {
+            upgradeJetpack = false;
+            nextClip = 68;
+            restart = true;
+        }
+    }
+    player->SetTargetClip(nextClip, restart);
+    player->AdvanceAnimation(deltaTime);
+
+    if (chestModel) {
+        if (chestAnims[chest].finished) {
+            int chestClip = chestAnims[chest].to.clip;
+            switch (chestClip) {
+                case ANIM_CLIP_CHEST_0:
+                case ANIM_CLIP_CHEST_1:
+                    chestState = 1;
+                    break;
+                case ANIM_CLIP_CHEST_0_OPEN:
+                case ANIM_CLIP_CHEST_1_OPEN:
+                    chestState = 2;
+                    if (chestClip == ANIM_CLIP_CHEST_0_OPEN) {
+                        chestAnims[0].from.clip = ANIM_CLIP_CHEST_0_OPENED;
+                        chestAnims[0].to.clip = ANIM_CLIP_CHEST_0_OPENED;
+                        chestAnims[chest].SetClip(ANIM_CLIP_CHEST_0_OPENED, true);
+                    } else if (chestClip == ANIM_CLIP_CHEST_1_OPEN) {
+                        chestAnims[1].from.clip = ANIM_CLIP_CHEST_1_OPENED;
+                        chestAnims[1].to.clip = ANIM_CLIP_CHEST_1_OPENED;
+                        chestAnims[chest].SetClip(ANIM_CLIP_CHEST_1_OPENED, true);
+                    }
+                    break;
+            }
+        } else {
+            chestState = 0;
+            chestAnims[chest].Advance(chestData[chest], deltaTime);
+        }
+        for (int i = 0; i < 2; i++)
+            if (confettiOn[i])
+                confettiAnims[i].Advance(confettiData[i], deltaTime);
+        if (sprayOn)
+            sprayAnim.Advance(sprayData, deltaTime);
+        if (fireworksOn)
+            fireworksAnim.Advance(fireworksData, deltaTime);
+        if (prizeModel) {
+            prizeTime += deltaTime;
+            prizeAnims[prize].Advance(prizeData[prize], deltaTime);
+        }
+        if (godraysShown) {
+            if (godraysAnim.to.clip == ANIM_CLIP_GODRAYS && godraysAnim.finished)
+                godraysAnim.SetClip(ANIM_CLIP_90, true);
+            else
+                godraysAnim.Advance(godraysData, deltaTime);
+        }
+        if (fireworksDelay > 0.0f) {
+            fireworksDelay -= deltaTime;
+            if (fireworksDelay <= 0.0f) {
+                fireworksDelay = 0.0f;
+                fireworksAnim.SetClip(89, true);
+                fireworksOn = true;
+            }
+        }
+        if (confettiDelay > 0.0f) {
+            confettiDelay -= deltaTime;
+            if (confettiDelay <= 0.0f)
+                TriggerGodrays();
+        }
+    }
+}

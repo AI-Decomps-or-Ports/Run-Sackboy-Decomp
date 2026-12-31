@@ -64,7 +64,7 @@ public:
     int unknown362c;             /* 0x362c */
     Config config;               /* 0x3630 */
     float swayAngle;             /* 0x36f0: degrees, for the small movement of the camera */
-    GenericModel* heldModel;     /* 0x36f4: another model on Sackboy; always null, probably */
+    GenericModel* heldModel;     /* 0x36f4: what Sackboy holds; becomes upgradeModel */
     int heldBone;                /* 0x36f8 */
     GenericModel* upgradeModel;  /* 0x36fc: the one that Sackboy shows off, or null */
     int upgradeBone;             /* 0x3700 */
