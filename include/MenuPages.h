@@ -5,6 +5,12 @@
 namespace Menu {
 class Page;
 #define MENU_PAGE(Name, size) class Name { public: Name(); char unknown_0[size]; }
+#ifdef MENU_REAL_MAIN
+/* MenuMain.h needs FrontEnd.h and defines the real page after it. */
+MENU_PAGE(MainStorage, 0x35f8);
+#else
 MENU_PAGE(Main, 0x35f8);
+typedef Main MainStorage;
+#endif
 #undef MENU_PAGE
 }

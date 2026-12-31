@@ -229,10 +229,10 @@ struct Poppit {
     bool visible;                /* 0x4 */
     float moveTime;              /* 0x8 */
     float fade;                  /* 0xc */
-    UNKNOWN(0x10, 0x14);
+    float shown;                 /* 0x10: 0 hidden, 1 at its place */
     FVec2 position, size;        /* 0x14 */
     FVec2 targetPosition, targetSize;   /* 0x24 */
-    UNKNOWN(0x34, 0x44);
+    FVec2 hiddenPosition, hiddenSize;   /* 0x34: where it comes from */
     FVec2 movePosition, moveSize;       /* 0x44: what is left to go */
 
     void Render(PrimitiveBuffer* buffer);

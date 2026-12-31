@@ -38,7 +38,7 @@ public:
         Config();
     };
 
-    Menu::Main menu;             /* 0x4 */
+    Menu::MainStorage menu;      /* 0x4 */
     Player* player;              /* 0x35fc */
     /* Requests from the menu pages, handled by UpdateFrame. */
     bool costumeNewBody;         /* 0x3600 */
