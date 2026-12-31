@@ -64,10 +64,10 @@ struct Continue : Page {
     Purchase purchase;           /* 0x2f74 */
     AttachedWidget continueIcon; /* 0x30d0, turns in a few pictures */
     float iconTime;              /* 0x30e8 */
-    FVec2 centre;                /* 0x30ec */
-    FVec2 panelSize;             /* 0x30f4 */
+    float centreX, centreY;      /* 0x30ec */
+    float panelWidth, panelHeight;  /* 0x30f4 */
     float unknown30fc;           /* 0x30fc */
-    FVec2 panelPosition;         /* 0x3100 */
+    float panelX, panelY;        /* 0x3100 */
     /* The offer of a free heart for watching an advert. */
     Widget* advertImage;         /* 0x3108 */
     Widget* advertButton;        /* 0x310c */
@@ -102,56 +102,59 @@ inline Continue::Continue() {
     const u32 FROM_TOP = TRANSITION_FROM_TOP | TRANSITION_WHOLE_SCREEN;
     heartbeat = 0;
     tooFewHearts = false;
-    centre = FVec2(AppMain::GetLogicalWidth() * 0.5f, AppMain::GetLogicalHeight() * 0.5f);
-    panelSize = FVec2(280.0f, 280.0f);
+    centreX = AppMain::GetLogicalWidth() * 0.5f;
+    centreY = AppMain::GetLogicalHeight() * 0.5f;
+    panelWidth = 280.0f;
+    panelHeight = 280.0f;
     unknown30fc = 280.0f;
-    panelPosition = FVec2(centre.x - panelSize.x * 0.5f, centre.y - panelSize.y * 0.75f + 18.0f);
-    heartY = centre.y - panelSize.y * 0.32f;
-    avatarTargetX = centre.x + centre.x * 0.5f;
-    avatarTargetY = centre.y + panelSize.y * 0.5f;
+    panelX = centreX - panelWidth * 0.5f;
+    panelY = centreY - panelHeight * 0.75f + 18.0f;
+    heartY = centreY - panelHeight * 0.32f;
+    avatarTargetX = centreX + centreX * 0.5f;
+    avatarTargetY = centreY + panelHeight * 0.5f;
     avatarPosition = FVec2(avatarTargetX, -50.0f);
     deltaTime = 0.01f;
     unknown2c94 = 0;
     Widget* w;
-    w = AddText(FVec2(centre.x - 29.0f, centre.y - 50.0f), 1.0f, 0x24e, TRANSITION_FADE);
+    w = AddText(FVec2(centreX - 29.0f, centreY - 50.0f), 1.0f, 0x24e, TRANSITION_FADE);
     w->SetFont(12);
     w->transition = FROM_TOP;
     w->SetRotation(-20.0f);
     w->SetVisible(false);
     orText = w;
-    w = AddImage((Hud::Image)0x29, FVec2(centre.x, centre.y - 50.0f), -1, TRANSITION_FADE);
+    w = AddImage((Hud::Image)0x29, FVec2(centreX, centreY - 50.0f), -1, TRANSITION_FADE);
     w->transition = FROM_TOP;
     w->colour = 0xff693d25;
     w->SetScale(1.0f);
     w->SetVisible(false);
     orBack = w;
-    w = AddText(FVec2(centre.x + centre.x / 3.0f, centre.y + panelSize.y * 0.65f), 1.0f, -1, TRANSITION_FADE);
+    w = AddText(FVec2(centreX + centreX / 3.0f, centreY + panelHeight * 0.65f), 1.0f, -1, TRANSITION_FADE);
     w->SetFont(10);
     w->transition = FROM_TOP;
     w->SetTextAlign(ALIGN_CENTRE);
     w->SetRotation(10.0f);
     otherScoreText = w;
-    w = AddText(FVec2(centre.x + centre.x / 3.0f, centre.y + panelSize.y), 1.0f, 22, TRANSITION_FADE);
+    w = AddText(FVec2(centreX + centreX / 3.0f, centreY + panelHeight), 1.0f, 22, TRANSITION_FADE);
     w->SetFont(15);
     w->transition = FROM_TOP;
     w->SetTextAlign(ALIGN_CENTRE);
     w->SetRotation(-5.0f);
     otherText = w;
-    otherPosition = FVec2(centre.x + centre.x / 3.0f, centre.y + panelSize.y * 0.65f);
-    w = AddText(FVec2(centre.x - centre.x / 3.0f, centre.y + panelSize.y * 0.65f), 1.0f, -1, TRANSITION_FADE);
+    otherPosition = FVec2(centreX + centreX / 3.0f, centreY + panelHeight * 0.65f);
+    w = AddText(FVec2(centreX - centreX / 3.0f, centreY + panelHeight * 0.65f), 1.0f, -1, TRANSITION_FADE);
     w->SetFont(10);
     w->transition = FROM_TOP;
     w->SetTextAlign(ALIGN_CENTRE);
     w->SetRotation(10.0f);
     w->SetScale(0.8f);
     ownScoreText = w;
-    w = AddText(FVec2(centre.x - centre.x / 3.0f, centre.y + panelSize.y), 1.0f, 24, TRANSITION_FADE);
+    w = AddText(FVec2(centreX - centreX / 3.0f, centreY + panelHeight), 1.0f, 24, TRANSITION_FADE);
     w->SetFont(15);
     w->transition = FROM_TOP;
     w->SetTextAlign(ALIGN_CENTRE);
     w->SetRotation(-5.0f);
     ownText = w;
-    ownPosition = FVec2(centre.x - centre.x / 3.0f, centre.y + panelSize.y * 0.65f);
+    ownPosition = FVec2(centreX - centreX / 3.0f, centreY + panelHeight * 0.65f);
     w = AddText(FVec2(otherPosition.x + 175.0f, otherPosition.y - 90.0f), 1.0f, 21, TRANSITION_FADE);
     w->transition = FROM_TOP;
     w->SetFont(15);
@@ -163,23 +166,23 @@ inline Continue::Continue() {
     w->SetRotation(-45.0f);
     w->SetScale(1.0f);
     topArrow = w;
-    w = AddButton((Hud::Image)0x3d, FVec2(centre.x + panelSize.x * 0.5f - 10.0f, panelPosition.y + 10.0f), -1, TRANSITION_FADE, IMAGE_NONE);
+    w = AddButton((Hud::Image)0x3d, FVec2(centreX + panelWidth * 0.5f - 10.0f, panelY + 10.0f), -1, TRANSITION_FADE, IMAGE_NONE);
     w->transition = FROM_TOP;
     w->SetFlag(WIDGET_BACK_BUTTON);
     w->colour = 0;
     closeButton = w;
-    w = AddImage((Hud::Image)0x166, FVec2(centre.x + panelSize.x * 0.5f - 10.0f, panelPosition.y + 10.0f), -1, TRANSITION_FADE);
+    w = AddImage((Hud::Image)0x166, FVec2(centreX + panelWidth * 0.5f - 10.0f, panelY + 10.0f), -1, TRANSITION_FADE);
     w->transition = FROM_TOP;
     w->SetTextAlign(ALIGN_CENTRE);
     closeImage = w;
-    w = AddImage((Hud::Image)0x29, FVec2(centre.x + panelSize.x * 0.5f - 10.0f, panelPosition.y + 10.0f), -1, TRANSITION_FADE);
+    w = AddImage((Hud::Image)0x29, FVec2(centreX + panelWidth * 0.5f - 10.0f, panelY + 10.0f), -1, TRANSITION_FADE);
     w->transition = FROM_TOP;
     w->colour = 0xffeba95b;
     w->SetFlag(WIDGET_PIE_CHART);
     w->SetFlag(WIDGET_IMAGE, false);
     w->SetScale(1.0f);
     timeChart = w;
-    w = AddImage((Hud::Image)0x29, FVec2(centre.x + panelSize.x * 0.5f - 10.0f, panelPosition.y + 10.0f), -1, TRANSITION_FADE);
+    w = AddImage((Hud::Image)0x29, FVec2(centreX + panelWidth * 0.5f - 10.0f, panelY + 10.0f), -1, TRANSITION_FADE);
     w->transition = FROM_TOP;
     w->colour = 0xff693d25;
     w->SetFlag(WIDGET_PIE_CHART);
@@ -188,7 +191,7 @@ inline Continue::Continue() {
     timeChartBack = w;
     unknown2d20 = 1.0f;
     unknown2d24 = 1;
-    w = AddBox(FVec2(centre.x, heartY + 100.0f), FVec2(0, 0), "", TRANSITION_FADE);
+    w = AddBox(FVec2(centreX, heartY + 100.0f), FVec2(0, 0), "", TRANSITION_FADE);
     w->SetBorder((Hud::Image)0x165);
     w->SetFlag(WIDGET_TOUCH_BOX);
     w->SetVisible(false);
@@ -202,16 +205,16 @@ inline Continue::Continue() {
     buyButton = w;
     w->SetSize(FVec2(w->textSize.x + 30.0f, w->textSize.y + 40.0f));
     unknown2d1c = 0;
-    w = AddText(FVec2(centre.x + 60.0f, heartY), 1.0f, -1, TRANSITION_FADE);
+    w = AddText(FVec2(centreX + 60.0f, heartY), 1.0f, -1, TRANSITION_FADE);
     w->SetFont(13);
     w->transition = FROM_TOP;
     w->SetTextAlign(ALIGN_CENTRE);
     w->SetRotation(0);
     heartCountText = w;
-    w = AddImage((Hud::Image)0x74, FVec2(centre.x - 40.0f, heartY), -1, TRANSITION_FADE);
+    w = AddImage((Hud::Image)0x74, FVec2(centreX - 40.0f, heartY), -1, TRANSITION_FADE);
     w->transition = FROM_TOP;
     heartImage = w;
-    w = AddBox(FVec2(centre.x, heartY + 100.0f), FVec2(0, 0), "", TRANSITION_FADE);
+    w = AddBox(FVec2(centreX, heartY + 100.0f), FVec2(0, 0), "", TRANSITION_FADE);
     w->SetBorder((Hud::Image)0x165);
     w->SetFlag(WIDGET_TOUCH_BOX);
     w->transition = FROM_TOP;
@@ -227,19 +230,19 @@ inline Continue::Continue() {
     w->transition = FROM_TOP;
     continueIcon.widget = w;
     continueIcon.parent = continueButton;
-    w = AddImage((Hud::Image)0x13, FVec2(centre.x, heartY), -1, TRANSITION_FADE);
+    w = AddImage((Hud::Image)0x13, FVec2(centreX, heartY), -1, TRANSITION_FADE);
     w->transition = FROM_TOP;
     w->SetScale(15.0f);
     heartGlow = w;
-    w = AddBox(FVec2(panelPosition.x, panelPosition.y), FVec2(panelSize.x, panelSize.y), 0, TRANSITION_FADE);
+    w = AddBox(FVec2(panelX, panelY), FVec2(panelWidth, panelHeight), 0, TRANSITION_FADE);
     w->SetBorder((Hud::Image)0x4);
     w->transition = FROM_TOP;
     panel = w;
-    w = AddImage((Hud::Image)0x187, FVec2(centre.x, heartY), -1, TRANSITION_FADE);
+    w = AddImage((Hud::Image)0x187, FVec2(centreX, heartY), -1, TRANSITION_FADE);
     w->transition = FROM_TOP;
     w->SetVisible(false);
     advertImage = w;
-    w = AddBox(FVec2(centre.x + 40.0f, heartY + 100.0f), FVec2(0, 0), "", TRANSITION_FADE);
+    w = AddBox(FVec2(centreX + 40.0f, heartY + 100.0f), FVec2(0, 0), "", TRANSITION_FADE);
     w->SetBorder((Hud::Image)0x165);
     w->SetFlag(WIDGET_TOUCH_BOX);
     w->transition = FROM_TOP;
@@ -257,12 +260,12 @@ inline Continue::Continue() {
     w->SetVisible(false);
     advertIcon.widget = w;
     advertIcon.parent = continueButton;
-    w = AddImage((Hud::Image)0x13, FVec2(centre.x + 40.0f, heartY), -1, TRANSITION_FADE);
+    w = AddImage((Hud::Image)0x13, FVec2(centreX + 40.0f, heartY), -1, TRANSITION_FADE);
     w->transition = FROM_TOP;
     w->SetScale(15.0f);
     w->SetVisible(false);
     advertGlow = w;
-    w = AddBox(FVec2(panelPosition.x * 1.6f, panelPosition.y), FVec2(panelSize.x, panelSize.y), 0, TRANSITION_FADE);
+    w = AddBox(FVec2(panelX * 1.6f, panelY), FVec2(panelWidth, panelHeight), 0, TRANSITION_FADE);
     w->SetBorder((Hud::Image)0x4);
     w->transition = FROM_TOP;
     w->SetVisible(false);

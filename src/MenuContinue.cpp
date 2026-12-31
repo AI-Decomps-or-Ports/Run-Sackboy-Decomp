@@ -35,7 +35,8 @@ void Continue::OnBeginEnter() {
         return;
     }
 
-    u32 needed = GetHeartsNeeded();
+    int continuesUsed = AppMain::g_pGame->continuesUsed;
+    u32 needed = continuesUsed + 1;
     snprintf(heartCountString, sizeof heartCountString, " x%u ", needed);
     heartCountText->SetText(heartCountString);
     if (AppMain::g_playerState.hearts < needed) {
@@ -56,14 +57,14 @@ void Continue::OnBeginEnter() {
     timeChart->colour = 0xfffda633;
 
     /* ORIGINAL BEHAVIOR: whether an advert is ready is asked but not used, so the button may do nothing. */
-    if (AppMain::g_pGame->config.saveMeHeartAdverts == 1 && (Resource::AdvertIsReady(1), AppMain::g_pGame->continuesUsed == 0)) {
-        heartImage->SetPosition(FVec2(centre.x - 180.0f, heartY));
-        buyButton->SetPosition(FVec2(centre.x - 150.0f, heartY + 100.0f));
-        continueButton->SetPosition(FVec2(centre.x - 150.0f, heartY + 100.0f));
-        continueIcon.widget->SetPosition(FVec2(centre.x - 150.0f, heartY + 100.0f));
-        heartGlow->SetPosition(FVec2(centre.x - 150.0f, heartY));
-        panel->SetPosition(FVec2(panelPosition.x - 150.0f, panelPosition.y));
-        heartCountText->SetPosition(FVec2(centre.x - 90.0f, heartY));
+    if (AppMain::g_pGame->config.saveMeHeartAdverts == 1 && (Resource::AdvertIsReady(1), continuesUsed == 0)) {
+        heartImage->SetPosition(FVec2(centreX - 180.0f, heartY));
+        buyButton->SetPosition(FVec2(centreX - 150.0f, heartY + 100.0f));
+        continueButton->SetPosition(FVec2(centreX - 150.0f, heartY + 100.0f));
+        continueIcon.widget->SetPosition(FVec2(centreX - 150.0f, heartY + 100.0f));
+        heartGlow->SetPosition(FVec2(centreX - 150.0f, heartY));
+        panel->SetPosition(FVec2(panelX - 150.0f, panelY));
+        heartCountText->SetPosition(FVec2(centreX - 90.0f, heartY));
         advertImage->SetVisible(true);
         advertButton->SetVisible(true);
         advertIcon.widget->SetVisible(true);
@@ -71,28 +72,28 @@ void Continue::OnBeginEnter() {
         advertPanel->SetVisible(true);
         orBack->SetVisible(true);
         orText->SetVisible(true);
-        advertImage->SetPosition(FVec2(centre.x + 150.0f, heartY));
+        advertImage->SetPosition(FVec2(centreX + 150.0f, heartY));
         advertButton->colour = Colour(COLOUR_BLUE);
-        advertButton->SetPosition(FVec2(centre.x + 50.0f + 100.0f, heartY + 100.0f));
-        advertIcon.widget->SetPosition(FVec2(centre.x + 150.0f, heartY + 100.0f));
-        advertGlow->SetPosition(FVec2(centre.x + 150.0f, heartY));
-        advertPanel->SetPosition(FVec2(panelPosition.x + 150.0f, panelPosition.y));
-        closeButton->SetPosition(FVec2(panelPosition.x + 425.0f, panelPosition.y + 10.0f));
-        closeImage->SetPosition(FVec2(panelPosition.x + 425.0f, panelPosition.y + 10.0f));
-        timeChart->SetPosition(FVec2(panelPosition.x + 425.0f, panelPosition.y + 10.0f));
-        timeChartBack->SetPosition(FVec2(panelPosition.x + 425.0f, panelPosition.y + 10.0f));
+        advertButton->SetPosition(FVec2(centreX + 50.0f + 100.0f, heartY + 100.0f));
+        advertIcon.widget->SetPosition(FVec2(centreX + 150.0f, heartY + 100.0f));
+        advertGlow->SetPosition(FVec2(centreX + 150.0f, heartY));
+        advertPanel->SetPosition(FVec2(panelX + 150.0f, panelY));
+        closeButton->SetPosition(FVec2(panelX + 425.0f, panelY + 10.0f));
+        closeImage->SetPosition(FVec2(panelX + 425.0f, panelY + 10.0f));
+        timeChart->SetPosition(FVec2(panelX + 425.0f, panelY + 10.0f));
+        timeChartBack->SetPosition(FVec2(panelX + 425.0f, panelY + 10.0f));
     } else {
-        heartImage->SetPosition(FVec2(centre.x - 40.0f, heartY));
-        buyButton->SetPosition(FVec2(centre.x, heartY + 100.0f));
-        continueButton->SetPosition(FVec2(centre.x, heartY + 100.0f));
-        continueIcon.widget->SetPosition(FVec2(centre.x, heartY + 100.0f));
-        heartGlow->SetPosition(FVec2(centre.x, heartY));
-        panel->SetPosition(FVec2(panelPosition.x, panelPosition.y));
-        heartCountText->SetPosition(FVec2(centre.x + 60.0f, heartY));
-        closeButton->SetPosition(FVec2(centre.x + panelSize.x * 0.5f - 10.0f, panelPosition.y + 10.0f));
-        closeImage->SetPosition(FVec2(centre.x + panelSize.x * 0.5f - 10.0f, panelPosition.y + 10.0f));
-        timeChart->SetPosition(FVec2(centre.x + panelSize.x * 0.5f - 10.0f, panelPosition.y + 10.0f));
-        timeChartBack->SetPosition(FVec2(centre.x + panelSize.x * 0.5f - 10.0f, panelPosition.y + 10.0f));
+        heartImage->SetPosition(FVec2(centreX - 40.0f, heartY));
+        buyButton->SetPosition(FVec2(centreX, heartY + 100.0f));
+        continueButton->SetPosition(FVec2(centreX, heartY + 100.0f));
+        continueIcon.widget->SetPosition(FVec2(centreX, heartY + 100.0f));
+        heartGlow->SetPosition(FVec2(centreX, heartY));
+        panel->SetPosition(FVec2(panelX, panelY));
+        heartCountText->SetPosition(FVec2(centreX + 60.0f, heartY));
+        closeButton->SetPosition(FVec2(centreX + panelWidth * 0.5f - 10.0f, panelY + 10.0f));
+        closeImage->SetPosition(FVec2(centreX + panelWidth * 0.5f - 10.0f, panelY + 10.0f));
+        timeChart->SetPosition(FVec2(centreX + panelWidth * 0.5f - 10.0f, panelY + 10.0f));
+        timeChartBack->SetPosition(FVec2(centreX + panelWidth * 0.5f - 10.0f, panelY + 10.0f));
         advertImage->SetVisible(false);
         advertButton->SetVisible(false);
         advertIcon.widget->SetVisible(false);
@@ -207,7 +208,10 @@ int Continue::OnUpdate(float newDeltaTime) {
         heartbeat = AudioFX::Play((AudioFX::ID)0x2a, 1.0f, 1.0f, false, false);
     }
     iconTime += newDeltaTime;
-    continueIcon.Update();
+    float iconScale = continueIcon.scale * continueIcon.parent->scale;
+    continueIcon.widget->SetScale(iconScale);
+    continueIcon.widget->SetPosition(FVec2(continueIcon.parent->position.x + continueIcon.parent->scale * continueIcon.offset.x,
+                                           continueIcon.parent->position.y + continueIcon.parent->scale * continueIcon.offset.y));
     if (iconTime > 0.16f) {
         iconTime = 0;
         continueIcon.ticks++;
@@ -218,11 +222,14 @@ int Continue::OnUpdate(float newDeltaTime) {
     if (AppMain::TouchTestRect(FVec2(0, 0), FVec2(width, height), 0, false)) {
         float buttonWidth = Hud::GetImageWidth((Hud::Image)0x166);
         float buttonHeight = Hud::GetImageHeight((Hud::Image)0x35);
-        if (!AppMain::TouchTestRect(FVec2(continueButton->position.x - buttonWidth * 0.5f, continueButton->position.y - buttonHeight * 0.5f),
-                                    FVec2(buttonWidth, buttonHeight), 0, false))
-            timeLeft += newDeltaTime * -3.0f;
+        FVec2 corner = continueButton->position;
+        corner.x -= buttonWidth * 0.5f;
+        corner.y -= buttonHeight * 0.5f;
+        if (!AppMain::TouchTestRect(corner, FVec2(buttonWidth, buttonHeight), 0, false))
+            timeLeft -= newDeltaTime * 3.0f;
     }
-    ownScoreText->SetScale(sinf(timeLeft) * 0.1f + 1.0f);
+    float ownScale = sinf(timeLeft) * 0.1f + 1.0f;
+    ownScoreText->SetScale(ownScale);
     if (timeLeft <= 0.0f) {
         PushPage(&missionComplete, 0, false);
         avatarLeaves = true;
@@ -230,21 +237,10 @@ int Continue::OnUpdate(float newDeltaTime) {
     timeChart->SetRotation(1.0f - timeLeft / 6.0f);
     int seconds = (int)timeLeft + 1;
     snprintf(timeString, sizeof timeString, " %d's ", (float)seconds > 6.0f ? 6 : seconds);
-    continueButton->colour = pressedWidget == continueButton ? Colour(COLOUR_PINK) : Colour(COLOUR_BLUE);
-    buyButton->colour = pressedWidget == buyButton ? Colour(COLOUR_PINK) : BUY_COLOUR;
-    advertButton->colour = pressedWidget == advertButton ? Colour(COLOUR_PINK) : Colour(COLOUR_BLUE);
+    SetWidgetColour(continueButton, pressedWidget == continueButton ? Colour(COLOUR_PINK) : Colour(COLOUR_BLUE));
+    SetWidgetColour(buyButton, pressedWidget == buyButton ? Colour(COLOUR_PINK) : BUY_COLOUR);
+    SetWidgetColour(advertButton, pressedWidget == advertButton ? Colour(COLOUR_PINK) : Colour(COLOUR_BLUE));
     return 0;
-}
-
-/** A round frame made of four quarters. */
-static inline void DrawFrame(PrimitiveBuffer* buffer, const FVec2& position, float offsetY, float scale, const u32& colour) {
-    float halfWidth = Hud::GetImageWidth((Hud::Image)0x45) * scale * 0.5f;
-    float halfHeight = Hud::GetImageHeight((Hud::Image)0x45) * scale * 0.5f;
-    Hud::AddScaledSprite((Hud::Image)0x44, buffer, position.x, position.y - offsetY, scale, scale, true, colour);
-    Hud::AddScaledSprite((Hud::Image)0x45, buffer, position.x - halfWidth, position.y - offsetY - halfHeight, scale, scale, true, 0xffffffff);
-    Hud::AddScaledSprite((Hud::Image)0x45, buffer, position.x - halfWidth, position.y - offsetY + halfHeight, scale, -scale, true, 0xffffffff);
-    Hud::AddScaledSprite((Hud::Image)0x45, buffer, position.x + halfWidth, position.y - offsetY + halfHeight, -scale, -scale, true, 0xffffffff);
-    Hud::AddScaledSprite((Hud::Image)0x45, buffer, position.x + halfWidth, position.y - offsetY - halfHeight, -scale, scale, true, 0xffffffff);
 }
 
 void Continue::OnRender(PrimitiveBuffer* buffer) {
@@ -260,13 +256,29 @@ void Continue::OnRender(PrimitiveBuffer* buffer) {
     float height = AppMain::GetLogicalHeight();
     buffer->SetBlendMode(PrimitiveBuffer::BLEND_ALPHA);
     Hud::AddBorderSprite((Hud::Image)4, buffer, -1.0f, -1.0f, width + 2.0f, height + 2.0f, 5.0f, 0x96000000);
-    DrawFrame(buffer, otherPosition, away * height, 0.9f, Colour(COLOUR_SCORE_AHEAD));
-    DrawFrame(buffer, ownPosition, away * height, 0.8f, ownColour);
+    away *= height;
+
+    /* A round frame for each score, made of four quarters. */
+    float halfWidth = Hud::GetImageWidth((Hud::Image)0x45) * 0.9f * 0.5f;
+    float halfHeight = Hud::GetImageHeight((Hud::Image)0x45) * 0.9f * 0.5f;
+    Hud::AddScaledSprite((Hud::Image)0x44, buffer, otherPosition.x, otherPosition.y - away, 0.9f, 0.9f, true, Colour(COLOUR_SCORE_AHEAD));
+    Hud::AddScaledSprite((Hud::Image)0x45, buffer, otherPosition.x - halfWidth, otherPosition.y - away - halfHeight, 0.9f, 0.9f, true, 0xffffffff);
+    Hud::AddScaledSprite((Hud::Image)0x45, buffer, otherPosition.x - halfWidth, otherPosition.y - away + halfHeight, 0.9f, -0.9f, true, 0xffffffff);
+    Hud::AddScaledSprite((Hud::Image)0x45, buffer, otherPosition.x + halfWidth, otherPosition.y - away + halfHeight, -0.9f, -0.9f, true, 0xffffffff);
+    Hud::AddScaledSprite((Hud::Image)0x45, buffer, otherPosition.x + halfWidth, otherPosition.y - away - halfHeight, -0.9f, 0.9f, true, 0xffffffff);
+
+    halfWidth = Hud::GetImageWidth((Hud::Image)0x45) * 0.8f * 0.5f;
+    halfHeight = Hud::GetImageHeight((Hud::Image)0x45) * 0.8f * 0.5f;
+    Hud::AddScaledSprite((Hud::Image)0x44, buffer, ownPosition.x, ownPosition.y - away, 0.8f, 0.8f, true, ownColour);
+    Hud::AddScaledSprite((Hud::Image)0x45, buffer, ownPosition.x - halfWidth, ownPosition.y - away - halfHeight, 0.8f, 0.8f, true, 0xffffffff);
+    Hud::AddScaledSprite((Hud::Image)0x45, buffer, ownPosition.x - halfWidth, ownPosition.y - away + halfHeight, 0.8f, -0.8f, true, 0xffffffff);
+    Hud::AddScaledSprite((Hud::Image)0x45, buffer, ownPosition.x + halfWidth, ownPosition.y - away + halfHeight, -0.8f, -0.8f, true, 0xffffffff);
+    Hud::AddScaledSprite((Hud::Image)0x45, buffer, ownPosition.x + halfWidth, ownPosition.y - away - halfHeight, -0.8f, 0.8f, true, 0xffffffff);
 }
 
 void Continue::RenderFramePostMenu2D(PrimitiveBuffer* buffer) {
     if (Resource::FacebookHasPublishPermissions() == true && friendCount > 0) {
-        int entry = friendIndex > 0 ? friendIndex - 1 : friendIndex;
+        int entry = friendIndex < 1 ? friendIndex : friendIndex - 1;
         Texture* avatar = leaderboards->getLeaderboardAvatar(0, entry);
         if (avatar) {
             const float HALF = 29.0f;
@@ -278,7 +290,7 @@ void Continue::RenderFramePostMenu2D(PrimitiveBuffer* buffer) {
             float bottom = avatarPosition.y + HALF;
             buffer->AddQuad(FVec2(left, top - SKEW), FVec2(right + SKEW, top), FVec2(right, bottom), FVec2(left - SKEW, bottom), FVec2(0, 1.0f),
                             FVec2(1.0f, 1.0f), FVec2(1.0f, 0), FVec2(0, 0), 0xffffffff, 0xffffffff, 0xffffffff, 0xffffffff);
-            Hud::AddScaledSprite((Hud::Image)0x48, buffer, avatarPosition.x, avatarPosition.y, 1.0f, 1.0f, true, 0xffffffff);
+            Hud::AddScaledSprite((Hud::Image)0x46, AppMain::g_pPrimBuffer, avatarPosition.x, avatarPosition.y, 1.0f, 1.0f, true, 0xffffffff);
         } else if (leaderboards->getLeaderboardEntryType(0, entry) == 0 && (int)leaderboards->getLeaderboardAvatarID(0, entry) > 0 &&
                    (int)leaderboards->getLeaderboardAvatarID(0, entry) < Hud::IMAGE_COUNT) {
             Hud::AddScaledSpriteClip((Hud::Image)leaderboards->getLeaderboardAvatarID(0, entry), buffer, avatarPosition.x, avatarPosition.y,
@@ -309,53 +321,51 @@ void Continue::RenderFramePostMenu2D(PrimitiveBuffer* buffer) {
     stash.RenderFramePostMenu2D(buffer);
 }
 
-/** The smallest pack that has enough hearts.
-    ORIGINAL BEHAVIOR: if even the biggest one is too small, the page promises as many as are needed. */
-static inline void ChooseHeartPack(u32 needed, const char*& productId, u32& hearts, u32& promoHearts) {
-    productId = AppMain::kProductHeartPack1String;
-    if (needed <= GetPromoHearts(10)) {
-        productId = AppMain::kProductHeartPack1String;
-        hearts = 10;
-        promoHearts = GetPromoHearts(10);
-    } else if (needed <= GetPromoHearts(30)) {
-        productId = AppMain::kProductHeartPack2String;
-        hearts = 30;
-        promoHearts = GetPromoHearts(30);
-    } else if (needed <= GetPromoHearts(50)) {
-        productId = AppMain::kProductHeartPack3String;
-        hearts = 50;
-        promoHearts = GetPromoHearts(50);
-    } else if (needed <= GetPromoHearts(100)) {
-        productId = AppMain::kProductHeartPack4String;
-        hearts = 100;
-        promoHearts = GetPromoHearts(100);
-    } else if (needed <= GetPromoHearts(250)) {
-        productId = AppMain::kProductHeartPack5String;
-        hearts = 250;
-        promoHearts = GetPromoHearts(250);
-    } else {
-        productId = AppMain::kProductHeartPack6String;
-        hearts = 500;
-        if (needed <= GetPromoHearts(500))
-            promoHearts = GetPromoHearts(500);
-        else
-            promoHearts = needed;
-    }
-}
-
 void Continue::OnRelease(Widget* widget) {
     if (advertButton == widget)
         Resource::AdvertShowAdvert(1);
     if (buyButton == widget && GetHeartsNeeded() > AppMain::g_playerState.hearts) {
         u32 missing = GetHeartsNeeded() - AppMain::g_playerState.hearts;
-        ChooseHeartPack(missing, productId, packHearts, promoHearts);
+        /* The smallest pack that has enough hearts.
+           ORIGINAL BEHAVIOR: if even the biggest one is too small, the page promises as many as are needed. */
+        productId = AppMain::kProductHeartPack1String;
+        if (missing <= GetPromoHearts(10)) {
+            productId = AppMain::kProductHeartPack1String;
+            packHearts = 10;
+            promoHearts = GetPromoHearts(10);
+        } else if (missing <= GetPromoHearts(30)) {
+            productId = AppMain::kProductHeartPack2String;
+            packHearts = 30;
+            promoHearts = GetPromoHearts(30);
+        } else if (missing <= GetPromoHearts(50)) {
+            productId = AppMain::kProductHeartPack3String;
+            packHearts = 50;
+            promoHearts = GetPromoHearts(50);
+        } else if (missing <= GetPromoHearts(100)) {
+            productId = AppMain::kProductHeartPack4String;
+            packHearts = 100;
+            promoHearts = GetPromoHearts(100);
+        } else if (missing <= GetPromoHearts(250)) {
+            productId = AppMain::kProductHeartPack5String;
+            packHearts = 250;
+            promoHearts = GetPromoHearts(250);
+        } else if (missing <= GetPromoHearts(500)) {
+            productId = AppMain::kProductHeartPack6String;
+            packHearts = 500;
+            promoHearts = GetPromoHearts(500);
+        } else {
+            productId = AppMain::kProductHeartPack6String;
+            packHearts = 500;
+            promoHearts = missing;
+        }
         confirm.kind = 0;
         confirm.action = ConfirmPurchase::ACTION_HEARTS;
         confirm.oldHearts = packHearts;
         confirm.newHearts = promoHearts;
-        char number[20];
+        char number[16];
         PrintNumber(missing, number);
         char price[64];
+        Page* page = &confirm;
         int product = Resource::IapFindProduct(productId);
         int locale = Resource::GetLocale();
         int turkish = FindLocale("tr", true, false);
@@ -376,7 +386,7 @@ void Continue::OnRelease(Widget* widget) {
         confirm.titleText->SetText(0x134);
         confirm.unknown184 = true;
         AppMain::g_pTether->SetRgba(FVec4(0, 0, 0, 0));
-        PushPage(&confirm, 0, false);
+        PushPage(page, 0, false);
         confirming = true;
     }
     if (continueButton == widget) {
