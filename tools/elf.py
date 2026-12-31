@@ -11,6 +11,12 @@ LIBRARY = re.compile(
     r"|set_qu|set_sa|write_|restore_core|void std|app_dummy)")
 
 
+# Two pieces of libstdc++'s std::string that lost their names in the library. How they were identified: the code at 0x1dd350
+# is a single jump to operator delete, as _Rep::_M_destroy is; the function after it (_Rep::_M_dispose) returns early when its
+# argument is the address 0x331820, as it does for the shared empty string.
+UNNAMED = {0x331820: "_ZNSs4_Rep20_S_empty_rep_storageE", 0x1DD350: "_ZNSs4_Rep10_M_destroyERKSaIcE"}
+
+
 def demangle(names):
     out = subprocess.run(["c++filt"], input="\n".join(names), text=True, capture_output=True, check=True).stdout
     return out.split("\n")[:len(names)]
@@ -41,7 +47,8 @@ class Retail:
                 if sym:
                     self.got_names[r["r_offset"]] = dyn.get_symbol(sym).name
                 else:
-                    self.got_names[r["r_offset"]] = "@%x" % self.word(r["r_offset"])
+                    address = self.word(r["r_offset"])
+                    self.got_names[r["r_offset"]] = UNNAMED.get(address, "@%x" % address)
         self.plt = self._plt()
 
     def offset(self, address):
@@ -83,7 +90,7 @@ class Retail:
             return self.plt[address]
         if address in self.names:
             return self.names[address][0]
-        return "@%x" % address
+        return UNNAMED.get(address, "@%x" % address)
 
     def game_functions(self):
         """address -> (size, mangled, demangled), leaving out FreeType, libjpeg, zlib, the C++ runtime and so on."""
