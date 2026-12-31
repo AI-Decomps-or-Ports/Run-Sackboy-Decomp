@@ -1,4 +1,5 @@
 #pragma once
+#include <math.h>
 
 typedef unsigned char u8;
 typedef unsigned short u16;
@@ -33,6 +34,11 @@ inline float Max(float a, float b) {
     return b;
 }
 inline float Min(float a, float b) { return a < b ? a : b; }
+inline FVec2 Rotate(const FVec2& v, float angle) {
+    float s = sinf(angle);
+    float c = cosf(angle);
+    return FVec2(v.x * c - v.y * s, v.x * s + v.y * c);
+}
 struct Matrix44 {
     float m[4][4];
 

@@ -83,7 +83,9 @@ public:
         bool unknownE00;             /* 0xe00 */
         UNKNOWN(0xe01, 0xe08);
         bool unknownE08;             /* 0xe08: the level stands still while set */
-        UNKNOWN(0xe09, 0xe0f);
+        UNKNOWN(0xe09, 0xe0a);
+        bool unknownE0a;             /* 0xe0a: nothing can hurt him while set */
+        UNKNOWN(0xe0b, 0xe0f);
         bool unknownE0f;             /* 0xe0f */
         bool unknownE10;             /* 0xe10: the level stands still while set */
         UNKNOWN(0xe11, 0xe24);
@@ -95,7 +97,8 @@ public:
         bool unknownE30;             /* 0xe30: the level stands still while set */
         float unknownE34;            /* 0xe34 */
         bool usedContinue;           /* 0xe38 */
-        UNKNOWN(0xe39, 0xe40);
+        UNKNOWN(0xe39, 0xe3c);
+        int dashTicks;               /* 0xe3c, probably: frames that the dash still lasts */
         int deathTicks;              /* 0xe40, probably: above 0 while dying */
         UNKNOWN(0xe44, 0xe78);
         float shieldFlash;           /* 0xe78, probably */

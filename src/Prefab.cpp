@@ -234,16 +234,12 @@ void Prefab::ResetPickups() {
     if (pending)
         return;
     for (u32 i = 0; i < propCount; i++) {
-        switch (props[i].type) {
-            case PROP_FIRST_COSTUME_PICKUP:
-            case PROP_FIRST_COSTUME_PICKUP + 1:
-            case PROP_FIRST_COSTUME_PICKUP + 2:
-            case PROP_FIRST_COSTUME_PICKUP + 3:
-            case PROP_LAST_COSTUME_PICKUP:
-            case PROP_SPECIAL_PICKUP:
-                props[i].visible = true;
-                break;
-        }
+        if (props[i].type == PROP_FIRST_COSTUME_PICKUP || props[i].type == PROP_FIRST_COSTUME_PICKUP + 1 ||
+            props[i].type == PROP_FIRST_COSTUME_PICKUP + 2 || props[i].type == PROP_FIRST_COSTUME_PICKUP + 3 ||
+            props[i].type == PROP_LAST_COSTUME_PICKUP)
+            props[i].visible = true;
+        if (props[i].type == PROP_SPECIAL_PICKUP)
+            props[i].visible = true;
     }
 }
 
@@ -263,12 +259,12 @@ void Prefab::HideTutorialTriggers() {
 }
 
 /** Pops a prop together with everything it belongs to. */
-void Prefab::PopProp(Prop* prop, bool a, bool b) {
+void Prefab::PopProp(Prop* prop, bool byPlayer, bool withShield) {
     if (pending)
         return;
     prop = GetRoot(prop);
-    bool popped = false;
-    PopHierarchy(prop, popped, a, b);
+    bool counted = false;
+    PopHierarchy(prop, counted, byPlayer, withShield);
 }
 
 /** Whether all children of a prop are (not) active. */
@@ -299,10 +295,10 @@ void Prefab::CheckSpawnAppearParticle(Prop* prop, float x) {
     }
 }
 
-void Prefab::PopBrain(Prop* prop, bool a, bool b) {
+void Prefab::PopBrain(Prop* prop, bool byPlayer, bool withShield) {
     prop = GetRoot(prop);
-    bool popped = false;
-    PopBrainHierarchy(prop, popped, a, b);
+    bool counted = false;
+    PopBrainHierarchy(prop, counted, byPlayer, withShield);
 }
 
 void Prefab::StopAudio() {
@@ -340,4 +336,337 @@ float Prefab::GetCollisionPosH(float prefabX, float fromX, float toX, float y, i
     hit += prefabX;
     outSurface = surface;
     return hit;
+}
+
+/** Pops a prop and everything that belongs to it, and counts that for the statistics and missions. */
+void Prefab::PopHierarchy(Prop* prop, bool& ioCounted, bool byPlayer, bool withShield) {
+    if (pending)
+        return;
+    prop->visible = false;
+    CheckIndirectTriggers(prop, false, true);
+    if (byPlayer == true) {
+        PlayerState* state = AppMain::GetPlayerState();
+        if ((u32)state->stats[53] >= 1000 && !(state->flags & FLAG_POPPED_1000_ENEMIES)) {
+            state->flags |= FLAG_POPPED_1000_ENEMIES;
+            state->dirty = true;
+            state->SaveState();
+        }
+        int dashTicks = AppMain::GetGame()->world->player->data.dashTicks;
+        if ((prop->flags & PROP_FLAG_ENEMY) && !ioCounted) {
+            ioCounted = true;
+            AppMain::GetGame()->AddStat(53, 1);
+            AppMain::GetGame()->SetStat(59, -1);
+            if (withShield == true)
+                AppMain::GetGame()->AddStat(62, 1);
+            if (dashTicks >= 1)
+                AppMain::GetGame()->AddStat(65, 1);
+        }
+        if (withShield == true && (prop->type == 106 || prop->type == 183 || prop->type == 401)) {
+            PlayerState* shieldState = AppMain::GetPlayerState();
+            if (!(shieldState->flags & FLAG_POPPED_WITH_SHIELD)) {
+                shieldState->flags |= FLAG_POPPED_WITH_SHIELD;
+                shieldState->dirty = true;
+                shieldState->SaveState();
+            }
+        }
+        if (prop->type == 106)
+            AppMain::GetGame()->AddStat(54, 1);
+        if (prop->type == 401)
+            AppMain::GetGame()->AddStat(54, 1);
+        if (prop->type == 183)
+            AppMain::GetGame()->AddStat(54, 1);
+        if (prop->type == 437)
+            AppMain::GetGame()->AddStat(56, 1);
+        if (prop->type == 452)
+            AppMain::GetGame()->AddStat(56, 1);
+        if (prop->type == 445)
+            AppMain::GetGame()->AddStat(56, 1);
+        if (prop->type == 441)
+            AppMain::GetGame()->AddStat(55, 1);
+        if (prop->type == 456)
+            AppMain::GetGame()->AddStat(55, 1);
+        if (prop->type == 443)
+            AppMain::GetGame()->AddStat(55, 1);
+        if (dashTicks >= 1) {
+            if (prop->type == 106)
+                AppMain::GetGame()->AddStat(66, 1);
+            if (prop->type == 401)
+                AppMain::GetGame()->AddStat(66, 1);
+            if (prop->type == 183)
+                AppMain::GetGame()->AddStat(66, 1);
+            if (prop->type == 437)
+                AppMain::GetGame()->AddStat(68, 1);
+            if (prop->type == 452)
+                AppMain::GetGame()->AddStat(68, 1);
+            if (prop->type == 445)
+                AppMain::GetGame()->AddStat(68, 1);
+            if (prop->type == 441)
+                AppMain::GetGame()->AddStat(67, 1);
+            if (prop->type == 456)
+                AppMain::GetGame()->AddStat(67, 1);
+            if (prop->type == 443)
+                AppMain::GetGame()->AddStat(67, 1);
+        }
+        if (withShield == true) {
+            if (prop->type == PROP_SPIKES_2)
+                AppMain::GetGame()->AddStat(63, 1);
+            if (prop->type == PROP_SPIKES)
+                AppMain::GetGame()->AddStat(63, 1);
+        }
+    }
+    if (prop->firstChild != -1)
+        PopHierarchy(&props[prop->firstChild], ioCounted, byPlayer, withShield);
+    if (prop->nextSibling != -1)
+        PopHierarchy(&props[prop->nextSibling], ioCounted, byPlayer, withShield);
+}
+
+/** The same for an enemy that Sackboy jumped on: leaves the parts that are marked to stay.
+ *  ORIGINAL BEHAVIOR: type 443 is not counted for the dash, as it is above. */
+void Prefab::PopBrainHierarchy(Prop* prop, bool& ioCounted, bool byPlayer, bool withShield) {
+    if (pending)
+        return;
+    if (prop->firstChild != -1)
+        PopBrainHierarchy(&props[prop->firstChild], ioCounted, byPlayer, withShield);
+    if (prop->nextSibling != -1)
+        PopBrainHierarchy(&props[prop->nextSibling], ioCounted, byPlayer, withShield);
+    if (prop->flags & PROP_FLAG_KEEP)
+        return;
+    prop->visible = false;
+    CheckIndirectTriggers(prop, false, true);
+    PlayerState* state = AppMain::GetPlayerState();
+    if (byPlayer == true) {
+        if ((u32)state->stats[53] >= 1000 && !(state->flags & FLAG_POPPED_1000_ENEMIES)) {
+            state->flags |= FLAG_POPPED_1000_ENEMIES;
+            state->dirty = true;
+            state->SaveState();
+        }
+        int dashTicks = AppMain::GetGame()->world->player->data.dashTicks;
+        if ((prop->flags & PROP_FLAG_ENEMY) && !ioCounted) {
+            ioCounted = true;
+            AppMain::GetGame()->AddStat(53, 1);
+            AppMain::GetGame()->SetStat(59, -1);
+            if (withShield == true)
+                AppMain::GetGame()->AddStat(62, 1);
+            if (dashTicks >= 1)
+                AppMain::GetGame()->AddStat(65, 1);
+        }
+        if (withShield == true && (prop->type == 106 || prop->type == 183 || prop->type == 401)) {
+            if (!(state->flags & FLAG_POPPED_WITH_SHIELD)) {
+                state->flags |= FLAG_POPPED_WITH_SHIELD;
+                state->dirty = true;
+                state->SaveState();
+            }
+        }
+        if (prop->type == 106)
+            AppMain::GetGame()->AddStat(54, 1);
+        if (prop->type == 401)
+            AppMain::GetGame()->AddStat(54, 1);
+        if (prop->type == 183)
+            AppMain::GetGame()->AddStat(54, 1);
+        if (prop->type == 437)
+            AppMain::GetGame()->AddStat(56, 1);
+        if (prop->type == 452)
+            AppMain::GetGame()->AddStat(56, 1);
+        if (prop->type == 445)
+            AppMain::GetGame()->AddStat(56, 1);
+        if (prop->type == 441)
+            AppMain::GetGame()->AddStat(55, 1);
+        if (prop->type == 456)
+            AppMain::GetGame()->AddStat(55, 1);
+        if (prop->type == 443)
+            AppMain::GetGame()->AddStat(55, 1);
+        if (dashTicks >= 1) {
+            if (prop->type == 106)
+                AppMain::GetGame()->AddStat(66, 1);
+            if (prop->type == 401)
+                AppMain::GetGame()->AddStat(66, 1);
+            if (prop->type == 183)
+                AppMain::GetGame()->AddStat(66, 1);
+            if (prop->type == 437)
+                AppMain::GetGame()->AddStat(68, 1);
+            if (prop->type == 452)
+                AppMain::GetGame()->AddStat(68, 1);
+            if (prop->type == 445)
+                AppMain::GetGame()->AddStat(68, 1);
+            if (prop->type == 441)
+                AppMain::GetGame()->AddStat(67, 1);
+            if (prop->type == 456)
+                AppMain::GetGame()->AddStat(67, 1);
+        }
+        if (withShield == true) {
+            if (prop->type == PROP_SPIKES_2)
+                AppMain::GetGame()->AddStat(63, 1);
+            if (prop->type == PROP_SPIKES)
+                AppMain::GetGame()->AddStat(63, 1);
+        }
+    }
+}
+
+/** Explodes everything that could hurt the player. */
+void Prefab::HideDangers() {
+    if (pending)
+        return;
+    for (u32 i = 0; i < propCount; i++) {
+        if (props[i].type == PROP_SPIKES || props[i].type == PROP_SPIKES_2 || props[i].type == 64 ||
+            props[i].type == 106 || props[i].type == 183 || props[i].type == 401 || props[i].type == 437 ||
+            props[i].type == 441 || props[i].type == 443 || props[i].type == 445 || props[i].type == 452 ||
+            props[i].type == 456) {
+            AppMain::GetGame()->world->AddExplode(5, props[i].GetPosWorldSpace(), FVec3(0.0f, 0.0f, 0.0f));
+            PopProp(&props[i], false, false);
+            if (props[i].sound) {
+                if (props[i].sound->playId == props[i].soundId)
+                    props[i].sound->Stop();
+                props[i].sound = 0;
+            }
+        }
+    }
+}
+
+/** Switches a prop on or off. Some come off their parent then. */
+void Prefab::ToggleActive(Prop* prop) {
+    if (pending)
+        return;
+    prop->unknown74 = 0.0f;
+    prop->active ^= true;
+    prop->phase = 0.0f;
+    prop->unknown87 = false;
+    prop->unknown89 = false;
+    prop->unknown68 = 0.0f;
+    if (prop->flags & PROP_FLAG_RANDOM_PHASE)
+        prop->phase = VeryRandom::GetRange(0.0f, 1.0f);
+    CheckIndirectTriggers(prop, true, false);
+    if (prop->active && (prop->flags & PROP_FLAG_LOOSENS)) {
+        if (prop->parent >= 0) {
+            RemoveChild(prop);
+            prop->basePosition.x = prop->position.x;
+            prop->basePosition.y = prop->position.y;
+            prop->basePosition.z = prop->position.z;
+            if (prop->behaviour2 && prop->behaviour2->unknown0 == BEHAVIOUR_JITTER) {
+                prop->offset.x += VeryRandom::GetRange(-0.05f, 0.1f);
+                prop->offset.y += VeryRandom::GetRange(-0.1f, 0.1f);
+            }
+        }
+    }
+}
+
+/** Sackboy touches a prop that can hurt him: it explodes, unless it is unbreakable. */
+void Prop::ResolveCollision() {
+    u32 propFlags = flags;
+    u32 deadly = propFlags & PROP_FLAG_DEADLY;
+    Player* player = AppMain::GetPlayer();
+    if (!(propFlags & PROP_FLAG_DEADLY_TOUCH)) {
+        if (!deadly || player->data.deathTicks > 0 || player->data.unknownE0a || player->data.unknownE34 > 0.0f)
+            return;
+    }
+    if (deadly && player->data.shieldTime == 0.0f && type == 106) {
+        AppMain::GetPlayerState()->stats[95] = 1;
+        AppMain::GetPlayerState()->dirty = true;
+    }
+    AudioFX::Play((AudioFX::ID)41, 1.0f, 1.0f, false, false);
+    World* world = AppMain::GetGame()->world;
+    FVec3 explosion(position.x + prefab->x, position.y, position.z - 0.4f);
+    world->AddExplode(20, explosion, FVec3(0.0f, 0.0f, 0.0f));
+    if (!(propFlags & PROP_FLAG_UNBREAKABLE)) {
+        prefab->PopProp(this, true, player->data.shieldTime > 0.0f);
+        prefab->CheckIndirectTriggers(this, false, true);
+    }
+    if (sound) {
+        if (sound->playId == soundId)
+            sound->Stop();
+        sound = 0;
+    }
+}
+
+/** Distance along a line to the first prop with any of some flags, and which side of it was hit; -10000 if there is none. */
+float Prefab::GetCollisionPos(const FVec2& from, const FVec2& to, Prop*& outProp, BoxIntersection* outIntersection,
+                              bool unknown, u32 flags) {
+    if (pending)
+        return -10000.0f;
+    float gliderTime = AppMain::GetPlayer()->data.pickupTime[0];
+    FVec2 localFrom = from;
+    localFrom.x -= x;
+    FVec2 localTo = to;
+    localTo.x -= x;
+    int side = 0;
+    int nearest = -1;
+    float distance = 1000000000.0f;
+    for (u32 i = 0; i < propCount; i++) {
+        if (props[i].visible && (gliderTime > 0.0f || !(props[i].flags & PROP_FLAG_ONLY_GLIDING)) &&
+            (props[i].flags & flags)) {
+            FVec2 hit;
+            int hitSide = props[i].RayTest(localFrom, localTo, hit);
+            if (hitSide) {
+                FVec2 way = hit - localFrom;
+                float squared = way.x * way.x + way.y * way.y;
+                if (squared < distance) {
+                    distance = squared;
+                    nearest = i;
+                    side = hitSide;
+                }
+            }
+        }
+    }
+    float result = -10000.0f;
+    if (nearest != -1) {
+        outProp = &props[nearest];
+        result = sqrtf(distance);
+        if (outProp && unknown) {
+            PrefabPropBehaviourData* data = outProp->CurrentBehaviour();
+            if (data && data->kind == BEHAVIOUR_BOUNCE_PAD) {
+                if (side == 1)
+                    outProp->unknown64 = 1.5f;
+            } else {
+                outProp = 0;
+                result = -10000.0f;
+            }
+        }
+    } else {
+        outProp = 0;
+    }
+    if (outIntersection)
+        *(int*)outIntersection = side;
+    return result;
+}
+
+/** Where a line goes through the box around a prop: 1 top, 2 bottom, 3 left, 4 right, or 0. */
+int Prop::RayTest(const FVec2& from, const FVec2& to, FVec2& outHit) const {
+    FVec2 way = from - to;
+    float length = sqrtf(way.x * way.x + way.y * way.y);
+    FVec2 a = Rotate(FVec2(from.x - position.x, from.y - position.y), -rotation);
+    FVec2 b = Rotate(FVec2(to.x - position.x, to.y - position.y), -rotation);
+    GenericModel* shape = PropManager::g_propManager.models[model];
+    float left = radius * shape->boundsMin.x;
+    float bottom = radius * shape->boundsMin.y;
+    float right = radius * shape->boundsMax.x;
+    float top = radius * shape->boundsMax.y;
+    float scale = 1.0f / length;
+    if (a.y > top && b.y < top) {
+        float x = a.x + (b.x - a.x) * (a.y - top) * scale;
+        if (x > left && x < right) {
+            outHit = Rotate(FVec2(x, top), rotation) + FVec2(position.x, position.y);
+            return 1;
+        }
+    }
+    if (a.y < bottom && b.y > bottom) {
+        float x = a.x + (b.x - a.x) * (bottom - a.y) * scale;
+        if (x > left && x < right) {
+            outHit = Rotate(FVec2(x, bottom), rotation) + FVec2(position.x, position.y);
+            return 2;
+        }
+    }
+    if (a.x < left && b.x > left) {
+        float y = a.y + (b.y - a.y) * (left - a.x) * scale;
+        if (y > bottom && y < top) {
+            outHit = Rotate(FVec2(left, y), rotation) + FVec2(position.x, position.y);
+            return 3;
+        }
+    }
+    if (a.x > right && b.x < right) {
+        float y = a.y + (b.y - a.y) * (a.x - right) * scale;
+        if (y > bottom && y < top) {
+            outHit = Rotate(FVec2(right, y), rotation) + FVec2(position.x, position.y);
+            return 4;
+        }
+    }
+    return 0;
 }

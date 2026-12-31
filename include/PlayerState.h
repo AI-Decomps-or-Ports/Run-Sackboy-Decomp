@@ -27,7 +27,9 @@ enum { PURCHASE_DOUBLE_BUBBLE = 1 << 1 };
 /** Bits of PlayerState::flags. */
 enum PlayerFlag {
     FLAG_COLLECTED_10000_BUBBLES = 1 << 3,
-    FLAG_COLLECTED_1000000_BUBBLES = 1 << 4
+    FLAG_COLLECTED_1000000_BUBBLES = 1 << 4,
+    FLAG_POPPED_1000_ENEMIES = 1 << 8,  /* probably */
+    FLAG_POPPED_WITH_SHIELD = 1 << 9    /* probably: an enemy with the shield on */
 };
 
 /** Everything that is saved about the player. */

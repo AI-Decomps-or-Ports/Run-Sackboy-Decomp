@@ -100,6 +100,9 @@ public:
     UNKNOWN(0x24, 0x34);
     GenericMesh* meshes;     /* 0x34 */
     Texture** textures;      /* 0x38 */
+    UNKNOWN(0x3c, 0x54);
+    FVec3 boundsMin;         /* 0x54 */
+    FVec3 boundsMax;         /* 0x60 */
 
     /** The models that are still loading. */
     static GenericModel* g_pFirstPending;

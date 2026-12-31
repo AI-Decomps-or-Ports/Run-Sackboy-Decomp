@@ -81,6 +81,8 @@ enum PropType {
     PROP_BUBBLE = 0,
     PROP_BIG_BUBBLE = 180,          /* what the Double Bubble upgrade turns bubbles into */
     PROP_BIG_BUBBLE_2 = 181,        /* probably another size of it */
+    PROP_SPIKES = 20,               /* 20 and 21, probably */
+    PROP_SPIKES_2 = 21,
     PROP_SPECIAL_PICKUP = 329,      /* probably */
     PROP_TUTORIAL_TRIGGER = 434,
     PROP_FIRST_COSTUME_PICKUP = 474,
@@ -93,11 +95,18 @@ enum PropFlag {
     PROP_FLAG_ACTIVATE = 1 << 1,
     PROP_FLAG_DEADLY = 1 << 2,         /* probably */
     PROP_FLAG_UNBREAKABLE = 1 << 3,    /* probably: stays when Sackboy hits it */
+    PROP_FLAG_BOUNCE_FROM_TOP = 1 << 5,  /* a bounce pad that first puts Sackboy on top of it, probably */
+    PROP_FLAG_ENEMY = 1 << 6,          /* probably: counts for the missions when popped */
     PROP_FLAG_OWN_SCALE = 1 << 8,      /* not relative to the parent */
     PROP_FLAG_OWN_ROTATION = 1 << 9,
     PROP_FLAG_OWN_POSITION = 1 << 10,
+    PROP_FLAG_APPEARS = 1 << 11,       /* only there while active */
+    PROP_FLAG_KEEP = 1 << 13,          /* not popped when Sackboy jumps on the enemy that it is a part of */
+    PROP_FLAG_DEADLY_TOUCH = 1 << 14,  /* probably */
+    PROP_FLAG_LOOSENS = 1 << 12,       /* comes off its parent when switched on */
     PROP_FLAG_ROPE = 1 << 21,          /* probably: the lengths to its parents are stored */
     PROP_FLAG_TUTORIAL = 1 << 27,      /* only there for the tutorial */
+    PROP_FLAG_ONLY_GLIDING = 1 << 30,  /* only touched with the glider */
     PROP_FLAG_RANDOM_PHASE = 1 << 31
 };
 
@@ -120,15 +129,35 @@ struct PrefabPropBehaviourData {
 
 /** What makes a prop start. Read from the file. */
 struct PrefabPropActivateData {
-    u16 kind;                /* 0x0 */
-    UNKNOWN(0x2, 0x24);
+    u16 onKind;              /* 0x0, PropTrigger: what switches it on; 0 if nothing does */
+    u16 offKind;             /* 0x2: what switches it off again */
+    float onDelay;           /* 0x4, seconds */
+    UNKNOWN(0x8, 0x14);
+    float offDelay;          /* 0x14 */
+    UNKNOWN(0x18, 0x24);
+};
+
+/** Triggers that other props cause. "Popped" also counts props that were never there. */
+enum PropTrigger {
+    TRIGGER_PARENT_ON = 5,
+    TRIGGER_PARENT_OFF = 6,
+    TRIGGER_ANY_CHILD_ON = 7,
+    TRIGGER_ANY_CHILD_OFF = 8,
+    TRIGGER_ALL_CHILDREN_ON = 9,
+    TRIGGER_ALL_CHILDREN_OFF = 10,
+    TRIGGER_PARENT_VISIBLE = 11,
+    TRIGGER_PARENT_POPPED = 12,
+    TRIGGER_ALL_CHILDREN_VISIBLE = 15,
+    TRIGGER_ALL_CHILDREN_POPPED = 16,
+    TRIGGER_ANY_CHILD_VISIBLE = 17,
+    TRIGGER_ANY_CHILD_POPPED = 18
 };
 
 /** An object in a prefab: a bubble, an enemy, a spike, a trigger... */
 class Prop {
 public:
     // The first 40 bytes come from the file.
-    u16 type;                /* 0x0, PropType */
+    short type;              /* 0x0, PropType */
     short parent;            /* 0x2, -1 if it has none */
     u32 flags;               /* 0x4, PropFlag */
     u8 behaviourIndex;       /* 0x8 */
@@ -186,8 +215,10 @@ public:
     static void InitGeometry(Prop* prop, float x, bool alternative, bool async);
     FVec3 GetPosWorldSpace();
     static int PosToRippleIndex(float x, float y);
-    bool RayTest(const FVec2& from, const FVec2& to, FVec2& outHit) const;
+    int RayTest(const FVec2& from, const FVec2& to, FVec2& outHit) const;
     void ResolveCollision();
+
+    PrefabPropBehaviourData* CurrentBehaviour() const { return active ? behaviour2 : behaviour; }
 };
 
 /** A piece of ground with one tile picture. */
@@ -347,6 +378,23 @@ struct Prefab {
         return prop;
     }
 
+    /** Takes a prop away from its parent. */
+    void RemoveChild(Prop* prop) {
+        int index = (u32)((char*)prop - (char*)props) / sizeof(Prop);
+        Prop* self = &props[index];
+        if (self->parent != -1) {
+            short* link = &props[self->parent].firstChild;
+            while (*link != index) {
+                Prop* child = &props[*link];
+                link = child ? &child->nextSibling : 0;
+                if (!child || *link == -1)
+                    break;
+            }
+            *link = props[index].nextSibling;
+        }
+        self->parent = -1;
+    }
+
     /** The first prop of a type, or -1. */
     int FindProp(int type, bool visibleOnly) const {
         if (pending)
@@ -363,13 +411,13 @@ struct Prefab {
         return -1;
     }
 
-    void PopProp(Prop* prop, bool, bool);
-    void PopHierarchy(Prop* prop, bool& ioPopped, bool, bool);
-    void PopBrain(Prop* prop, bool, bool);
-    void PopBrainHierarchy(Prop* prop, bool& ioPopped, bool, bool);
+    void PopProp(Prop* prop, bool byPlayer, bool withShield);
+    void PopHierarchy(Prop* prop, bool& ioCounted, bool byPlayer, bool withShield);
+    void PopBrain(Prop* prop, bool byPlayer, bool withShield);
+    void PopBrainHierarchy(Prop* prop, bool& ioCounted, bool byPlayer, bool withShield);
     bool CheckChildActivateStateAll(Prop* prop, bool active);
     bool CheckChildVisibleStateAll(Prop* prop, bool visible);
-    void CheckIndirectTriggers(Prop* prop, bool, bool);
+    void CheckIndirectTriggers(Prop* prop, bool activeChanged, bool visibleChanged);
     void CheckSpawnAppearParticle(Prop* prop, float x);
     void ToggleActive(Prop* prop);
     void UpdateProps(float, const FVec2&, float, float, float, float, u32&, u32&);
