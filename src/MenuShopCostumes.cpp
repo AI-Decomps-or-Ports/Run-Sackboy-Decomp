@@ -20,14 +20,16 @@ bool ShopCostumes::IsSantaPurchasable() {
     tm* date = localtime(&now);
     bool purchasable = false;
     int day = date->tm_mday;
-    int daysLeft = 31 + 6 - day;
+    int daysLeft;
     if (date->tm_mon == 0) {
         purchasable = day < 7;
         daysLeft = 6 - day;
         if (day == 6)
             daysLeft = 1;
-    } else if (date->tm_mon == 11) {
-        purchasable = day > 0;
+    } else {
+        if (date->tm_mon == 11)
+            purchasable = day > 0;
+        daysLeft = 31 + 6 - day;
     }
     santaText->SetTextScale(1.0f);
     if (daysLeft >= 2) {
@@ -437,7 +439,7 @@ void ShopCostumes::HandleTokenItemPress(int item, Costume costume) {
         confirmPage.costImage->SetImage((Hud::Image)image);
         confirmPage.PrepareTokenLayout(true);
     } else {
-        char number[12];
+        char number[8];
         char neededString[8];
         PrintNumber(owned, number);
         PrintNumber(needed, neededString);
@@ -475,11 +477,12 @@ void ShopCostumes::HandleSantaPress(int item) {
     purchaseKind = BUY_ALL;
     product = AppMain::kProductCostumeSantaClaus;
     int index = Resource::IapFindProduct(product);
+    char* price = questionString;
     if (index != -1)
         snprintf(questionString, 20, "%s", Resource::IapGetProductPriceString(index));
-    if (index == -1 || !questionString[0])
-        snprintf(questionString, 20, "%s", GetLoc(134, Resource::GetLocale()));
-    confirmPage.SetCostString(questionString);
+    if (index == -1 || !price[0])
+        snprintf(price, 20, "%s", GetLoc(134, Resource::GetLocale()));
+    confirmPage.SetCostString(price);
     confirmPage.previewImage->SetImage(items[item].picture->images[0]);
     confirmPage.kind = 0;
     confirmPage.questionText->SetText(0x26b);
