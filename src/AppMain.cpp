@@ -1185,7 +1185,7 @@ bool Unproject(const FVec3& screenPosition, FVec3& outPoint) {
 void DrawDebugLocator(const FVec3& position) {
     SetModelMatrix(Matrix44::Translation(position), 0.05f);
     if (g_pLocator)
-        g_pLocator->Render(PROGRAM_OF_MESH, 0, 0, ~0u);
+        g_pLocator->RenderAll(PROGRAM_OF_MESH);
 }
 /** Writes a number with the separators of the language, for example 12.345. */
 void FormatKNumberString(int number, char* outText) {

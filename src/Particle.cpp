@@ -163,7 +163,7 @@ void Manager::Update(float deltaTime, const Matrix44& view, float scrollX) {
     }
 }
 
-/** Moves the particles of this effect and makes the rectangles to draw them. The three directions are those of the camera. */
+/** Moves the particles of this effect and makes their rectangles. The three directions are those of the camera. */
 void Effect::Update(float deltaTime, const FVec3& right, const FVec3& up, const FVec3& forward, float scrollX) {
     int frameCount = params.spriteFrames.count;
     Particle* particle = first;
@@ -276,7 +276,7 @@ void Effect::Update(float deltaTime, const FVec3& right, const FVec3& up, const 
         } else {
             int start = manager->vertexCount2D;
             manager->vertexCount2D += 4;
-            /* MATCHING AID (not original code): goes through the first field, so that the address is worked out once. */
+            /* MATCHING AID (not original code): through the first field: the address is worked out once. */
             Vertex2D* vertex = (Vertex2D*)&manager->vertices2D[start].position;
             vertex[0].colour = particle->colour;
             vertex[1].colour = particle->colour;
