@@ -3,8 +3,23 @@
 #include "MenuDisplayOffer.h"
 #include "MenuLuckyChest.h"
 #include "MenuLuckyChestInfo.h"
+#include "MenuNagPage.h"
 #include "MenuParts.h"
 #include "MenuPurchase.h"
+#include "PrintNumber.h"
+
+extern float g_feCameraOffset;  /* of the main menu, moved by dragging in the shop */
+
+namespace AppMain {
+const char* GetBubbleProduct(u32 bubbles, int& outPack);
+}
+namespace Resource {
+const char* IapGetProductPriceString(int product);
+int IapGetProductCount();
+bool AdvertIsReady(int zone);
+void AdvertShowAdvert(int zone);
+bool AdvertGetReward(int zone);
+}
 
 namespace Menu {
 
@@ -26,6 +41,9 @@ struct ShopItem {
 
 /** A shop with pages side by side, each a column of items.
  *  COUNT: number of items; PAGES: number of pages. What the second parameter chooses is not known. */
+/** Which upgrade the items show, from the top. */
+static const Upgradable UPGRADE_ORDER[3] = {UPGRADE_MAGNET, UPGRADE_JETPACK, UPGRADE_GLIDER};
+
 template <u32 COUNT, bool UNKNOWN_CHOICE, int PAGES>
 struct ShopItems : Page {
     StashWidgets stash;          /* 0x44 */
@@ -42,8 +60,7 @@ struct ShopItems : Page {
     Widget* downArrow;           /* 0x63c */
     Widget* leftArrow;           /* 0x640 */
     Widget* rightArrow;          /* 0x644 */
-    FVec2 unknown648;            /* 0x648 */
-    FVec2 unknown650;            /* 0x650 */
+    float arrowAlphas[4];        /* 0x648: in the order of the arrows */
     float arrowAngle;            /* 0x658 */
     char upgradeStrings[3][128]; /* 0x65c */
     char upperLine[32];          /* 0x7dc: a text cut into two lines */
@@ -108,6 +125,71 @@ void ShopItems<COUNT, UNKNOWN_CHOICE, PAGES>::OnBeginEnter() {
     InitChestStrings();
 }
 
+template <u32 COUNT, bool UNKNOWN_CHOICE, int PAGES>
+void ShopItems<COUNT, UNKNOWN_CHOICE, PAGES>::InitAllDynamicText() {
+    char text[32];
+    snprintf(text, sizeof text, "%s", GetLoc(28, Resource::GetLocale()));
+    /* Cuts the text at the first space or hyphen; the hyphen gets lost. */
+    int length = 0;
+    bool upper = true;
+    for (u32 i = 0; i < sizeof text; i++) {
+        if (upper) {
+            if (text[i] == ' ' || text[i] == '-') {
+                upperLine[length] = 0;
+                upper = false;
+                continue;
+            }
+            upperLine[length] = text[i];
+        }
+        lowerLine[length] = text[i];
+        if (!text[i])
+            break;
+        length++;
+    }
+    for (int i = 0; i < 3; i++) {
+        u32 level = AppMain::g_playerState.upgradeLevel[UPGRADE_ORDER[i]];
+        int seconds = 0;
+        if (level < 5)
+            seconds = (int)(AppMain::GetPickupTime(i + 1, level + 1) - AppMain::GetPickupTime(i + 1, level));
+        snprintf(upgradeStrings[i], sizeof upgradeStrings[i], GetLoc(0x163, Resource::GetLocale()), seconds);
+        items[i + 13].saleBox->SetText(upgradeStrings[i]);
+        Widget* box = items[i + 13].saleBox;
+        box->SetWidth(box->textSize.x + 40.0f);
+        box->textOffset.x = 4.0f;
+    }
+    InitChestStrings();
+    stash.Refresh();
+}
+
+/** Shows the price of each lucky chest, or that some are waiting to be opened. */
+template <u32 COUNT, bool UNKNOWN_CHOICE, int PAGES>
+void ShopItems<COUNT, UNKNOWN_CHOICE, PAGES>::InitChestStrings() {
+    for (int i = 0; i < 2; i++) {
+        int count = AppMain::g_playerState.chests[i];
+        bubbleImages[i + 3]->SetVisible(!count);
+        MoveToTop(items[i + 16].costText);
+        items[i + 16].saleBox->SetVisible(!count);
+        if (count) {
+            items[i + 16].costText->SetText(0x20e);
+            items[i + 16].costBox->SetSize(FVec2(items[i + 16].costText->textSize.x * 1.4, 40.0f));
+            items[i + 16].costBox->borderSize = 20.0f;
+            items[i + 16].costText->SetTextAlign(ALIGN_CENTRE);
+            items[i + 16].costText->align = ALIGN_CENTRE;
+            items[i + 16].costText->SetPosition(FVec2(items[i + 16].costBox->position.x + items[i + 16].costBox->size.x * -0.5f, items[i + 16].costBox->position.y));
+            items[i + 16].costBox->SetBorder((Hud::Image)4, 20.0f);
+        } else {
+            char number[16];
+            PrintNumber(AppMain::g_pGame->commerce.luckyChestPrice[i], number);
+            snprintf(chestStrings[i], sizeof chestStrings[i], "%s", number);
+            SetItemCostString(i + 16, chestStrings[i], true);
+            items[i + 16].costText->SetTextAlign(ALIGN_RIGHT | ALIGN_CENTRE_Y);
+            items[i + 16].costText->align = ALIGN_RIGHT | ALIGN_BOTTOM;
+            items[i + 16].costBox->SetBorder((Hud::Image)7, 20.0f);
+        }
+        chestCounts[i]->SetPosition(items[i + 16].image->GetPosition() + FVec2(60.0f, -55.0f));
+    }
+}
+
 /** The shop for bubbles, upgrades, lucky chests and super powers. */
 struct ShopBubbles : ShopItems<23, true, 5> {
     /** Numbers of the items. */
@@ -124,6 +206,9 @@ struct ShopBubbles : ShopItems<23, true, 5> {
         ITEM_AUTO_SHIELD = 22
     };
 
+    /** Pages of the slider, probably from left to right. */
+    enum ShopPage { PAGE_POWERS = 0, PAGE_CHESTS = 1, PAGE_UPGRADES = 2, PAGE_HEARTS = 3, PAGE_BUBBLES = 4 };
+
     char chestCountStrings[2][20];   /* 0x84c */
     DisplayOffer<3u> offers[6];  /* 0x874: of the heart packs */
     ConfirmPurchase confirmPage; /* 0x9c4 */
@@ -131,15 +216,15 @@ struct ShopBubbles : ShopItems<23, true, 5> {
     char confirmString[0x100];   /* 0xb50 */
     /** What the bubble packs show besides, only the first six of each are used. */
     struct Packs {
-        Widget* images[7];       /* 0xc50 */
+        Widget* separators[7];   /* 0xc50: the comma or dot in the number of bubbles, which is a picture */
         Widget* images2[7];      /* 0xc6c */
         Widget* texts[7];        /* 0xc88 */
     } packs;
-    int confirmKind;             /* 0xca4: 1 when bubbles are spent */
-    int unknownCa8;              /* 0xca8 */
-    float unknownCac[5];         /* 0xcac: places in the slider, probably */
-    int unknownCc0[23];          /* 0xcc0 */
-    int unknownD1c;              /* 0xd1c */
+    int confirmPageIndex;        /* 0xca4, ShopPage: where the question was asked, or -1 */
+    int lastPage;                /* 0xca8 */
+    float scrollEnds[5];         /* 0xcac: how far each page scrolls, last page first */
+    int products[23];            /* 0xcc0: numbers of the store's products, by item; -1 for unknown */
+    bool pricesKnown;            /* 0xd1c */
     Purchase purchasePage;       /* 0xd20 */
     const char* product;         /* 0xe7c */
     char questionString[0x100];  /* 0xe80 */
@@ -147,7 +232,7 @@ struct ShopBubbles : ShopItems<23, true, 5> {
     char megaPackString[0x100];  /* 0x1080 */
     char packCountString[0x10];  /* 0x1180 */
     int pressedItem;             /* 0x1190, or -1 */
-    bool unknown1194;            /* 0x1194 */
+    int upgrade;                 /* 0x1194, Upgradable: the one that was pressed last */
     Widget* chestInfoButton;     /* 0x1198 */
     LuckyChestInfoPage chestInfoPage;  /* 0x119c */
     Widget* yeahImage;           /* 0x1334: over the double bubble once it is bought */
@@ -158,11 +243,11 @@ struct ShopBubbles : ShopItems<23, true, 5> {
     char upgradePriceStrings[5][24];  /* 0x134c */
     MenuLuckyChest chestPage;    /* 0x13c4 */
     bool chestOpened;            /* 0x17a0 */
-    Widget* unknown17a4;         /* 0x17a4 */
-    Widget* unknown17a8;         /* 0x17a8 */
-    Widget* unknown17ac;         /* 0x17ac */
-    float unknown17b0;           /* 0x17b0 */
-    float unknown17b4;           /* 0x17b4 */
+    Widget* advertImage;         /* 0x17a4: a chest for watching an advert, while there is one */
+    Widget* advertButton;        /* 0x17a8 */
+    Widget* advertText;          /* 0x17ac */
+    float advertTime;            /* 0x17b0, for the pulse of the text */
+    float advertCheckTime;       /* 0x17b4 */
 
     ShopBubbles();
     virtual void OnBeginEnter();
@@ -182,6 +267,46 @@ struct ShopBubbles : ShopItems<23, true, 5> {
     void PressedLuckyChest(int chest);
     void PressedSuperPowers(u32 item);
 
+    /** Says why something can't be bought for real money. */
+    static void ShowStoreError() {
+        if (!Resource::IsInternetAvailable())
+            Resource::ShowSystemNoInternet();
+        else if (!Resource::IapAvailable())
+            Resource::ShowSystemIapUnavailable();
+        else if (!Resource::IapProductDataAvailable())
+            Resource::ShowSystemIapNoProductData();
+        else
+            Resource::ShowSystemGenericIapError();
+    }
+    /** Explains the upgrades once. */
+    static void ShowUpgradeHint() {
+        if (!AppMain::g_pNagPage->active && !GetPage(1)) {
+            AppMain::g_pNagPage->Setup(4, 39, 40, 0, false, -1, (Hud::Image)0, 185, (Hud::Image)0, 0);
+            PushPage(AppMain::g_pNagPage, 1, true);
+        }
+    }
+    /** Shows a price of the store, which is a text, on the page that asks. */
+    void SetConfirmPrice(const char* price) {
+        confirmPage.cost = 0;
+        snprintf(confirmPage.costString, sizeof confirmPage.costString, "%d", 0);
+        confirmPage.costImage->SetVisible(false);
+        confirmPage.costText->SetText(confirmPage.costString);
+        snprintf(confirmPage.costString, sizeof confirmPage.costString, "%s", price);
+        confirmPage.costText->SetText(confirmPage.costString);
+    }
+    /** Shows moving dots where the price will be. */
+    void ShowDots(int item, const char* dots) {
+        if (items[item].image->flags & WIDGET_VISIBLE) {
+            items[item].hasCost = true;
+            items[item].costText->SetVisible(true);
+        }
+        SetItemCostString(item, dots, false);
+        items[item].costBox->SetPosition(items[item].costText->GetPosition() + FVec2(10.0f, 0.0f));
+    }
+    void SaveScroll() {
+        keepScroll = true;
+        savedScroll = slider->GetScroll();
+    }
     /** Shows whether something that can be bought once is bought. */
     void SetSold(int item, bool sold) {
         items[item].soldImage->SetVisible(sold);

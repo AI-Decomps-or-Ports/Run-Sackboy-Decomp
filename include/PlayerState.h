@@ -43,6 +43,7 @@ enum PurchaseFlag {
 enum ProgressFlag {
     PROGRESS_DOUBLE_BUBBLE = 1 << 1,   /**< bought */
     PROGRESS_TUTORIAL_DONE = 1 << 2,
+    PROGRESS_UPGRADES_SEEN = 1 << 9,     /**< the shop has explained the upgrades */
     PROGRESS_GROUP_STARTED = 1 << 29,    /**< set while there is nothing to say about a new group of special stickers, probably */
     PROGRESS_GROUP_COMPLETED = 1 << 30
 };
@@ -53,7 +54,8 @@ enum PlayerFlag {
     FLAG_COLLECTED_1000000_BUBBLES = 1 << 4,
     FLAG_RAN_100000 = 1 << 7,
     FLAG_POPPED_1000_ENEMIES = 1 << 8,  /**< probably */
-    FLAG_POPPED_WITH_SHIELD = 1 << 9    /**< probably: an enemy with the shield on */
+    FLAG_POPPED_WITH_SHIELD = 1 << 9,   /**< probably: an enemy with the shield on */
+    FLAG_UPGRADE_COMPLETE = 1 << 10     /**< an upgrade is at its highest level */
 };
 
 /** Statistics that missions count. Most are kept twice: for the whole save game and for the current run. */
