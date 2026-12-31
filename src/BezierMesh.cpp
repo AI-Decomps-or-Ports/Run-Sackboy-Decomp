@@ -80,31 +80,30 @@ void BezierMesh::Set(int point, const FVec3& position) {
 
 /** Prepares the shader's numbers after a point has moved. */
 void BezierMesh::ComputeCoefficients() {
+    const FVec3* point = points;
     for (int i = 0; i < segmentCount; i++) {
-        const FVec3* point = &points[i * 3];
-        Coefficients& position = coefficients[i];
-        Directions& direction = directions[i];
-        position.x.x = point[0].x;
-        position.x.y = point[1].x;
-        position.x.z = point[2].x;
-        position.x.w = point[3].x;
-        position.y.x = point[0].y;
-        position.y.y = point[1].y;
-        position.y.z = point[2].y;
-        position.y.w = point[3].y;
-        position.z.x = point[0].z;
-        position.z.y = point[1].z;
-        position.z.z = point[2].z;
-        position.z.w = point[3].z;
-        direction.x.x = point[1].x - point[0].x;
-        direction.x.y = point[2].x - point[1].x;
-        direction.x.z = point[3].x - point[2].x;
-        direction.y.x = point[1].y - point[0].y;
-        direction.y.y = point[2].y - point[1].y;
-        direction.y.z = point[3].y - point[2].y;
-        direction.z.x = point[1].z - point[0].z;
-        direction.z.y = point[2].z - point[1].z;
-        direction.z.z = point[3].z - point[2].z;
+        coefficients[i].x.x = point[0].x;
+        coefficients[i].x.y = point[1].x;
+        coefficients[i].x.z = point[2].x;
+        coefficients[i].x.w = point[3].x;
+        coefficients[i].y.x = point[0].y;
+        coefficients[i].y.y = point[1].y;
+        coefficients[i].y.z = point[2].y;
+        coefficients[i].y.w = point[3].y;
+        coefficients[i].z.x = point[0].z;
+        coefficients[i].z.y = point[1].z;
+        coefficients[i].z.z = point[2].z;
+        coefficients[i].z.w = point[3].z;
+        directions[i].x.x = point[1].x - point[0].x;
+        directions[i].x.y = point[2].x - point[1].x;
+        directions[i].x.z = point[3].x - point[2].x;
+        directions[i].y.x = point[1].y - point[0].y;
+        directions[i].y.y = point[2].y - point[1].y;
+        directions[i].y.z = point[3].y - point[2].y;
+        directions[i].z.x = point[1].z - point[0].z;
+        directions[i].z.y = point[2].z - point[1].z;
+        directions[i].z.z = point[3].z - point[2].z;
+        point += 3;
     }
     dirty = false;
 }
