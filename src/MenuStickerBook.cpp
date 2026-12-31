@@ -11,7 +11,7 @@ const u32 COLOUR_GREY = 0xff565557;
 const u32 COLOUR_DARK_GREY = 0xff484b4b;
 const u32 COLOUR_BUTTON = 0xfffda633;
 const u32 COLOUR_BUTTON_PRESSED = 0xffff76ff;
-const float DEGREES = 0.017453292f;
+const float DEGREES = 6.2831807f / 360.0f;
 
 inline u32 MakeColour(u32 red, u32 green, u32 blue) { return red | (green << 8) | (blue << 16); }
 
@@ -359,15 +359,12 @@ void StickerBook::StickerRow::AddItemsToSlider(Widget* slider) {
 }
 
 void StickerBook::SpecialStickerRow::Init(Page* newPage, float x, float y, int row, int isSpecial, Hud::Image image) {
-    Widget* w = newPage->AddImage((Hud::Image)0x108, FVec2(0, 0), -1, TRANSITION_FADE);
-    w->align = ALIGN_CENTRE;
-    logos[1] = w;
-    w = newPage->AddImage((Hud::Image)0x10a, FVec2(0, 0), -1, TRANSITION_FADE);
-    w->align = ALIGN_CENTRE;
-    logos[2] = w;
-    w = newPage->AddImage((Hud::Image)0x10c, FVec2(0, 0), -1, TRANSITION_FADE);
-    w->align = ALIGN_CENTRE;
-    logos[3] = w;
+    Widget* w;
+    for (int i = 1; i < LOGO_COUNT; i++) {
+        w = newPage->AddImage((Hud::Image)(0x106 + i * 2), FVec2(0, 0), -1, TRANSITION_FADE);
+        w->align = ALIGN_CENTRE;
+        logos[i] = w;
+    }
     for (int i = 1; i < LOGO_COUNT; i++) {
         w = newPage->AddImage((Hud::Image)245, FVec2(0, 0), -1, TRANSITION_FADE);
         w->align = ALIGN_CENTRE;
@@ -394,12 +391,15 @@ void StickerBook::SpecialStickerRow::Init(Page* newPage, float x, float y, int r
 
 /** Lights up the consoles that the voucher is for. */
 void StickerBook::SpecialStickerRow::SetLogos(u32 consoles) {
-    logos[1]->SetImage(consoles & 2 ? (Hud::Image)0x108 : (Hud::Image)0x109);
-    logos[1]->SetFlag(WIDGET_ADDITIVE, (consoles & 2) != 0);
-    logos[3]->SetImage(consoles & 4 ? (Hud::Image)0x10a : (Hud::Image)0x10b);
-    logos[3]->SetFlag(WIDGET_ADDITIVE, (consoles & 4) != 0);
-    logos[2]->SetImage(consoles & 8 ? (Hud::Image)0x10c : (Hud::Image)0x10d);
-    logos[2]->SetFlag(WIDGET_ADDITIVE, (consoles & 8) != 0);
+    Widget* w = logos[1];
+    w->SetImage(consoles & 2 ? (Hud::Image)0x108 : (Hud::Image)0x109);
+    w->SetFlag(WIDGET_ADDITIVE, (consoles & 2) != 0);
+    w = logos[3];
+    w->SetImage(consoles & 4 ? (Hud::Image)0x10a : (Hud::Image)0x10b);
+    w->SetFlag(WIDGET_ADDITIVE, (consoles & 4) != 0);
+    w = logos[2];
+    w->SetImage(consoles & 8 ? (Hud::Image)0x10c : (Hud::Image)0x10d);
+    w->SetFlag(WIDGET_ADDITIVE, (consoles & 8) != 0);
 }
 
 /** Shows what was found and scrolls to the most important news. */
@@ -708,17 +708,17 @@ void StickerBook::SetAllButtonsEnabled(bool enabled) {
 
 bool StickerBook::VoucherRedeem::OnVoucherUpdate(float deltaTime) {
     if (visible) {
-        if (fading == FADE_OUT) {
-            fade -= deltaTime * 5.0f;
-            if (fade < 0) {
-                fade = 0;
-                fading = FADE_NONE;
-            }
-            ApplyFade();
-        } else if (fading == FADE_IN) {
+        if (fading == FADE_IN) {
             fade += deltaTime * 5.0f;
             if (fade > 1.0f) {
                 fade = 1.0f;
+                fading = FADE_NONE;
+            }
+            ApplyFade();
+        } else if (fading == FADE_OUT) {
+            fade -= deltaTime * 5.0f;
+            if (fade < 0) {
+                fade = 0;
                 fading = FADE_NONE;
             }
             ApplyFade();
@@ -823,7 +823,7 @@ int StickerBook::StickerRow::OnUpdate(float deltaTime, int row) {
         }
         if (time >= 0.2f)
             time = 0;
-        if (page->pressedWidget == buttons[4]) {
+        if (buttons[4] == page->pressedWidget) {
             buttons[4]->textColour = COLOUR_WHITE;
             buttons[4]->colour = COLOUR_BUTTON_PRESSED;
         } else {
@@ -840,14 +840,14 @@ void StickerBook::AwardSticker(int set) {
     AppMain::g_playerState.SetSetAwarded(set);
     rows[set].SetAward(set, true);
     const StickerAward& award = GetStickerAward(set);
-    if (award.kind == StickerAward::HEARTS) {
+    if (award.kind == StickerAward::BUBBLES) {
+        AppMain::g_playerState.AddBubbles(award.amount);
+    } else if (award.kind == StickerAward::HEARTS) {
         AppMain::g_playerState.hearts += award.amount;
         AppMain::g_playerState.dirty = true;
-    } else if (award.kind == StickerAward::BUBBLES) {
-        AppMain::g_playerState.AddBubbles(award.amount);
     }
     rows[set].pop = PopAnim();
-    rows[set].pop.scale = 0.2f;
+    rows[set].pop.scale = 12.0f * (1.0f / 60.0f);
     rows[set].buttons[4]->SetScale(rows[set].pop.scale);
     rows[set].awardText->SetScale(rows[set].pop.scale);
     rows[set].amountText->SetScale(rows[set].pop.scale);
@@ -869,7 +869,7 @@ void StickerBook::SpecialStickerRow::OnPSNUpdate(float deltaTime) {
         }
         if (time >= 0.2f)
             time = 0;
-        if (page->pressedWidget == backImages[4]) {
+        if (backImages[4] == page->pressedWidget) {
             backImages[4]->textColour = COLOUR_WHITE;
             backImages[4]->colour = COLOUR_BUTTON_PRESSED;
         } else {

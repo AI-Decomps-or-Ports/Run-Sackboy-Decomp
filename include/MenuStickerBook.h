@@ -76,9 +76,9 @@ struct StickerBook : Page {
             Resource::PSNSetLoginState(3);
         }
         void Reset() {
+            waitTime = 0;
             state = STATE_DONE;
             messageTime = 0;
-            waitTime = 0;
             Resource::NetRequestVoucherEnd();
         }
         void SetVisible(bool newVisible) {
