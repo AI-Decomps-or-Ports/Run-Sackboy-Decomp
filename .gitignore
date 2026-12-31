@@ -1,7 +1,7 @@
 # The game itself. Never commit game files.
-/game/
-/toolchain/
-/build/
+/game
+/toolchain
+/build
 __pycache__/
 *.apk
 *.obb
