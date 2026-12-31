@@ -213,12 +213,12 @@ class Phone:
         uc.reg_write(arm.UC_ARM_REG_FPEXC, 1 << 30)
         quick_registers(uc)
         uc.hook_add(UC_HOOK_CODE, self.enter, begin=IMPORTS, end=IMPORTS + 0xFFFF)
-        self.reached, hooks = set(), {}
+        self.reached, self.used_hooks, hooks = set(), [], {}
         if self.options.reached:
             def arrive(uc, address, size, _):                # only once for each function
                 if address in hooks:
                     self.reached.add(address)
-                    uc.hook_del(hooks.pop(address))
+                    self.used_hooks.append(hooks.pop(address))   # taken away when the emulator stands still
             for address in {a for a, z, kind in self.symbols.values() if kind == "STT_FUNC" and z}:
                 hooks[address] = uc.hook_add(UC_HOOK_CODE, arrive, begin=address, end=address)
 
@@ -374,6 +374,8 @@ class Phone:
                 here = uc.reg_read(PC)
                 raise Stop("%s; at %s, called from %s" % (self.error, self.name_of(here), self.name_of(uc.reg_read(LR))))
             address = uc.reg_read(PC)
+            while self.used_hooks:
+                uc.hook_del(self.used_hooks.pop())
             if self.switch and self.running is None:
                 first = uc.context_save()
                 for thread in self.threads:
@@ -1305,6 +1307,13 @@ class Phone:
             return int(len(values[0]) * float(values[2]) / 2)
         if name == "iap_FindProduct":
             return zlib.crc32(values[0]) % 20
+        if name.startswith("iap_") and self.options.buys:    # every purchase goes well
+            if name in ("iap_RequestPurchase", "iap_PurchaseSucceeded"):
+                return 1
+        if name in ("advert_isReady", "advert_getReward"):
+            return int(self.options.adverts)
+        if name in ("droid_NetRequestVoucherSucceeded", "droid_PSNGetLoginState"):
+            return 2 * self.options.signed_in if name == "droid_PSNGetLoginState" else int(self.options.signed_in)
         return {"getPath": "/sdcard", "getClassLoader": 0x40000C, "loadClass": 0x400010, "GetDisplayDensity": 2.0,
                 "getExternalStorageDirectory": 0x400014, "droid_GetRegion": self.options.country, "iap_PurchaseAvailable": 1,
                 "iap_RequestProductData": 1, "iap_ProductDataAvailable": 1, "iap_GetProductCount": 20,
@@ -1312,7 +1321,7 @@ class Phone:
                 "IsInternetAvailableAndroid": 1, "GetServerTime": self.options.date + self.frame // 60,
                 "facebook_HasConnection": int(bool(friends)), "facebook_GotLeaderboard": int(bool(friends)),
                 "facebook_GetNumLeaderBoardResults": friends, "facebook_GetMyLeaderboardPosition": 3,
-                "droid_NetRequestGetVoucherData": "", "facebook_HasPublishPermissions": 1}.get(name, 0)
+                "droid_NetRequestGetVoucherData": "ABCD-EFGH-JKLM" if self.options.signed_in else "", "facebook_HasPublishPermissions": 1}.get(name, 0)
 
     # The whole run
 
@@ -1433,7 +1442,7 @@ def read_steps(text):
             continue
         frame, what = step.strip().split(":", 1)
         frame, words = int(frame), what.split()
-        points = [tuple(int(v) for v in w.split(",")) for w in words[1:]]
+        points = [tuple(int(v) for v in w.split(",")) for w in words[1:]] if words[0] != "java" else []
         if words[0] == "tap":
             add(frame, "touch", (0, *points[0]))
             add(frame + 4, "touch", (1, *points[0]))
@@ -1455,6 +1464,8 @@ def read_steps(text):
         elif words[0] == "resume":                           # ... and the game again
             for command in (11, 1, 6):
                 add(frame, "command", command)
+        elif words[0] == "java":                             # one of the functions that Java calls, without arguments
+            add(frame, "java", words[1])
         elif words[0] == "quit":
             add(frame, "quit", 0)
         else:
@@ -1515,6 +1526,9 @@ def main():
     parser.add_argument("--only", choices=list(LIBRARIES))
     parser.add_argument("--logs", help="where to put the two lists of calls (outside the repository)")
     parser.add_argument("--progress", action="store_true")
+    parser.add_argument("--buys", action="store_true", help="purchases for real money go well")
+    parser.add_argument("--adverts", action="store_true", help="there are video adverts, and they are watched to the end")
+    parser.add_argument("--signed-in", action="store_true", help="signed in to PlayStation; the server gives vouchers")
     parser.add_argument("--script", help="a run from tools/play-scripts.txt, or all of them, one after the other")
     options = parser.parse_args()
     if options.script:
