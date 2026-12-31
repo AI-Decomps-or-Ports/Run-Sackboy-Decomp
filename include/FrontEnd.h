@@ -63,12 +63,12 @@ public:
     float cameraFovY;            /* 0x3628 */
     int unknown362c;             /* 0x362c */
     Config config;               /* 0x3630 */
-    float introTime;             /* 0x36f0, probably */
-    int unknown36f4;             /* 0x36f4 */
-    int unknown36f8;             /* 0x36f8 */
+    float swayAngle;             /* 0x36f0: degrees, for the small movement of the camera */
+    GenericModel* heldModel;     /* 0x36f4: another model on Sackboy; always null, probably */
+    int heldBone;                /* 0x36f8 */
     GenericModel* upgradeModel;  /* 0x36fc: the one that Sackboy shows off, or null */
     int upgradeBone;             /* 0x3700 */
-    int unknown3704;             /* 0x3704 */
+    float heldScale;             /* 0x3704 */
     GenericModel* groundModel;   /* 0x3708 */
     GenericModel* podModel;      /* 0x370c */
     /* By upgrade level. */

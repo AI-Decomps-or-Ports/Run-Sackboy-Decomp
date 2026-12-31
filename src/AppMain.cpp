@@ -955,6 +955,28 @@ void SetDefaultLights() {
     g_paramTable.Set(ParamTable::kReflectAlpha, &g_reflectAlpha);
 }
 
+/** For surfaces that bend the picture behind them: that picture, and how far it moves. */
+void SetReflectParams() {
+    ParamTable* parameters = Shaders::GetProgram(Shaders::PREFAB_VERTEX_SIMPLE)->paramTable;
+    static FVec4 s_recipScreen;
+    Texture* texture;
+    float width, height, amount;
+    if (GetEnableOffscreenRender()) {
+        texture = g_pFrameBuffer;
+        width = texture->width;
+        height = texture->height;
+        amount = 0.01f;
+    } else {
+        texture = g_pRefractTex;
+        width = GetLogicalWidth();
+        height = GetLogicalHeight();
+        amount = 0.1f;
+    }
+    s_recipScreen = FVec4(1.0f / width, 1.0f / height, width / height * amount, amount);
+    parameters->Set(ParamTable::kRecipScreen, &s_recipScreen);
+    parameters->Set(ParamTable::kTex1, texture);
+}
+
 float GetFrameDeltaTime() { return g_frameDeltaTime; }
 void SetRender2d(bool render2d) { g_bRender2d = render2d; }
 

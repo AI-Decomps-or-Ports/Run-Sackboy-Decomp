@@ -1,13 +1,18 @@
 #include "FrontEnd.h"
 
+#include <GLES2/gl2.h>
+
 #include "AppMain.h"
 #include "Engine.h"
 #include "GameConfig.h"
+#include "Parallax.h"
 #include "Player.h"
 #include "PlayerState.h"
+#include "Poppit.h"
 #include "Tether.h"
 
 class PrimitiveBuffer;
+extern float g_feCameraOffset;
 void AudioStopMusic();
 void AudioSetMusicVolume(float volume);
 namespace AppMain { void LoadFeTex(); }
@@ -233,7 +238,7 @@ void FrontEnd::Enter() {
     cameraFocus = config.cameraFocus;
     cameraPos = config.cameraPos;
     cameraFovY = config.cameraFovY;
-    introTime = 0.0f;
+    swayAngle = 0.0f;
     /* ORIGINAL BEHAVIOR: set twice. */
     player->SetTargetClip(ANIM_CLIP_FRONT_END, true);
     player->SetTargetClip(ANIM_CLIP_FRONT_END, true);
@@ -258,11 +263,11 @@ void FrontEnd::Enter() {
     upgradeGlider = false;
     upgradeJetpack = false;
     costumeScreenActive = false;
-    unknown36f4 = 0;
-    unknown36f8 = 0;
+    heldModel = 0;
+    heldBone = 0;
     upgradeModel = 0;
     upgradeBone = 0;
-    unknown3704 = 0;
+    heldScale = 0;
     AudioSetMusicVolume(AppMain::GetMusicVolume() * 0.25f);
     AudioBeginMusic("credits", true);
     AppMain::GetTether()->SetPhysics(-0.00002f, 0.3f, 0.075f, 0.91f);
@@ -514,3 +519,84 @@ void FrontEnd::RenderFrameShadowBuffer() {
         anim.Render(Player::m_costumeData[part].model, Player::m_costumeData[part].anim, 1, meshMask);
     RenderChest(1);
 }
+
+/** Draws the pod and what stands in it, and hangs the string of the menu's panel on Sackboy. */
+void FrontEnd::RenderFrame3D() {
+    /* The camera moves a little all the time. */
+    FVec3 eye = cameraPos;
+    eye.x += sinf(swayAngle * (3.14159f / 180.0f)) * 0.02f;
+    eye.y += cosf(swayAngle * (3.14159f / 180.0f) * 2.0f) * 0.01f;
+    eye.x += g_feCameraOffset;
+    AppMain::SetCameraFocus(cameraFocus);
+    AppMain::SetCameraPos(eye);
+    AppMain::SetCameraFov(cameraFovY);
+    AppMain::SetShadowSize(8.0f, 6.0f);
+    AppMain::SetLightDirection(FVec3(0.25f, 1.0f, 0.5f), cameraFocus);
+    Matrix44 rotation = Matrix44::RotationY(config.podRotate * (3.14159f / 180.0f));
+    Matrix44 place = Matrix44::Translation(config.podPosition);
+    AppMain::SetModelMatrix(rotation * place, 1.0f);
+    podModel->RenderSolid(PROGRAM_OF_MESH);
+    for (float x = -10.0f; x < 10.0f; x += 10.8f) {
+        place = Matrix44::Translation(FVec3(x, 0.0f, 0.0f));
+        AppMain::SetModelMatrix(place, 1.0f);
+        groundModel->RenderSolid(PROGRAM_OF_MESH);
+    }
+    parallax->Render(AppMain::GetView(), AppMain::GetEyePos(), 0.0f, 0.0f, 0.0f, 0.0f);
+    RenderChest(1);
+    AppMain::SetModelMatrix(Matrix44::Identity(), 1.0f);
+
+    /* The end of the string: the left side of the panel, in the plane in which Sackboy stands. */
+    Menu::Poppit* poppit = AppMain::GetPoppit();
+    FVec2 position = poppit->position;
+    FVec2 size = poppit->size;
+    float hidden = 1.0f - poppit->shown;
+    size.x += hidden * (poppit->hiddenSize.x - size.x);
+    size.y += hidden * (poppit->hiddenSize.y - size.y);
+    position.x += hidden * (poppit->hiddenPosition.x - position.x);
+    position.y += hidden * (poppit->hiddenPosition.y - position.y);
+    FVec2 centre(position.x + size.x * 0.5f, position.y + size.y * 0.5f);
+    FVec3 point(centre.x - size.x * 0.5f + 1.0f, centre.y, 0.98f);
+    AppMain::Unproject(point, point);
+    FVec3 direction = point - eye;
+    FVec3 end = eye + direction * (-eye.z / direction.z);
+    player->UpdateTether(1.0f / 60.0f);
+    AppMain::GetTether()->SetEndPos(end);
+}
+
+/** Draws Sackboy, after the picture of the pod was copied for what bends the light. */
+void FrontEnd::RenderFramePostCopy3D() {
+    int face = player->faceLayer;
+    glEnable(GL_CULL_FACE);
+    glDepthMask(GL_TRUE);
+    glEnable(GL_DEPTH_TEST);
+    glDepthFunc(GL_LEQUAL);
+    AnimBlend& anim = player->anim;
+    AppMain::SetDefaultLights();
+    AppMain::SetModelMatrix(Matrix44::Translation(FVec3(0.0f, 0.0f, 0.0f)), 0.05f);
+    u32 meshMask = 1 | 1 << face;
+    for (int part = 0; part < 3; part++)
+        anim.Render(Player::m_costumeData[part].model, Player::m_costumeData[part].anim, 1, meshMask);
+    if (heldModel) {
+        Matrix44 transform = anim.GetCurrentMatrix(Player::m_costumeData[1].anim, heldBone);
+        transform.m[3][0] *= 0.05f;
+        transform.m[3][1] *= 0.05f;
+        transform.m[3][2] *= 0.05f;
+        AppMain::SetModelMatrix(transform, heldScale * 0.05f);
+        heldModel->RenderAll(PROGRAM_OF_MESH);
+    }
+    ParamTable* parameters = AppMain::GetParamTable();
+    FVec3 light(1.0f, 1.0f, 1.0f);
+    FVec3 dark(0.0f, 0.0f, 0.0f);
+    parameters->Set(ParamTable::kLightCol, &dark);
+    parameters->Set(ParamTable::kAmbientCol, &light);
+    glEnable(GL_DEPTH_TEST);
+    glDepthMask(GL_FALSE);
+    AppMain::SetReflectParams();
+    AppMain::SetModelMatrix(Matrix44::Translation(FVec3(0.0f, 0.0f, 0.0f)), 0.05f);
+    for (int part = 0; part < 3; part++)
+        anim.Render(Player::m_costumeData[part].model, Player::m_costumeData[part].anim, 14, meshMask);
+    AppMain::SetDefaultLights();
+    RenderChest(6);
+}
+
+FrontEnd::~FrontEnd() {}
