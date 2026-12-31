@@ -106,6 +106,7 @@ extern int g_formatLineCount, g_formatLineHeight, g_formatBoundWidth, g_formatBo
 
 bool ClosePak();
 AudioEffect* LoadAudioEffect(const char* name);
+bool FileExists(const char* name, const char* extension);
 int RequestFile(const char* name, const char* extension, AsyncFile::Priority priority);
 char* LoadFile(const char* name, const char* extension);
 char* LoadFile(const char* name, const char* extension, u32& outSize);
