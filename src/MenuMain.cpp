@@ -56,11 +56,11 @@ void Main::OnRelease(Widget* widget) {
     if (!locked && shopButton == widget)
         PushPage(&shoppit, 0, false);
     if (resetButton == widget) {
-        PlayerState::Settings settings = AppMain::g_playerState.settings;
+        Resource::HashPlayerID owner = AppMain::g_playerState.owner;
         Resource::FacebookResetScore();
         World::g_bHardMode = false;
         AppMain::g_playerState.Reset();
-        AppMain::g_playerState.settings = settings;
+        AppMain::g_playerState.owner = owner;
         AppMain::g_playerState.SaveState();
         AppMain::RequestScreen(AppMain::g_pGame);
     }

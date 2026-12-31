@@ -1,4 +1,5 @@
 #pragma once
+#include "Poppit.h"
 #include "AppMainInline.h"
 #include "Menu.h"
 #include <stdio.h>
@@ -48,7 +49,8 @@ struct MenuColours {
     u32 values54[17];            /* 0x54 */
     int loadingFrame;            /* 0x98, of the spinning loading picture */
     FVec4 tether;                /* 0x9c */
-    UNKNOWN(0xac, 0xf0);
+    UNKNOWN(0xac, 0xbc);
+    u32 costumes[13];            /* 0xbc: of "yeah!" on a costume, by its place in the shop */
     char cantAffordText[0x100];  /* 0xf0: written by AppMain::GetCantAffordNeedBubblesString */
     MenuColours();
 };
@@ -97,10 +99,13 @@ enum MenuColour {
     COLOUR_BLUE,                 /* a button */
     COLOUR_PINK,                 /* a button that is being pressed */
     COLOUR_SPECIAL = 2,          /* the buttons that skip a mission and take a reward */
+    COLOUR_ITEM = 5,             /* the panel of something in the shop */
     COLOUR_OFFER = 6,            /* texts of a sale */
     COLOUR_ON = 9,               /* options that are on */
     COLOUR_HALF = 10,
-    COLOUR_OFF = 11
+    COLOUR_OFF = 11,
+    COLOUR_AREA_PRESSED = 12,    /* the buttons on the shop's first page */
+    COLOUR_AREA = 13
 };
 static inline const u32& Colour(MenuColour colour) { return g_menuColours.values[colour]; }
 
@@ -232,41 +237,6 @@ struct StashWidgets {
     void RenderFramePostMenu2D(PrimitiveBuffer* buffer);
     void Refresh();
     void SetVisible(bool visible);
-};
-
-/** The panel ("Poppit") behind the shop and the confirmation pages. It glides from place to place. */
-struct Poppit {
-    int image;                   /* 0x0: 4 the normal one, 14 a golden one */
-    bool visible;                /* 0x4 */
-    float moveTime;              /* 0x8 */
-    float fade;                  /* 0xc */
-    float shown;                 /* 0x10: 0 hidden, 1 at its place */
-    FVec2 position, size;        /* 0x14 */
-    FVec2 targetPosition, targetSize;   /* 0x24 */
-    FVec2 hiddenPosition, hiddenSize;   /* 0x34: where it comes from */
-    FVec2 movePosition, moveSize;       /* 0x44: what is left to go */
-
-    void Render(PrimitiveBuffer* buffer);
-    void SetVisible(bool show) {
-        if (visible != show) {
-            visible = show;
-            fade = 1.0f - fade;
-        }
-    }
-    /** Puts it somewhere at once, and lets it go back there when it is hidden. */
-    void Place(const FVec2& newPosition, const FVec2& newSize) {
-        position = newPosition;
-        size = newSize;
-        hiddenPosition = newPosition;
-        hiddenSize = newSize;
-    }
-    void MoveTo(const FVec2& newPosition, const FVec2& newSize) {
-        moveTime = 0;
-        targetPosition = newPosition;
-        targetSize = newSize;
-        movePosition = newPosition - position;
-        moveSize = newSize - size;
-    }
 };
 
 }

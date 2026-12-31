@@ -49,6 +49,7 @@ void ShowSystemGenericIapError();
 const char* GetLoc(int stringId, int locale);
 int FindLocale(const char* code, bool unknown1, bool unknown2);
 
+class AudioSource;
 namespace AudioFX { AudioSource* Play(ID sound, float volume, float pitch, bool loop, bool unknown); }
 
 namespace AppMain {
@@ -67,6 +68,13 @@ extern Texture* g_pLoadingTex;
 inline Menu::Poppit* GetPoppit() { return (Menu::Poppit*)g_pPoppit; }
 
 inline Player* GetPlayer() { return g_pGame && g_pGame->world ? g_pGame->world->player : 0; }
+
+/** Seconds that a costume pickup lasts. */
+inline float GetPickupTime(int pickup, int level) {
+    if (g_pGame)
+        return g_pGame->config.pickupTime[pickup][level];
+    return 0;
+}
 
 /** Bubbles to skip a mission; each skip makes the next one dearer. */
 inline int CalcSkipCost() {

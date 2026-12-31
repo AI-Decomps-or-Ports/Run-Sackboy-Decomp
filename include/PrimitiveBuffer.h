@@ -1,4 +1,5 @@
 #pragma once
+#include "VertexFormat.h"
 #include "types.h"
 
 class Font;
@@ -37,6 +38,12 @@ public:
         FVec2 position;          /* 0x0 */
         FVec2 uv;                /* 0x8 */
         UBNVec4 colour;          /* 0x10 */
+
+        VERTEX_FORMAT_BEGIN
+        VERTEX_FIELD(FVec2, position)
+        VERTEX_FIELD(FVec2, texcoord)
+        VERTEX_FIELD(UBNVec4, color)
+        VERTEX_FORMAT_END
 
         void Set(float x, float y, float u, float v, u32 newColour) {
             position.x = x;
@@ -77,7 +84,7 @@ public:
     FVec2 clipMax;               /* 0x5c */
     u32 currentBuffer;           /* 0x64 */
     Vertex* vertices;            /* 0x68 */
-    VertexBuffer* buffers[1];    /* 0x6c, bufferCount of them; real length unknown */
+    VertexBuffer* buffers[3];    /* 0x6c: bufferCount of them are used */
 
     PrimitiveBuffer(u32 bytes, u32 buffersToMake);
     ~PrimitiveBuffer();
@@ -114,6 +121,18 @@ public:
     void Print(Font* font, const FVec2& position, float size, u32 colour, u32 align, const char* format, ...);
     void PrintClip(Font* font, const FVec2& position, float size, u32 colour, u32 align, const char* format, ...);
 
+    void SetClip(const FVec2& topLeft, const FVec2& bottomRight) {
+        clipMin = topLeft;
+        clipMax = bottomRight;
+    }
+    /** Nothing is drawn outside of this rectangle by the functions with Clip in their name. */
+    void SetClip(float minX, float minY, float maxX, float maxY) {
+        clipMin.x = minX;
+        clipMin.y = minY;
+        clipMax.x = maxX;
+        clipMax.y = maxY;
+    }
+
     Command* GetCommand() { return (Command*)&vertices[command]; }
 
     EMIT void AddTriangle(const FVec2& p0, const FVec2& p1, const FVec2& p2, u32 colour0, u32 colour1, u32 colour2) {
@@ -144,6 +163,12 @@ public:
                  u32 colour3) {
         AddTriangle(p0, p1, p2, uv0, uv1, uv2, colour0, colour1, colour2);
         AddTriangle(p2, p3, p0, uv2, uv3, uv0, colour2, colour3, colour0);
+    }
+
+    void AddQuad(const FVec2& p0, const FVec2& p1, const FVec2& p2, const FVec2& p3, u32 colour0, u32 colour1,
+                 u32 colour2, u32 colour3) {
+        AddTriangle(p0, p1, p2, colour0, colour1, colour2);
+        AddTriangle(p2, p3, p0, colour2, colour3, colour0);
     }
 
     /** An upright rectangle, cut off at the clip rectangle. */

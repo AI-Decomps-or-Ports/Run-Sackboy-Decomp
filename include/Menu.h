@@ -166,6 +166,17 @@ struct Widget {
     FVec2 GetPosition() { return position; }
     FVec2 GetSize() { return size; }
 
+    /** Turns a "swiper" slider to a page. */
+    void SetPage(int x, int y) {
+        if (pageCountX > x) {
+            pageX = x;
+            nextPageX = x;
+        }
+        if (pageCountY > y) {
+            pageY = y;
+            nextPageY = y;
+        }
+    }
     void SetFlag(u32 flag, bool on = true) {
         flags |= flag;
         if (!on)

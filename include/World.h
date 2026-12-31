@@ -61,20 +61,17 @@ struct PrefabQueue {
 };
 
 struct CreditsLine {
-    u16 unknown0;
+    u16 style;              /* 0x0: 1 and 2 are headings */
     u8 flags;               /* 0x2: bit 0 when text is the hash of a translated string */
     UNKNOWN(0x3, 0x4);
-    union {
-        u32 hash;
-        const char* text;
-    };                      /* 0x4 */
+    int text;               /* 0x4: offset in Credits::text, or the hash, later the number, of a translated string */
 };
 
 /** The credits file. */
 struct Credits {
     u32* file;              /* 0x0: starts with the number of lines */
     CreditsLine* lines;     /* 0x4 */
-    void* afterLines;       /* 0x8, probably the text */
+    const char* text;       /* 0x8 */
 
     ~Credits() { delete[] file; }
 };
@@ -107,9 +104,44 @@ struct PrefabSlot {
     Prefab* prefab;         /* 0x20 */
 };
 
+/** What is shown when enough bubbles were collected in a row: the number, and then the icon of the shield. The offsets are
+ *  those in World. */
+struct BubbleSequence {
+    int bubbles;            /* 0x2614: bubbles for the shield, added when the sequence is shown */
+    FVec2 position;         /* 0x2618, on the screen */
+    bool active;            /* 0x2620 */
+    float blend;            /* 0x2624 */
+    bool growing;           /* 0x2628 */
+    float side;             /* 0x262c: 1 or -1, at random */
+    float halfTime;         /* 0x2630 */
+    float time;             /* 0x2634 */
+    float shrinkTime;       /* 0x2638 */
+    bool added;             /* 0x263c: the bubbles have been given */
+    bool iconActive;        /* 0x263d */
+    float iconBlend;        /* 0x2640 */
+    bool iconGrowing;       /* 0x2644 */
+};
+
+/** The hint on how to get away from the Negativitron: a finger (probably) that swipes to the right, again and again. The
+ *  offsets are those in World. */
+struct NegativitronTutorial {
+    int step;               /* 0x2648: 0 waits, 1 the finger appears, 2 it swipes, 3 it goes away */
+    float time;             /* 0x264c, in seconds, since the step began */
+    bool fingerDown;        /* 0x2650 */
+    FVec2 touchPosition;    /* 0x2654: of the mark that shows where the finger touches, probably */
+    float touchScale;       /* 0x265c */
+    u16 touchAlpha;         /* 0x2660 */
+    FVec2 fingerPosition;   /* 0x2664 */
+    float fingerScale;      /* 0x266c */
+    u16 fingerAlpha;        /* 0x2670 */
+    float swipe;            /* 0x2674: how far the finger is from the middle */
+    float blend;            /* 0x2678: 0 to 1 while the hint appears */
+};
+
 /** The level while it is being played: the prefabs ahead, the player, the camera, the leaderboard boards and the credits. */
 struct World {
-    UNKNOWN(0x0, 0x8);
+    float nextScoreSize;         /* 0x0: of the picture of the next player to beat */
+    UNKNOWN(0x4, 0x8);
     AnimBlend boardAnim;         /* 0x8, of the board that shows the next leaderboard score */
     bool missionConfettiActive;  /* 0x34 */
     FVec4 light38;               /* 0x38, probably the colour of the light */
@@ -126,8 +158,8 @@ struct World {
     float cameraHeightTarget;    /* 0xa0 */
     float cameraLead;            /* 0xa4: how far the camera looks ahead of the player */
     float gameStartBlend;        /* 0xa8 */
-    FVec3 gameStartCameraFocus;  /* 0xac */
-    FVec3 gameStartCameraPos;    /* 0xb8 */
+    FVec3 gameStartCameraPos;    /* 0xac */
+    FVec3 gameStartCameraFocus;  /* 0xb8 */
     int currentSlot;             /* 0xc4: slot the player is in, or -1 */
     int theme;                   /* 0xc8: theme the player is in */
     int queueTheme;              /* 0xcc: theme of the next prefab to load */
@@ -137,14 +169,14 @@ struct World {
     float pickupLastPosX;        /* 0x168 */
     float unknown16c;            /* 0x16c, stays between -10.8 and 10.8 */
     float nudge;                 /* 0x170: distance the player still has to be moved, probably */
-    float boardX;                /* 0x174, from here to boardData: the board with the next leaderboard score */
-    UNKNOWN(0x178, 0x180);
-    int unknown180;              /* 0x180 */
+    FVec2 startTextPosition;     /* 0x174: where the number and the words below it stand in the level */
+    UNKNOWN(0x17c, 0x180);
+    int startNumber;             /* 0x180, probably the best distance or score */
     int unknown184;              /* 0x184 */
     bool unknown188;             /* 0x188 */
     UNKNOWN(0x189, 0x18c);
     int unknown18c;              /* 0x18c */
-    int unknown190;              /* 0x190 */
+    float boardY;                /* 0x190 */
     int unknown194;              /* 0x194 */
     UNKNOWN(0x198, 0x19c);
     int boardScore;              /* 0x19c: the score to beat */
@@ -158,11 +190,26 @@ struct World {
     int boardState;              /* 0x238 */
     AnimData boardData;          /* 0x23c */
     int boardBone;               /* 0x898: the bone "trSkel_body_board" */
-    UNKNOWN(0x89c, 0x958);
+    Matrix44 boardMatrix;        /* 0x89c: of that bone */
+    UNKNOWN(0x8dc, 0x8e0);
+    float boardTextHeight;       /* 0x8e0 */
+    UNKNOWN(0x8e4, 0x8f4);
+    Texture* nextScoreAvatar;    /* 0x8f4 */
+    UNKNOWN(0x8f8, 0x900);
+    float creditsScroll;         /* 0x900: seconds of text that have gone by; 20 units each */
+    float creditsTime;           /* 0x904: the same, but it goes on when the end is reached */
+    float creditsEndTime;        /* 0x908 */
+    bool creditsEnding;          /* 0x90c: the last line is on the screen */
+    UNKNOWN(0x90d, 0x934);
+    char nextScoreText[0x24];    /* 0x934: how much is missing; real length unknown */
     bool facebookPermissions;    /* 0x958 */
     UNKNOWN(0x959, 0x2338);
-    int leaderboardPosition;     /* 0x2338 */
-    UNKNOWN(0x233c, 0x254c);
+    int leaderboardPosition;     /* 0x2338: of the next player to beat; below 0 when all are beaten */
+    UNKNOWN(0x233c, 0x2354);
+    float boardNameScroll;       /* 0x2354: a long name moves to the left and back */
+    UNKNOWN(0x2358, 0x24e4);
+    bool boardNameScrollsLeft;   /* 0x24e4 */
+    UNKNOWN(0x24e5, 0x254c);
     int ticksSinceBubble;        /* 0x254c, from here: how many bubbles were collected without a pause */
     bool bubbleSequencePending;  /* 0x2550: enough of them; it is shown once the player stops collecting */
     u32 bubblesInRow;            /* 0x2554 */
@@ -192,29 +239,15 @@ struct World {
     Player* player;              /* 0x25ec */
     Parallax* parallax;          /* 0x25f0 */
     Parallax* nextParallax;      /* 0x25f4 */
-    PrimitiveBuffer* buffer25f8;       /* 0x25f8 */
-    PrimitiveBuffer* buffer25fc;       /* 0x25fc */
-    PrimitiveBuffer* buffer2600;       /* 0x2600 */
+    PrimitiveBuffer* startTextBuffer;  /* 0x25f8 */
+    PrimitiveBuffer* boardBuffer;      /* 0x25fc */
+    PrimitiveBuffer* creditsBuffer;    /* 0x2600 */
     PrimitiveBuffer* buffer2604;       /* 0x2604 */
     PrimitiveBuffer* buffer2608;       /* 0x2608 */
     UNKNOWN(0x260c, 0x2610);
     Prop* creditsScoreboard;     /* 0x2610 */
-    int shieldBubbles;           /* 0x2614: bubbles for the shield, added when the sequence is shown */
-    UNKNOWN(0x2618, 0x2620);
-    bool bubbleSequenceActive;   /* 0x2620, from here: the display after collecting enough bubbles in a row */
-    float bubbleSequenceBlend;   /* 0x2624 */
-    bool bubbleSequenceGrowing;  /* 0x2628 */
-    float bubbleSequenceSide;    /* 0x262c: 1 or -1, at random */
-    float bubbleSequenceHalfTime;  /* 0x2630 */
-    float bubbleSequenceTime;    /* 0x2634 */
-    float bubbleSequenceShrinkTime;  /* 0x2638 */
-    bool bubbleSequenceAdded;    /* 0x263c: the bubbles have been given */
-    bool shieldFullActive;       /* 0x263d, probably: shows that the shield is full */
-    float shieldFullBlend;       /* 0x2640 */
-    bool shieldFullGrowing;      /* 0x2644 */
-    float negativitronTutorial[2];  /* 0x2648 */
-    UNKNOWN(0x2650, 0x2678);
-    int negativitronTutorialState;  /* 0x2678 */
+    BubbleSequence bubbleSequence;  /* 0x2614 */
+    NegativitronTutorial negativitronTutorial;  /* 0x2648 */
     UNKNOWN(0x267c, 0x2684);
     void* boardSound;            /* 0x2684, probably */
     Credits credits;             /* 0x2688 */
@@ -222,7 +255,8 @@ struct World {
     int creditsLineCount;        /* 0x2698 */
     UNKNOWN(0x269c, 0x26a4);
     LeaderboardManager* leaderboards;  /* 0x26a4 */
-    UNKNOWN(0x26a8, 0x26d0);
+    char startNumberText[0x14];  /* 0x26a8 */
+    char boardScoreText[0x14];   /* 0x26bc */
     PrefabSequence sequence;     /* 0x26d0 */
 
     static PrefabQueue* g_pPrefabQueue;
@@ -286,7 +320,7 @@ struct World {
     bool GetTutorialDashAllowed();
     void ResetTutorial();
     void ResetNegitivitronTutorial();
-    void SetGameStartCamera(const FVec3& focus, const FVec3& position);
+    void SetGameStartCamera(const FVec3& position, const FVec3& focus);
 
     void SetLeaderboardNeedsUpdating();
     void FacebookLogout();
@@ -301,7 +335,7 @@ struct World {
     void RenderCredits(float deltaTime);
     void RenderDebug(PrimitiveBuffer* buffer, bool unknown);
     void RenderNegitivitronTutorial(float deltaTime);
-    void RenderNextLeaderboardScore(float, float);
+    void RenderNextLeaderboardScore(float x, float y);
     void RenderPickupEffect(float deltaTime);
     void RenderResults(float deltaTime);
     void RenderShadowBuffer();
