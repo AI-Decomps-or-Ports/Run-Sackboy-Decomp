@@ -88,6 +88,8 @@ StickerBook::StickerBook() {
     edgeImages[1]->SetPosition(FVec2(0, height));
     edgeImages[1]->align = ALIGN_BOTTOM;
 
+    float left = width * 0.5f - 380.0f;
+    float centreY = height * 0.5f;
     float bottom = height - 44.0f;
     for (int i = 0; i < 2; i++) {
         w = AddImage((Hud::Image)189, FVec2(width * 0.5f, i == 0 ? bottom + 18.0f : 26.0f), -1, TRANSITION_FADE);
@@ -118,8 +120,6 @@ StickerBook::StickerBook() {
         w = AddImage((Hud::Image)249, FVec2(x, bottom), -1, TRANSITION_FADE);
         w->align = 0;
     }
-    float left = width * 0.5f - 380.0f;
-    float centreY = height * 0.5f;
     w = AddImage((Hud::Image)252, FVec2(0, bottom + 10.0f), -1, TRANSITION_FADE);
     w->align = ALIGN_BOTTOM;
     w->SetFlag(WIDGET_FIXED_SIZE);
@@ -727,20 +727,28 @@ bool StickerBook::VoucherRedeem::OnVoucherUpdate(float deltaTime) {
         return true;
     }
 
-    u32 login = Resource::PSNGetLoginState();
-    if (login == 6) {
-        RequestVoucher();
-        if (Resource::PSNGetLoginState() == 6)
-            Resource::PSNSetLoginState(1);
-    } else if (login == 3 || login == 4) {
+    /* The original has the code for 3 and 4 twice, too. */
+    switch (Resource::PSNGetLoginState()) {
+    case 3:
         messageTime += 1.0f / 60.0f;
         if (messageTime > 2.0f)
             Reset();
         return false;
-    } else {
+    case 4:
+        messageTime += 1.0f / 60.0f;
+        if (messageTime > 2.0f)
+            Reset();
+        return false;
+    case 6:
+        RequestVoucher();
+        if (Resource::PSNGetLoginState() == 6)
+            Resource::PSNSetLoginState(1);
+        break;
+    default:
         waitTime += 1.0f / 60.0f;
         if (waitTime > 29.0f)
             Reset();
+        break;
     }
     if (requested[voucher]) {
         if (Resource::NetRequestVoucherSucceeded()) {
