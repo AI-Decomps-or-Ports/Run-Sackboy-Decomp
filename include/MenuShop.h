@@ -258,11 +258,14 @@ void ShopItems<COUNT, UNKNOWN_CHOICE, PAGES>::Layout() {
     static bool bFirstTime = true;
     const float ROW = 208.0f;
     const float COLUMN = 1.1f;
-    backButton->SetPosition(FVec2(AppMain::GetLogicalWidth() - 16.0f - 37.0f, 50.0f));
+    float screenWidth = AppMain::GetLogicalWidth();
+    FVec2 sliderPosition = slider->GetPosition();
+    FVec2 sliderSize = slider->GetSize();
+    backButton->SetPosition(FVec2(screenWidth - 16.0f - 37.0f, 50.0f));
 
-    float left = slider->position.x;
-    float right = left + slider->size.x;
-    float top = slider->position.y + ROW;
+    float left = sliderPosition.x;
+    float right = left + sliderSize.x;
+    float top = sliderPosition.y + ROW;
     float width = right - left;
     float centre = left + ((left + right) * 0.5f - left);
     float x = centre;
@@ -287,14 +290,15 @@ void ShopItems<COUNT, UNKNOWN_CHOICE, PAGES>::Layout() {
         item.costBox->SetVisible(item.visible);
         if (!item.visible)
             continue;
+        FVec2 place(width * 0.0f + x, y);
         if (!item.hasCost)
             item.costText->SetVisible(false);
         item.back->align = ALIGN_CENTRE;
         item.image->align = ALIGN_CENTRE;
         item.image->SetTextAlign(ALIGN_CENTRE_Y);
         item.titleText->SetTextAlign(ALIGN_CENTRE);
-        item.ribbon->SetPosition(FVec2(width * 0.0f + x, y + 35.0f));
-        item.back->SetPosition(FVec2(width * 0.0f + x, y));
+        item.ribbon->SetPosition(place + FVec2(0, 35.0f));
+        item.back->SetPosition(place);
         item.soldImage->SetPosition(item.back->GetPosition());
         item.image->SetPosition(item.back->GetPosition() + FVec2(-100.0f, -12.0f));
         item.costText->SetPosition(item.back->GetPosition() + FVec2(item.back->size.x * 0.5f - 32.0f, item.back->size.y * 0.5f - 34.0f));

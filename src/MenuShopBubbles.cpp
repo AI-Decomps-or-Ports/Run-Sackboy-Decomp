@@ -1057,7 +1057,9 @@ void ShopBubbles::OnRelease(Widget* widget) {
 
 /* Inline as in the original, where the whole page is; it matters for the static variables. */
 __attribute__((used)) inline int ShopBubbles::OnUpdate(float deltaTime) {
-    switch (slider->pageX) {
+    int page = slider->pageX;
+    int last = lastPage;
+    switch (page) {
         case PAGE_POWERS:
         case PAGE_HEARTS:
         case PAGE_BUBBLES:
@@ -1065,8 +1067,7 @@ __attribute__((used)) inline int ShopBubbles::OnUpdate(float deltaTime) {
                 OnRelease(backButton);
             break;
     }
-    int page = slider->pageX;
-    if (page != lastPage) {
+    if (page != last) {
         if (page == PAGE_UPGRADES) {
             if (AppMain::g_pFrontEnd)
                 AppMain::g_pFrontEnd->TriggerUpgradeOn((Upgradable)upgrade, false);
@@ -1075,7 +1076,7 @@ __attribute__((used)) inline int ShopBubbles::OnUpdate(float deltaTime) {
                 AppMain::g_pFrontEnd->TriggerUpgradeOff();
         }
     }
-    lastPage = slider->pageX;
+    lastPage = page;
     if (page == PAGE_UPGRADES && confirmItem == -1 && !(AppMain::g_playerState.progress & PROGRESS_UPGRADES_SEEN)) {
         AppMain::g_playerState.progress |= PROGRESS_UPGRADES_SEEN;
         AppMain::g_playerState.SaveState();
@@ -1083,7 +1084,7 @@ __attribute__((used)) inline int ShopBubbles::OnUpdate(float deltaTime) {
         return 0;
     }
 
-    if (slider->pageX == PAGE_CHESTS) {
+    if (page == PAGE_CHESTS) {
         advertCheckTime += deltaTime;
         if (advertCheckTime > 1.0f) {
             advertCheckTime = 0;
@@ -1123,7 +1124,7 @@ __attribute__((used)) inline int ShopBubbles::OnUpdate(float deltaTime) {
             RefreshChests();
         }
     } else {
-        if (slider->pageX == PAGE_BUBBLES)
+        if (page == PAGE_BUBBLES)
             AppMain::g_playerState.stats[94] = 0;
         advertImage->SetVisible(false);
         advertButton->SetVisible(false);
@@ -1174,7 +1175,6 @@ __attribute__((used)) inline int ShopBubbles::OnUpdate(float deltaTime) {
                 /* Moving dots instead of the prices. */
                 static float counter = 0;
                 static u32 count = 0;
-                char dots[16] = {0};
                 counter += deltaTime;
                 if (counter > 1.0f) {
                     counter = 0;
@@ -1182,6 +1182,7 @@ __attribute__((used)) inline int ShopBubbles::OnUpdate(float deltaTime) {
                     if (count == 0)
                         count = 1;
                 }
+                char dots[16] = {0};
                 for (u32 i = 0; i < count; i++)
                     strcat(dots, ". ");
                 for (u32 i = count; i < 4; i++)
@@ -1241,7 +1242,9 @@ __attribute__((used)) inline int ShopBubbles::OnUpdate(float deltaTime) {
     UpdatePressColoring();
     int mark = GetCachedLocalesFormatDecMark();
     for (u32 i = 0; i < 6; i++) {
-        if (mark == MARK_SPACE || mark == MARK_SPACE_FROM_10000)
+        if (mark == MARK_SPACE)
+            packs.separators[i]->SetImage((Hud::Image)0x57);
+        else if (mark == MARK_SPACE_FROM_10000)
             packs.separators[i]->SetImage((Hud::Image)0x57);
         else if (mark == MARK_COMMA)
             packs.separators[i]->SetImage((Hud::Image)0x59);
