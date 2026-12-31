@@ -1,4 +1,5 @@
 #pragma once
+#include "VertexFormat.h"
 #include "types.h"
 
 class Font;
@@ -37,6 +38,12 @@ public:
         FVec2 position;          /* 0x0 */
         FVec2 uv;                /* 0x8 */
         UBNVec4 colour;          /* 0x10 */
+
+        VERTEX_FORMAT_BEGIN
+        VERTEX_FIELD(FVec2, position)
+        VERTEX_FIELD(FVec2, texcoord)
+        VERTEX_FIELD(UBNVec4, color)
+        VERTEX_FORMAT_END
 
         void Set(float x, float y, float u, float v, u32 newColour) {
             position.x = x;

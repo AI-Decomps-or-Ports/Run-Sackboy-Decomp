@@ -20,13 +20,6 @@ namespace Resource { int GetScreenWidth(); }
 
 static float g_glintX;
 
-static u32 MakeBinding(Program* program) {
-    u32 binding = program->GetAttributeIndex("position") & 15;
-    binding |= (program->GetAttributeIndex("texcoord") & 15) << 4;
-    binding |= (program->GetAttributeIndex("color") & 15) << 8;
-    return binding;
-}
-
 PrimitiveBuffer::PrimitiveBuffer(u32 bytes, u32 buffersToMake) {
     size = bytes;
     maxVertices = bytes / sizeof(Vertex) + 1;
@@ -36,30 +29,24 @@ PrimitiveBuffer::PrimitiveBuffer(u32 bytes, u32 buffersToMake) {
     clipMin.y = 0.0f;
     clipMax.x = 1.0f;
     clipMax.y = 1.0f;
-    scale.x = 1.0f;
-    scale.y = 1.0f;
-    uvScale.x = 1.0f;
-    uvScale.y = 1.0f;
-    offset.x = 0.0f;
-    offset.y = 0.0f;
-    uvOffset.x = 0.0f;
-    uvOffset.y = 0.0f;
+    scale = FVec2(1.0f, 1.0f);
+    uvScale = FVec2(1.0f, 1.0f);
+    offset = FVec2(0.0f, 0.0f);
+    uvOffset = FVec2(0.0f, 0.0f);
     vertices = new Vertex[maxVertices];
     Shaders::ProgramInfo* tex2D = Shaders::GetProgram(Shaders::PRIM_BUFFER_TEX_2D);
     Shaders::ProgramInfo* texGlint2D = Shaders::GetProgram(Shaders::PRIM_BUFFER_TEX_GLINT_2D);
     Shaders::ProgramInfo* col2D = Shaders::GetProgram(Shaders::PRIM_BUFFER_COL_2D);
     Shaders::ProgramInfo* tex3D = Shaders::GetProgram(Shaders::PRIM_BUFFER_TEX_3D);
     Shaders::ProgramInfo* col3D = Shaders::GetProgram(Shaders::PRIM_BUFFER_COL_3D);
-    bindingTex2D = MakeBinding(tex2D->program);
-    bindingTexGlint2D = MakeBinding(texGlint2D->program);
-    bindingCol2D = MakeBinding(col2D->program);
-    bindingTex3D = MakeBinding(tex3D->program);
-    bindingCol3D = MakeBinding(col3D->program);
+    bindingTex2D = GetVertexBinding<Vertex>(tex2D->program);
+    bindingTexGlint2D = GetVertexBinding<Vertex>(texGlint2D->program);
+    bindingCol2D = GetVertexBinding<Vertex>(col2D->program);
+    bindingTex3D = GetVertexBinding<Vertex>(tex3D->program);
+    bindingCol3D = GetVertexBinding<Vertex>(col3D->program);
     for (u32 i = 0; i < bufferCount; i++) {
         buffers[i] = new VertexBuffer(bytes, true, NULL);
-        buffers[i]->attributeCount = 3;
-        buffers[i]->stride = sizeof(Vertex);
-        buffers[i]->format = VERTEX_FLOAT2 | VERTEX_FLOAT2 << 4 | VERTEX_UBYTE4N << 8;
+        SetVertexFormat<Vertex>(buffers[i]);
     }
     isRotated = false;
     vertexCount = 1;

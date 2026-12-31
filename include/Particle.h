@@ -1,5 +1,6 @@
 #pragma once
 #include "SerialiseObject.h"
+#include "VertexFormat.h"
 #include "types.h"
 
 class IndexBuffer;
@@ -53,12 +54,24 @@ struct Vertex3D {
     FVec3 position;
     FVec2 uv;
     FVec4 colour;
+
+    VERTEX_FORMAT_BEGIN
+    VERTEX_FIELD(FVec3, position)
+    VERTEX_FIELD(FVec2, texcoord)
+    VERTEX_FIELD(FVec4, color)
+    VERTEX_FORMAT_END
 };
 
 struct Vertex2D {
     FVec2 position;
     FVec2 uv;
     FVec4 colour;
+
+    VERTEX_FORMAT_BEGIN
+    VERTEX_FIELD(FVec2, position)
+    VERTEX_FIELD(FVec2, texcoord)
+    VERTEX_FIELD(FVec4, color)
+    VERTEX_FORMAT_END
 };
 
 /** Corners of each picture of an animation, all in one texture. */

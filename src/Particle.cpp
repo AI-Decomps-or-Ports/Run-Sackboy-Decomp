@@ -22,16 +22,9 @@ static inline float Random(float min, float max) {
     return min + (max - min) * ((VeryRandom::Get() & 0x7fff) * (1.0f / 32767.0f));
 }
 
-static u32 MakeBinding(Program* program) {
-    u32 binding = program->GetAttributeIndex("position") & 15;
-    binding |= (program->GetAttributeIndex("texcoord") & 15) << 4;
-    binding |= (program->GetAttributeIndex("color") & 15) << 8;
-    return binding;
-}
-
 void Manager::Init(int maxParticles, int maxParticles2D) {
-    binding = MakeBinding(Shaders::GetProgram(Shaders::PARTICLE)->program);
-    binding2D = MakeBinding(Shaders::GetProgram(Shaders::PARTICLE_2D)->program);
+    binding = GetVertexBinding<Vertex3D>(Shaders::GetProgram(Shaders::PARTICLE)->program);
+    binding2D = GetVertexBinding<Vertex2D>(Shaders::GetProgram(Shaders::PARTICLE_2D)->program);
     int most = maxParticles2D > maxParticles ? maxParticles2D : maxParticles;
     indexBuffer = new IndexBuffer(most * 6 * sizeof(u16), false, NULL);
     u16* index = (u16*)indexBuffer->Lock();
@@ -49,17 +42,13 @@ void Manager::Init(int maxParticles, int maxParticles2D) {
     for (int i = 0; i < 3; i++) {
         if (maxParticles > 0) {
             vertexBuffers[i] = new VertexBuffer(maxParticles * 4 * sizeof(Vertex3D), true, NULL);
-            vertexBuffers[i]->attributeCount = 3;
-            vertexBuffers[i]->stride = sizeof(Vertex3D);
-            vertexBuffers[i]->format = VERTEX_FLOAT3 | VERTEX_FLOAT2 << 4 | VERTEX_FLOAT4 << 8;
+            SetVertexFormat<Vertex3D>(vertexBuffers[i]);
         } else {
             vertexBuffers[i] = NULL;
         }
         if (maxParticles2D > 0) {
             vertexBuffers2D[i] = new VertexBuffer(maxParticles2D * 4 * sizeof(Vertex2D), true, NULL);
-            vertexBuffers2D[i]->attributeCount = 3;
-            vertexBuffers2D[i]->stride = sizeof(Vertex2D);
-            vertexBuffers2D[i]->format = VERTEX_FLOAT2 | VERTEX_FLOAT2 << 4 | VERTEX_FLOAT4 << 8;
+            SetVertexFormat<Vertex2D>(vertexBuffers2D[i]);
         } else {
             vertexBuffers2D[i] = NULL;
         }
@@ -68,10 +57,11 @@ void Manager::Init(int maxParticles, int maxParticles2D) {
         particles = new Particle[most];
         for (int i = 0; i < most; i++)
             ListAdd(firstFree, &particles[i]);
-        vertices = new Vertex3D[maxParticles * 4];
-    } else {
-        vertices = NULL;
     }
+    if (maxParticles > 0)
+        vertices = new Vertex3D[maxParticles * 4];
+    else
+        vertices = NULL;
     if (maxParticles2D > 0)
         vertices2D = new Vertex2D[maxParticles2D * 4];
     else
@@ -255,7 +245,7 @@ void Manager::Render2D() {
 }
 
 /** Starts some particles. Returns false when no more are free. */
-bool Effect::Add(const FVec3& position, const FVec3& velocity, int count) {
+inline bool Effect::Add(const FVec3& position, const FVec3& velocity, int count) {
     int frameCount = params.columns * params.rows;
     if (params.randomFrame == 0)
         frameCount = 1;
@@ -314,7 +304,7 @@ bool Effect::Add(const FVec3& position, const FVec3& velocity, int count) {
     return true;
 }
 
-bool Effect::Add2D(const FVec2& position, const FVec2& velocity, int count) {
+inline bool Effect::Add2D(const FVec2& position, const FVec2& velocity, int count) {
     int frameCount = params.columns * params.rows;
     if (params.randomFrame == 0)
         frameCount = 1;
@@ -377,7 +367,7 @@ bool Effect::Add2D(const FVec2& position, const FVec2& velocity, int count) {
     return true;
 }
 
-void Effect::GenerateBoxVectors2D(FVec3& outSpeed, FVec3& outOffset, float speedMin, float speedMax, float radiusMin,
+inline void Effect::GenerateBoxVectors2D(FVec3& outSpeed, FVec3& outOffset, float speedMin, float speedMax, float radiusMin,
                                   float radiusMax) {
     float x = Random(0.0f, 1.0f);
     float y = Random(0.0f, 1.0f);
@@ -397,7 +387,7 @@ void Effect::GenerateBoxVectors2D(FVec3& outSpeed, FVec3& outOffset, float speed
     }
 }
 
-void Effect::GenerateBoxVectors(FVec3& outSpeed, FVec3& outOffset, float speedMin, float speedMax, float radiusMin,
+inline void Effect::GenerateBoxVectors(FVec3& outSpeed, FVec3& outOffset, float speedMin, float speedMax, float radiusMin,
                                 float radiusMax) {
     float x = Random(0.0f, 1.0f);
     float y = Random(0.0f, 1.0f);
