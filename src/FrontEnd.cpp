@@ -36,6 +36,11 @@ void PushPage(Page* page, int layer, bool immediately);
         pointer = 0;    \
     }
 
+/** What the camera of the main menu looks at. */
+enum FESceneFocus { SCENE_FOCUS_MAIN };
+FESceneFocus g_sceneFocus;
+void FrontendSetSceneFocus(FESceneFocus focus) { g_sceneFocus = focus; }
+
 void FrontEnd::RefreshCostume() { player->RefreshCostume(true); }
 void FrontEnd::BeginLoad() { AppMain::SetRender2d(true); }
 

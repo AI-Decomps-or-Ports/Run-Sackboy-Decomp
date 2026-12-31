@@ -25,6 +25,7 @@ void FormatKNumberString(int number, char* out);
 bool TouchTestRect(const FVec2& position, const FVec2& size, FVec2* outPosition, bool allowHeld);
 void EndRun();
 void ShowNag(int nag);
+Font* GetFont(FontStyle style);
 FVec2 GetLogicalScreenSize();
 FVec2 TouchGetDragDelta(bool allowRear);
 }
@@ -1546,11 +1547,8 @@ void World::RenderBubbleSequence() {
     }
 }
 
-/** Draws everything that throws a shadow. */
-void World::RenderShadowBuffer() {
-    float focusX = AppMain::GetGame()->camera.currentFocus.x;
-    float focusY = AppMain::GetGame()->camera.currentFocus.y;
-    float distance = AppMain::GetGame()->camera.currentPosition.z;
+/** Works out which part of the level is on the screen, with some room around it. */
+void ComputeClip(float focusX, float focusY, float distance) {
     float aspect = (float)Resource::GetScreenWidth() / (float)Resource::GetScreenHeight();
     float halfWidth = distance * g_clipFactorX * (aspect / 1.775f);
     float halfHeight = distance * g_clipFactorY;
@@ -1558,6 +1556,14 @@ void World::RenderShadowBuffer() {
     g_clipMax = FVec2(focusX + halfWidth + 5.0f, focusY + halfHeight);
     if (AppMain::GetGame()->gameStart)
         g_clipMin.x -= 20.0f;
+}
+
+/** Draws everything that throws a shadow. */
+void World::RenderShadowBuffer() {
+    float focusX = AppMain::GetGame()->camera.currentFocus.x;
+    float focusY = AppMain::GetGame()->camera.currentFocus.y;
+    float distance = AppMain::GetGame()->camera.currentPosition.z;
+    ComputeClip(focusX, focusY, distance);
     Matrix44 matrix;
     if (unknown2574 < 1.0f) {
         if (slots[0].x < g_clipMax.x)
@@ -1623,13 +1629,7 @@ void World::Render(float deltaTime) {
     float focusX = AppMain::GetGame()->camera.currentFocus.x;
     float focusY = AppMain::GetGame()->camera.currentFocus.y;
     float distance = AppMain::GetGame()->camera.currentPosition.z;
-    float aspect = (float)Resource::GetScreenWidth() / (float)Resource::GetScreenHeight();
-    float halfWidth = distance * g_clipFactorX * (aspect / 1.775f);
-    float halfHeight = distance * g_clipFactorY;
-    g_clipMin = FVec2(focusX - halfWidth - 1.0f, focusY - halfHeight);
-    g_clipMax = FVec2(focusX + halfWidth + 5.0f, focusY + halfHeight);
-    if (AppMain::GetGame()->gameStart)
-        g_clipMin.x -= 20.0f;
+    ComputeClip(focusX, focusY, distance);
     AppMain::SetModelMatrix(Matrix44::Identity(), 1.0f);
 
     /* The string between Sackboy and the menu: it ends where the line from the camera through the menu's left edge
@@ -2368,4 +2368,43 @@ void World::RenderAfterCopy(float deltaTime) {
     glDisable(GL_BLEND);
     glDepthMask(GL_TRUE);
     glEnable(GL_DEPTH_TEST);
+}
+
+/** For the makers of the game: numbers of the run and the prefabs that are loaded, or only the name of the current prefab. */
+void World::RenderDebug(PrimitiveBuffer* buffer, bool everything) {
+    float height = AppMain::GetLogicalHeight();
+    if (everything == true) {
+        float distance = AppMain::GetPlayerState()->RunStatFloat(STAT_DISTANCE);
+        float speed = player->data.velocity.x;
+        buffer->Print(AppMain::GetFont((AppMain::FontStyle)0), FVec2(150.0f, 100.0f), 0.5f, 0xffffffff,
+                      "%.2f\n%d\n%.2f\n%.3f\n\n%.2f\n\n%.1f\n%d", AppMain::GetGame()->runTime, AppMain::GetGame()->frameCount,
+                      distance, speed, AppMain::GetUpgradeProbBubble(), pickupLastPosX, prefabsLoaded);
+        buffer->Print(AppMain::GetFont((AppMain::FontStyle)0), FVec2(100.0f, 100.0f), 0.5f, 0xffffffff, TEXT_ALIGN_RIGHT,
+                      "Game time:\nUpdate ticks:\nDistance:\nSpeed:\n\nYellow->Blue:\n\nLastPickupX:\nLoadPrefabs:");
+        float y = height - 300.0f;
+        buffer->Print(AppMain::GetFont((AppMain::FontStyle)0), FVec2(0.0f, y), 0.75f, 0xffffffff, "JumpQueue:");
+        int slot = currentSlot;
+        for (int i = 0; i < 4; i++) {
+            y += 30.0f;
+            u32 colour = slots[i].x + slots[i].width < 0.0f ? 0x40000000 : 0xff000000;
+            if (slots[i].theme == 0)
+                colour |= 0xff00;
+            if (slots[i].theme == 1)
+                colour |= 0xff8000;
+            if (slots[i].theme == 2)
+                colour |= 0x80ff;
+            buffer->Print(AppMain::GetFont((AppMain::FontStyle)0), FVec2(50.0f, y), 0.5f, colour, "%.2f", slots[i].x);
+            buffer->Print(AppMain::GetFont((AppMain::FontStyle)0), FVec2(150.0f, y), 0.5f, colour, "%s", slots[i].name);
+            if (i == slot)
+                buffer->Print(AppMain::GetFont((AppMain::FontStyle)0), FVec2(0.0f, y), 0.5f, 0xff0000ff, ">>>>>>");
+        }
+    } else {
+        u32 slot = currentSlot;
+        if (slot > 3)
+            slot = 0;
+        if (slots[slot].groupIndex == -1)
+            buffer->Print(AppMain::GetFont((AppMain::FontStyle)0), FVec2(0.0f, 0.0f), 0.75f, 0xff8080ff, "Tutorial %d", slots[slot].prefabIndex);
+        else
+            buffer->Print(AppMain::GetFont((AppMain::FontStyle)0), FVec2(0.0f, 0.0f), 0.75f, 0xff8080ff, "%s", slots[slot].name);
+    }
 }
