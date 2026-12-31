@@ -976,11 +976,9 @@ void World::ResetNegitivitronTutorial() {
 
 /** Gives the bubbles of a sequence that is still being shown. */
 void World::CleanUpBubbleSequence() {
-    if (bubbleSequence.active) {
-        if (!bubbleSequence.added && player->data.shieldTime == 0.0f)
-            game->AddShieldBubbles(bubbleSequence.bubbles);
-        bubbleSequence.active = false;
-    }
+    if (bubbleSequence.active && !bubbleSequence.added && player->data.shieldTime == 0.0f)
+        game->AddShieldBubbles(bubbleSequence.bubbles);
+    bubbleSequence.active = false;
 }
 
 void World::CheckParallaxTextures() {
@@ -1124,10 +1122,12 @@ float World::Update(float deltaTime) {
 
     if (leaderboardEntries != leaderboards->getLeaderboardNumEntries(0)) {
         leaderboardEntries = leaderboards->getLeaderboardNumEntries(0);
+        leaderboardPosition = leaderboardEntries - 1;
         // ORIGINAL BEHAVIOR: one behind the last entry, probably meant to be leaderboardPosition.
-        u32 index = leaderboardEntries;
-        leaderboardPosition = index - 1;
-        boardScore = leaderboards->getLeaderboardScore(0, (int)(index - 1) < 0 ? 0 : index);
+        if (leaderboardPosition >= 0)
+            boardScore = leaderboards->getLeaderboardScore(0, leaderboardEntries);
+        else
+            boardScore = leaderboards->getLeaderboardScore(0, 0);
         boardCandidateScore = leaderboards->getLeaderboardScore(0, leaderboardPosition);
         if (!topScore || !lastScore) {
             topScore = leaderboards->getLeaderboardScore(0, 0);
@@ -1491,24 +1491,29 @@ inline void LimitSize(float& size, float& height) {
 void World::RenderBubbleSequence() {
     BubbleSequence& sequence = bubbleSequence;
     if (sequence.active && AppMain::GetGameRunning() == true) {
+        float height;
         float size = sequence.blend;
-        float height = size;
-        if (!sequence.growing) {
+        if (sequence.growing) {
+            height = size;
+            LimitSize(size, height);
+        } else {
             if (size < 0.0f) {
                 sequence.blend = 0.0f;
                 size = 0.0f;
+                height = 1.0f;
+            } else {
+                height = 1.0f;
+                LimitSize(size, height);
             }
-            height = 1.0f;
         }
-        LimitSize(size, height);
-        float y = player->data.position.y;
         float x = player->data.position.x;
+        float y = player->data.position.y;
         float moveX = AppMain::GetLogicalWidth() / 400.0f;
         float moveY = AppMain::GetLogicalHeight() / 100.0f;
         if (!sequence.growing && game->shieldBubbles < game->shieldBubblesNeeded && player->data.shieldTime == 0.0f &&
             !player->data.unknownE0a && player->data.deathTicks <= 0) {
-            y -= moveY * sequence.shrinkTime;
             x -= moveX * sequence.shrinkTime;
+            y -= moveY * sequence.shrinkTime;
         }
         AppMain::Project(FVec3(x, y + 1.0f + height * 1.3f, 0.0f), sequence.position);
         PrimitiveBuffer* buffer = AppMain::GetPrimitiveBuffer();

@@ -96,6 +96,20 @@ What has been learned about how the original was written and compiled. Add to th
   `__attribute__((used)) inline`.
 - **`strlen` and `memcpy(length + 1)`** is the game's own copy function; `strcpy` stays a call.
 - **Loops over arrays** use `u32 i`; with `int` the compiler chooses other index registers.
+- **Two values set to the same constant** (`vmov s18, #1; vmov s16, s18`), or two `vmovgt` in a row in the wrong order: swap
+  the *declarations* of the two variables. The order of the assignments changes nothing.
+- **A result that another block writes** (`subs`, then `movlt r2, #0` in front of one call) came from the same call in both
+  branches of an `if`, which the compiler joined: `if (n >= 0) x = f(n); else x = f(0);` instead of `x = f(n >= 0 ? n : 0)`.
+- **Loop unswitching can also stop halfway:** the inner loop has two copies, but the loop around it doesn't. The budget was
+  then partly used by earlier functions of the file. `-mllvm -loop-unswitch-threshold=50` shows whether that is the reason
+  (World::PropExistsInQueue).
+- **Reading all fields into named variables first** and calculating afterwards gives another order of loads than using them
+  in place (AnimBlend::GetCurrentMatrix).
+- **A named matrix and a temporary one are not the same:** big named variables get their own place on the stack for a limited
+  time. Which one of two matrices has a name, and which is made first, decides the whole stack layout.
+- **`static` variables that nothing in a file reads** still take their place among the others if they come from a header whose
+  inline functions read them: see the menu colours at the top of `src/Player.cpp`.
+- **Copying a matrix row by row** (`a.Row(0) = b.Row(0); ...`) loads and stores in turns; `a = b` loads several rows first.
 - **A clamp with a second result** (`fade > 1` also sets `alpha = 255`): the value is worked out first and overwritten in the
   `if`. With an `else` the compiler moves everything that depends on it into the two branches.
 - **`(colour & 0xffffff) | (alpha << 24)`** comes out as `uxtb; strb` to the fourth byte. Writing the byte through a `u8*`

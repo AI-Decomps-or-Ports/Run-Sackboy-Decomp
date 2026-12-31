@@ -182,25 +182,25 @@ public:
         float unknownFbc;            /* 0xfbc: how far the shield has rolled, in radians */
         float unknownFc0;            /* 0xfc0: the speed that it grows with */
         int autoShieldState;         /* 0xfc4, FairyState */
-        float unknownFc8;            /* 0xfc8 */
+        int fairyFrame;              /* 0xfc8: the picture of her; from 2 on she waves her wand */
         FVec2 fairyOffset;           /* 0xfcc: from Sackboy; she flies in from the left, and out again */
         float fairyPhase;            /* 0xfd4: of her bobbing up and down */
-        FVec2 fairyWand;             /* 0xfd8, probably: where the twinkles come from */
-        FVec2 fairyPosition;         /* 0xfe0 */
+        FVec2 fairyWand;             /* 0xfd8: where she is drawn; it follows fairyPosition softly */
+        FVec2 fairyPosition;         /* 0xfe0: where she wants to be */
         Texture* fairyFlyTextures[2];    /* 0xfe8 */
         Texture* fairyWandTextures[9];   /* 0xff0 */
-        FVec2 starPositions[9];      /* 0x1014: the shield of stars that she makes, probably */
+        FVec2 starPositions[9];      /* 0x1014: the trail of stars behind her */
         Texture* starTexture;        /* 0x105c */
-        float starTimes[9];          /* 0x1060 */
-        float starLifetimes[9];      /* 0x1084: 2 to 7 seconds, probably */
-        UNKNOWN(0x10a8, 0x10cc);
-        bool starFlags[9];           /* 0x10cc */
+        float starTimes[9];          /* 0x1060: how bright a star is; it is brighter and bigger up to 1, then fades out */
+        float starLifetimes[9];      /* 0x1084: how fast they change, 2 to 7 per second */
+        float starTurns[9];          /* 0x10a8: 0 to 8; turns and grows the picture */
+        bool starFlags[9];           /* 0x10cc: gets brighter */
         Texture* twinkleTexture;     /* 0x10d8 */
-        FVec2 twinklePositions[5];   /* 0x10dc */
-        float twinkle1104[5];        /* 0x1104: 0 to 1 at random */
-        float twinkle1118[5];        /* 0x1118: the same */
+        FVec2 twinklePositions[5];   /* 0x10dc: from her */
+        float twinkle1104[5];        /* 0x1104: how much a twinkle is turned */
+        float twinkle1118[5];        /* 0x1118: its size and brightness, from 1 to 0 */
         float twinkle112c[5];        /* 0x112c: 0 to 4 at random */
-        UNKNOWN(0x1140, 0x1144);
+        int fairyTicks;              /* 0x1140: frames since fairyFrame changed */
         FVec2 position;              /* 0x1144 */
         FVec2 velocity;              /* 0x114c, per frame */
         GenericModel* negativitronModel;  /* 0x1154 */
