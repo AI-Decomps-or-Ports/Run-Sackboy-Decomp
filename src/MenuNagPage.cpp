@@ -473,11 +473,6 @@ static inline float GetFade(float scale) {
     return fade;
 }
 
-/** The copy byte by byte is how the original must have done it: the compiler reads the pressed widget again after it. */
-static inline void ColourButton(Page* page, Widget* button) {
-    memcpy(&button->colour, &(page->pressedWidget == button ? Colour(COLOUR_PINK) : Colour(COLOUR_SPECIAL)), sizeof(button->colour));
-}
-
 int NagPage::OnUpdate(float deltaTime) {
     if (closeNext) {
         closeNext = false;
@@ -488,8 +483,8 @@ int NagPage::OnUpdate(float deltaTime) {
     timeShown += deltaTime;
     if (closesItself && timeShown >= duration)
         Flush(false, 1);
-    ColourButton(this, buttons[0]);
-    ColourButton(this, buttons[1]);
+    SetWidgetColour(buttons[0], pressedWidget == buttons[0] ? Colour(COLOUR_PINK) : Colour(COLOUR_SPECIAL));
+    SetWidgetColour(buttons[1], pressedWidget == buttons[1] ? Colour(COLOUR_PINK) : Colour(COLOUR_SPECIAL));
     if (shown) {
         if (textureRequested && textureChanged && texture) {
             textureChanged = false;

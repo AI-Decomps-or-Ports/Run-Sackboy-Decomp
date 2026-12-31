@@ -38,7 +38,8 @@ enum PurchaseFlag {
     PURCHASE_INITIAL_STICKER = 1 << 1,  /**< not a purchase; see AppMain::SetInitialStickerOn */
     PURCHASE_FREE_BOOSTS = 1 << 2,
     PURCHASE_AUTO_SHIELD = 1 << 3,
-    PURCHASE_SANTA_COSTUME = 1 << 10
+    PURCHASE_SANTA_COSTUME = 1 << 10,
+    PURCHASE_OWL_COSTUME = 1 << 11      /**< probably */
 };
 
 /** Bits of PlayerState::progress. */
@@ -49,6 +50,8 @@ enum ProgressFlag {
     PROGRESS_REACHED_THEMES = 1 << 4,  /**< has come to another theme twice: from now on the runs use the ordinary list of prefabs */
     PROGRESS_SOUND_OFF = 1 << 13,
     PROGRESS_ANALYTICS_OFF = 1 << 14,
+    PROGRESS_COSTUMES_SEEN = 1 << 8,     /**< the shop has explained the costumes */
+    PROGRESS_UPGRADES_SEEN = 1 << 9,     /**< the shop has explained the upgrades */
     PROGRESS_GROUP_STARTED = 1 << 29,    /**< set while there is nothing to say about a new group of special stickers, probably */
     PROGRESS_GROUP_COMPLETED = 1 << 30,
     PROGRESS_USED_SHIELD = 1 << 25   /**< a filled shield was used once; the next ones cost more */
@@ -59,9 +62,11 @@ enum PlayerFlag {
     FLAG_PLAYED_AN_HOUR = 1 << 2,
     FLAG_COLLECTED_10000_BUBBLES = 1 << 3,
     FLAG_COLLECTED_1000000_BUBBLES = 1 << 4,
+    FLAG_TEN_COSTUMES = 1 << 5,         /**< probably: ten costumes bought */
     FLAG_RAN_100000 = 1 << 7,
     FLAG_POPPED_1000_ENEMIES = 1 << 8,  /**< probably */
     FLAG_POPPED_WITH_SHIELD = 1 << 9,   /**< probably: an enemy with the shield on */
+    FLAG_UPGRADE_COMPLETE = 1 << 10,    /**< an upgrade is at its highest level */
     FLAG_USED_10_HEARTS = 1 << 11
 };
 
@@ -166,6 +171,33 @@ struct PlayerState {
     bool HasStickerSet(int set) const {
         int word = set >> 3;
         return ((stickers[word] >> ((set - (word << 3)) * 4)) & 0xf) == 0xf;
+    }
+    /** Whether there is a whole set whose prize was not taken from the sticker book yet. The bits for that follow the stickers. */
+    bool HasStickerSetToTake() const {
+        for (u32 set = 0; set < 16; set++) {
+            u32 count = 0;
+            for (u32 i = 0; i < 4; i++) {
+                if (!HasSticker(set * 4 + i))
+                    break;
+                count++;
+            }
+            if (count == 4 && !(stickers[16 + (set >> 5)] & (1 << (set - ((set >> 5) << 5)))))
+                return true;
+        }
+        return false;
+    }
+    bool HasAnySpecialStickerSet() const {
+        for (u32 set = 0; set <= 3; set++) {
+            u32 count = 0;
+            for (u32 i = 0; i < 4; i++) {
+                if (!HasSpecialSticker(set * 4 + i))
+                    break;
+                count++;
+            }
+            if (count == 4)
+                return true;
+        }
+        return false;
     }
     u32 GetSpecialStickerSet(int set) const {
         int word = set >> 3;

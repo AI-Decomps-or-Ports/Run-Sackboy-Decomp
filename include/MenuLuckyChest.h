@@ -13,6 +13,10 @@ struct MenuLuckyChest : Page {
     bool awarded;                /* 0x3d4 */
     int awardType;               /* 0x3d8: 0 a joke (five bubbles), 1 ordinary, 2 good, 3 the jackpot */
 
+    MenuLuckyChest() : chest(0) {
+        rewardShown = false;
+        strcpy(name, "MenuLuckyChest");
+    }
     void PrePushChest(Chest newChest);
     virtual void OnBeginEnter();
     virtual int OnUpdate(float deltaTime);

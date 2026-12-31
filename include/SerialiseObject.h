@@ -6,7 +6,7 @@
 
 /** A tuning value that can be read from a text file by its name. */
 struct SerialiseValue {
-    enum Type { TYPE_INT = 0, TYPE_FLOAT = 1, TYPE_VEC2 = 2, TYPE_VEC3 = 3, TYPE_VEC4 = 4, TYPE_5 = 5, TYPE_HEADING = 6 };
+    enum Type { TYPE_INT = 0, TYPE_FLOAT = 1, TYPE_VEC2 = 2, TYPE_VEC3 = 3, TYPE_VEC4 = 4, TYPE_STRING = 5, TYPE_HEADING = 6 };
     Type type;               /* 0x0 */
     void* address;           /* 0x4 */
     const char* name;        /* 0x8 */
@@ -54,6 +54,12 @@ protected:
     }
     void Add(FVec3* address, const char* name, const char* description) {
         values.push_back(SerialiseValue(SerialiseValue::TYPE_VEC3, address, name, description));
+    }
+    void Add(FVec4* address, const char* name, const char* description) {
+        values.push_back(SerialiseValue(SerialiseValue::TYPE_VEC4, address, name, description));
+    }
+    void Add(std::string* address, const char* name, const char* description) {
+        values.push_back(SerialiseValue(SerialiseValue::TYPE_STRING, address, name, description));
     }
     /** A line that only separates groups of values when the settings are written as text. */
     void AddHeading(const char* text) { values.push_back(SerialiseValue(SerialiseValue::TYPE_HEADING, 0, 0, text)); }

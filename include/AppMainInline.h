@@ -3,6 +3,7 @@
 #include "Analytics.h"
 #include "GameConfig.h"
 #include "Screen.h"
+#include "Vectormath.h"
 
 class Texture;
 class AudioSource;
@@ -49,6 +50,7 @@ void ShowSystemGenericIapError();
 const char* GetLoc(int stringId, int locale);
 int FindLocale(const char* code, bool unknown1, bool unknown2);
 
+class AudioSource;
 namespace AudioFX { AudioSource* Play(ID sound, float volume, float pitch, bool loop, bool unknown); }
 
 namespace AppMain {
@@ -61,6 +63,7 @@ inline float GetLogicalWidth() { return g_resolutionScalar * Resource::GetScreen
 inline float GetLogicalHeight() { return g_resolutionScalar * Resource::GetScreenHeight(); }
 
 extern int g_advertPurchaseCheck;
+extern Vectormath::Aos::Matrix4 g_projectviewproj;
 extern Texture* g_pLoadingTex;
 
 /** Whether the device is good enough for the glow and the refraction: these need the picture drawn to a texture first. */
@@ -81,6 +84,13 @@ inline bool GetEnableOffscreenRender() {
 inline Menu::Poppit* GetPoppit() { return (Menu::Poppit*)g_pPoppit; }
 
 inline Player* GetPlayer() { return g_pGame && g_pGame->world ? g_pGame->world->player : 0; }
+
+/** Seconds that a costume pickup lasts. */
+inline float GetPickupTime(int pickup, int level) {
+    if (g_pGame)
+        return g_pGame->config.pickupTime[pickup][level];
+    return 0;
+}
 
 /** Bubbles to skip a mission; each skip makes the next one dearer. */
 inline int CalcSkipCost() {
@@ -211,6 +221,13 @@ inline bool TouchTestRect(const FVec2& position, const FVec2& size, FVec2* outPo
     return false;
 }
 
+inline const char* GetCurrentThemeString() {
+    if (g_pCurrentScreen && g_pCurrentScreen == g_pGame)
+        return World::g_prefabQueueData.Text(World::g_prefabQueueData.themes[g_pGame->world->theme].name);
+    return 0;
+}
+inline bool GetIsTutorialRun() { return g_pCurrentScreen && g_pCurrentScreen == g_pGame && g_pGame->isTutorialRun; }
+
 /** Every few purchases in the shop, an advert may be shown. */
 inline void IncrementShopPurchaseForAdvertCheck() {
     Game* game = g_pGame;
@@ -218,6 +235,16 @@ inline void IncrementShopPurchaseForAdvertCheck() {
         g_advertPurchaseCheck = 0;
         g_bCanShowAdvert = true;
     }
+}
+
+/** Where a point of the level is on the screen. False if that is behind the camera. */
+inline bool Project(const FVec3& point, FVec2& outPosition) {
+    Vectormath::Aos::Vector4 result = Vectormath::Aos::TransformPoint(g_projectviewproj, point);
+    if (!(result.GetZ() > 0.0f && result.GetW() > 0.0f))
+        return false;
+    outPosition.x = (result.GetX() / result.GetW() * 0.5f + 0.5f) * GetLogicalWidth();
+    outPosition.y = (result.GetY() / result.GetW() * -0.5f + 0.5f) * GetLogicalHeight();
+    return true;
 }
 
 inline bool IsGameScreen() { return g_pCurrentScreen && g_pCurrentScreen == g_pGame; }

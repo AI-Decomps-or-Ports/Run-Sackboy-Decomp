@@ -235,7 +235,7 @@ Texture::Texture(JPG* picture) {
 /** Makes an empty texture, or one to draw into. For the three numbers: 0 makes a new object, -1 leaves it out. */
 bool Texture::Init(int newWidth, int newHeight, bool createFramebuffer, int existingId, int existingFramebuffer,
                    int existingDepthId, bool unused) {
-    bool restoring = ownsDepthId | ownsId;
+    bool restoring = ownsId | ownsDepthId;
     pending = false;
     wrapU = true;
     wrapV = true;

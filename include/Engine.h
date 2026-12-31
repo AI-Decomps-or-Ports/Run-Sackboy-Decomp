@@ -56,7 +56,7 @@ inline float GetRange(float low, float high) { return (float)(Get() & 0x7fff) * 
 }
 
 u32 StringCrc32(const char* text);
-const char* FindString(u32 hash);
+int FindString(u32 hash);
 void InitAnimClip(AnimData& data, const char* file);
 int LoadAnimClip(AnimData& data, const char* path, AsyncFile::Priority priority);
 

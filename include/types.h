@@ -64,77 +64,67 @@ inline FVec2 Rotate(const FVec2& v, float angle) {
     float c = cosf(angle);
     return FVec2(v.x * c - v.y * s, v.x * s + v.y * c);
 }
-/** A row of a matrix as one NEON register. Unlike a plain float32x4_t it may lie at any float: the packed struct is what
- *  makes the compiler use that alignment when it stores a row (World::RenderConfetti). */
-struct __attribute__((packed, aligned(4))) MatrixRow {
-    float32x4_t v;
+/** Four floats that lie anywhere and are used as one vector. */
+typedef float32x4_t UnalignedVector __attribute__((aligned(4)));
 
+/** A row of a matrix as one vector. Like the original's it only needs the alignment of a float. */
+struct MatrixRow {
+    UnalignedVector v;
+
+    MatrixRow& operator=(float32x4_t newRow) { v = newRow; return *this; }
     operator float32x4_t() const { return v; }
-    MatrixRow& operator=(float32x4_t value) {
-        v = value;
-        return *this;
-    }
-};
-
-/** The rows of a matrix by number. They are floats underneath: with a member of the vector type the compiler would assume
- *  a better alignment (World::RenderConfetti). */
-struct MatrixRows {
-    float m[4][4];
-
-    MatrixRow& operator[](int i) { return *(MatrixRow*)m[i]; }
-    const MatrixRow& operator[](int i) const { return *(const MatrixRow*)m[i]; }
 };
 
 /** A point is a row vector to the left of a matrix. */
 struct Matrix44 {
-    union {
-        float m[4][4];
-        MatrixRows row;
-    };
+    float m[4][4];
+
+    MatrixRow& Row(int i) { return *(MatrixRow*)m[i]; }
+    const MatrixRow& Row(int i) const { return *(const MatrixRow*)m[i]; }
 
     void LookAt(const FVec3& eye, const FVec3& target, const FVec3& up);
     void PointYAt(const FVec3& eye, const FVec3& target, const FVec3& up);
 
     /** The first three numbers of a row, for a direction or the position. */
     FVec3 GetRow3(int i) const {
-        float32x4_t v = row[i];
+        float32x4_t v = Row(i);
         return FVec3(v[0], v[1], v[2]);
     }
 
     static Matrix44 Identity() {
         Matrix44 r;
-        r.row[0] = (float32x4_t){1.0f, 0.0f, 0.0f, 0.0f};
-        r.row[1] = (float32x4_t){0.0f, 1.0f, 0.0f, 0.0f};
-        r.row[2] = (float32x4_t){0.0f, 0.0f, 1.0f, 0.0f};
-        r.row[3] = (float32x4_t){0.0f, 0.0f, 0.0f, 1.0f};
+        r.Row(0) = (float32x4_t){1.0f, 0.0f, 0.0f, 0.0f};
+        r.Row(1) = (float32x4_t){0.0f, 1.0f, 0.0f, 0.0f};
+        r.Row(2) = (float32x4_t){0.0f, 0.0f, 1.0f, 0.0f};
+        r.Row(3) = (float32x4_t){0.0f, 0.0f, 0.0f, 1.0f};
         return r;
     }
     static Matrix44 Translation(FVec3 position) {
         Matrix44 r;
-        r.row[0] = (float32x4_t){1.0f, 0.0f, 0.0f, 0.0f};
-        r.row[1] = (float32x4_t){0.0f, 1.0f, 0.0f, 0.0f};
-        r.row[2] = (float32x4_t){0.0f, 0.0f, 1.0f, 0.0f};
-        r.row[3] = (float32x4_t){position.x, position.y, position.z, 1.0f};
+        r.Row(0) = (float32x4_t){1.0f, 0.0f, 0.0f, 0.0f};
+        r.Row(1) = (float32x4_t){0.0f, 1.0f, 0.0f, 0.0f};
+        r.Row(2) = (float32x4_t){0.0f, 0.0f, 1.0f, 0.0f};
+        r.Row(3) = (float32x4_t){position.x, position.y, position.z, 1.0f};
         return r;
     }
     static Matrix44 RotationY(float radians) {
         float s = sinf(radians);
         float c = cosf(radians);
         Matrix44 r;
-        r.row[0] = (float32x4_t){c, 0.0f, -s, 0.0f};
-        r.row[1] = (float32x4_t){0.0f, 1.0f, 0.0f, 0.0f};
-        r.row[2] = (float32x4_t){s, 0.0f, c, 0.0f};
-        r.row[3] = (float32x4_t){0.0f, 0.0f, 0.0f, 1.0f};
+        r.Row(0) = (float32x4_t){c, 0.0f, -s, 0.0f};
+        r.Row(1) = (float32x4_t){0.0f, 1.0f, 0.0f, 0.0f};
+        r.Row(2) = (float32x4_t){s, 0.0f, c, 0.0f};
+        r.Row(3) = (float32x4_t){0.0f, 0.0f, 0.0f, 1.0f};
         return r;
     }
     static Matrix44 RotationZ(float radians) {
         float s = sinf(radians);
         float c = cosf(radians);
         Matrix44 r;
-        r.row[0] = (float32x4_t){c, s, 0.0f, 0.0f};
-        r.row[1] = (float32x4_t){-s, c, 0.0f, 0.0f};
-        r.row[2] = (float32x4_t){0.0f, 0.0f, 1.0f, 0.0f};
-        r.row[3] = (float32x4_t){0.0f, 0.0f, 0.0f, 1.0f};
+        r.Row(0) = (float32x4_t){c, s, 0.0f, 0.0f};
+        r.Row(1) = (float32x4_t){-s, c, 0.0f, 0.0f};
+        r.Row(2) = (float32x4_t){0.0f, 0.0f, 1.0f, 0.0f};
+        r.Row(3) = (float32x4_t){0.0f, 0.0f, 0.0f, 1.0f};
         return r;
     }
     /** Turns around X first, then Y, then Z. */
@@ -143,18 +133,18 @@ struct Matrix44 {
         float sy = sinf(radians.y), cy = cosf(radians.y);
         float sz = sinf(radians.z), cz = cosf(radians.z);
         Matrix44 r;
-        r.row[0] = (float32x4_t){cy * cz, cy * sz, -sy, 0.0f};
-        r.row[1] = (float32x4_t){sx * sy * cz - cx * sz, sx * sy * sz + cx * cz, sx * cy, 0.0f};
-        r.row[2] = (float32x4_t){cx * sy * cz + sx * sz, cx * sy * sz - sx * cz, cx * cy, 0.0f};
-        r.row[3] = (float32x4_t){0.0f, 0.0f, 0.0f, 1.0f};
+        r.Row(0) = (float32x4_t){cy * cz, cy * sz, -sy, 0.0f};
+        r.Row(1) = (float32x4_t){sx * sy * cz - cx * sz, sx * sy * sz + cx * cz, sx * cy, 0.0f};
+        r.Row(2) = (float32x4_t){cx * sy * cz + sx * sz, cx * sy * sz - sx * cz, cx * cy, 0.0f};
+        r.Row(3) = (float32x4_t){0.0f, 0.0f, 0.0f, 1.0f};
         return r;
     }
 };
 /** A row vector times a matrix. */
 inline float32x4_t MultiplyRow(const float* row, const Matrix44& b) {
     float x = row[0], y = row[1], z = row[2], w = row[3];
-    return vaddq_f32(vaddq_f32(vaddq_f32(vmulq_n_f32(b.row[0], x), vmulq_n_f32(b.row[1], y)), vmulq_n_f32(b.row[2], z)),
-                     vmulq_n_f32(b.row[3], w));
+    return vaddq_f32(vaddq_f32(vaddq_f32(vmulq_n_f32(b.Row(0), x), vmulq_n_f32(b.Row(1), y)), vmulq_n_f32(b.Row(2), z)),
+                     vmulq_n_f32(b.Row(3), w));
 }
 inline Matrix44 operator*(const Matrix44& a, const Matrix44& b) {
     float32x4_t row0 = MultiplyRow(a.m[0], b);
@@ -162,10 +152,10 @@ inline Matrix44 operator*(const Matrix44& a, const Matrix44& b) {
     float32x4_t row2 = MultiplyRow(a.m[2], b);
     float32x4_t row3 = MultiplyRow(a.m[3], b);
     Matrix44 r;
-    r.row[0] = row0;
-    r.row[1] = row1;
-    r.row[2] = row2;
-    r.row[3] = row3;
+    r.Row(0) = row0;
+    r.Row(1) = row1;
+    r.Row(2) = row2;
+    r.Row(3) = row3;
     return r;
 }
 
