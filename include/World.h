@@ -61,20 +61,17 @@ struct PrefabQueue {
 };
 
 struct CreditsLine {
-    u16 unknown0;
+    u16 style;              /* 0x0: 1 and 2 are headings */
     u8 flags;               /* 0x2: bit 0 when text is the hash of a translated string */
     UNKNOWN(0x3, 0x4);
-    union {
-        u32 hash;
-        const char* text;
-    };                      /* 0x4 */
+    int text;               /* 0x4: offset in Credits::text, or the hash, later the number, of a translated string */
 };
 
 /** The credits file. */
 struct Credits {
     u32* file;              /* 0x0: starts with the number of lines */
     CreditsLine* lines;     /* 0x4 */
-    void* afterLines;       /* 0x8, probably the text */
+    const char* text;       /* 0x8 */
 
     ~Credits() { delete[] file; }
 };
@@ -172,9 +169,9 @@ struct World {
     float pickupLastPosX;        /* 0x168 */
     float unknown16c;            /* 0x16c, stays between -10.8 and 10.8 */
     float nudge;                 /* 0x170: distance the player still has to be moved, probably */
-    float boardX;                /* 0x174, from here to boardData: the board with the next leaderboard score */
-    UNKNOWN(0x178, 0x180);
-    int unknown180;              /* 0x180 */
+    FVec2 startTextPosition;     /* 0x174: where the number and the words below it stand in the level */
+    UNKNOWN(0x17c, 0x180);
+    int startNumber;             /* 0x180, probably the best distance or score */
     int unknown184;              /* 0x184 */
     bool unknown188;             /* 0x188 */
     UNKNOWN(0x189, 0x18c);
@@ -193,14 +190,26 @@ struct World {
     int boardState;              /* 0x238 */
     AnimData boardData;          /* 0x23c */
     int boardBone;               /* 0x898: the bone "trSkel_body_board" */
-    UNKNOWN(0x89c, 0x8f4);
+    Matrix44 boardMatrix;        /* 0x89c: of that bone */
+    UNKNOWN(0x8dc, 0x8e0);
+    float boardTextHeight;       /* 0x8e0 */
+    UNKNOWN(0x8e4, 0x8f4);
     Texture* nextScoreAvatar;    /* 0x8f4 */
-    UNKNOWN(0x8f8, 0x934);
+    UNKNOWN(0x8f8, 0x900);
+    float creditsScroll;         /* 0x900: seconds of text that have gone by; 20 units each */
+    float creditsTime;           /* 0x904: the same, but it goes on when the end is reached */
+    float creditsEndTime;        /* 0x908 */
+    bool creditsEnding;          /* 0x90c: the last line is on the screen */
+    UNKNOWN(0x90d, 0x934);
     char nextScoreText[0x24];    /* 0x934: how much is missing; real length unknown */
     bool facebookPermissions;    /* 0x958 */
     UNKNOWN(0x959, 0x2338);
     int leaderboardPosition;     /* 0x2338: of the next player to beat; below 0 when all are beaten */
-    UNKNOWN(0x233c, 0x254c);
+    UNKNOWN(0x233c, 0x2354);
+    float boardNameScroll;       /* 0x2354: a long name moves to the left and back */
+    UNKNOWN(0x2358, 0x24e4);
+    bool boardNameScrollsLeft;   /* 0x24e4 */
+    UNKNOWN(0x24e5, 0x254c);
     int ticksSinceBubble;        /* 0x254c, from here: how many bubbles were collected without a pause */
     bool bubbleSequencePending;  /* 0x2550: enough of them; it is shown once the player stops collecting */
     u32 bubblesInRow;            /* 0x2554 */
@@ -230,9 +239,9 @@ struct World {
     Player* player;              /* 0x25ec */
     Parallax* parallax;          /* 0x25f0 */
     Parallax* nextParallax;      /* 0x25f4 */
-    PrimitiveBuffer* buffer25f8;       /* 0x25f8 */
-    PrimitiveBuffer* buffer25fc;       /* 0x25fc */
-    PrimitiveBuffer* buffer2600;       /* 0x2600 */
+    PrimitiveBuffer* startTextBuffer;  /* 0x25f8 */
+    PrimitiveBuffer* boardBuffer;      /* 0x25fc */
+    PrimitiveBuffer* creditsBuffer;    /* 0x2600 */
     PrimitiveBuffer* buffer2604;       /* 0x2604 */
     PrimitiveBuffer* buffer2608;       /* 0x2608 */
     UNKNOWN(0x260c, 0x2610);
@@ -246,7 +255,8 @@ struct World {
     int creditsLineCount;        /* 0x2698 */
     UNKNOWN(0x269c, 0x26a4);
     LeaderboardManager* leaderboards;  /* 0x26a4 */
-    UNKNOWN(0x26a8, 0x26d0);
+    char startNumberText[0x14];  /* 0x26a8 */
+    char boardScoreText[0x14];   /* 0x26bc */
     PrefabSequence sequence;     /* 0x26d0 */
 
     static PrefabQueue* g_pPrefabQueue;
