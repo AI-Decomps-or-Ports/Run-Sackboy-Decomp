@@ -101,9 +101,9 @@ void Prop::InitState(Pak::File* file, PrefabPropBehaviourData* behaviours, Prefa
     behaviour = 0;
     behaviour2 = 0;
     activate = 0;
-    unknown8c = false;
-    unknown8a = false;
-    unknown8b = false;
+    darkLight = false;
+    noseGlows = false;
+    ownLight = false;
     active = false;
     unknown87 = false;
     released = false;
@@ -123,7 +123,7 @@ void Prop::InitState(Pak::File* file, PrefabPropBehaviourData* behaviours, Prefa
         phase = VeryRandom::GetRange(0.0f, 1.0f);
     scale = baseScale;
     radius = scale * unknown18 * 0.05f;
-    unknown64 = 1.0f;
+    swell = 1.0f;
     sound = 0;
 }
 
@@ -189,7 +189,7 @@ float Prefab::GetCollisionPos(const FVec2& from, const FVec2& to, Prop*& outProp
             PrefabPropBehaviourData* data = outProp->CurrentBehaviour();
             if (data && data->kind == BEHAVIOUR_BOUNCE_PAD) {
                 if (side == 1)
-                    outProp->unknown64 = 1.5f;
+                    outProp->swell = 1.5f;
             } else {
                 outProp = 0;
                 result = -10000.0f;
@@ -367,7 +367,7 @@ Prefab::~Prefab() {
 void Prefab::Init(Pak::File* file, float startX, bool useAlternative, bool async, bool backup) {
     alternative = useAlternative;
     keepBackup = backup;
-    unknown8c = 0;
+    pickupSpin = 0.0f;
     meshCount = 0;
     x = 1000000000.0f;
     file->Read(&header, sizeof(header));
@@ -631,7 +631,7 @@ void Prop::InitGeometry(Prop* props, float prefabX, bool alternative, bool async
                 props[parent].active = false;
             }
         }
-        unknown8b = true;
+        ownLight = true;
     }
 
     if ((flags & (PROP_FLAG_MAYBE_GOODY | 0x20)) == (PROP_FLAG_MAYBE_GOODY | 0x20)) {
@@ -782,7 +782,7 @@ void Prop::InitGeometry(Prop* props, float prefabX, bool alternative, bool async
     if (type == 106 || type == 183) {
         float probability = AppMain::GetSpecialActive(6) ? 1.0f : 0.0f;
         if (VeryRandom::GetRange(0.0f, 1.0f) <= probability) {
-            flags |= PROP_FLAG_JAMMED;
+            flags |= PROP_FLAG_ELECTRIC;
             type = PROP_JAMMED_MISSILE;
         }
     }
@@ -794,17 +794,17 @@ void Prop::InitGeometry(Prop* props, float prefabX, bool alternative, bool async
     if ((type >= 474 && type <= 478) || type == PROP_GLIDER_PICKUP) {
         flags |= PROP_FLAG_PICKUP;
         type = g_gliderProps[state->upgradeLevel[PICKUP_GLIDER]];
-        unknown8b = true;
+        ownLight = true;
     }
     if ((type >= 468 && type <= 472) || type == PROP_JETPACK_PICKUP) {
         flags |= PROP_FLAG_PICKUP;
         type = g_jetpackProps[state->upgradeLevel[PICKUP_JETPACK]];
-        unknown8b = true;
+        ownLight = true;
     }
     if ((type >= 462 && type <= 466) || type == PROP_MAGNET_PICKUP) {
         flags |= PROP_FLAG_PICKUP;
         type = g_magnetProps[state->upgradeLevel[PICKUP_MAGNET]];
-        unknown8b = true;
+        ownLight = true;
     }
     if (type == PROP_CREDITS_SCOREBOARD)
         AppMain::SetCreditsScoreboard(this);
@@ -822,7 +822,7 @@ void Prop::InitGeometry(Prop* props, float prefabX, bool alternative, bool async
         modelNumber = 488;
     }
     if (modelNumber == 461)
-        unknown8c = true;
+        darkLight = true;
     char path[128];
     sprintf(path, "Models/Props/prop%d/model", modelNumber);
     model = PropManager::g_propManager.Add(path, async);

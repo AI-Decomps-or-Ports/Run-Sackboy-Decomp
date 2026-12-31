@@ -128,4 +128,7 @@ bool GetSpecialActive(int special);
 Analytics* GetAnalytics();
 void SetModelMatrix(const Matrix44& matrix, float scale);
 void SetDefaultLights();
+void SetReflectParams();
+bool GetShadowPass();
+ParamTable* GetParamTable();
 }

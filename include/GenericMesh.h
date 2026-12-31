@@ -162,6 +162,70 @@ public:
         nextPending = NULL;
     }
 
+    /** Gives the shaders the textures and the colour of a mesh. */
+    void SetMeshParams(int index, ParamTable* table) {
+        GenericMesh* mesh = &meshes[index];
+        int colour = mesh->textureIndices[0];
+        int bump = mesh->textureIndices[2];
+        if (colour != 255)
+            table->Set(ParamTable::kTex, textures[colour]);
+        if (bump != 255)
+            table->Set(ParamTable::kSpecVec, textures[bump]);
+        if (mesh->texture)
+            table->Set(ParamTable::kSpecLut, mesh->texture);
+        table->Set(ParamTable::kDiffuse, &mesh->diffuse);
+    }
+    void RenderMeshWithParams(int mesh, Shaders::ProgramName program, const FrustumClip* clip, int frame, int nextFrame,
+                              int frame2, int nextFrame2, u32 meshMask) {
+        ParamTable* table = Shaders::GetProgram(Shaders::GENERIC_VERTEX_CONSTANT)->paramTable;
+        SetMeshParams(mesh, table);
+        RenderMesh(mesh, program, clip, (const Matrix44*)table->parameters[ParamTable::kWorld].value, frame, nextFrame, frame2,
+                   nextFrame2, meshMask);
+    }
+
+    /* A model is drawn in several goes: first what is solid, then what is transparent, what adds light, and at last what
+       bends the picture behind it. */
+    inline void RenderSolid(Shaders::ProgramName program, const FrustumClip* clip = NULL, int frame = 0, int nextFrame = -1,
+        int frame2 = -1, int nextFrame2 = -1, u32 meshMask = 0xffffffff) {
+        if (pending)
+            return;
+        for (int i = 0; i < meshCount; i++)
+            if (!(meshes[i].flags & 2) && meshes[i].blendMode != 1 && meshes[i].blendMode != 2)
+                RenderMeshWithParams(i, program, clip, frame, nextFrame, frame2, nextFrame2, meshMask);
+    }
+    inline void RenderTransparent(Shaders::ProgramName program, const FrustumClip* clip = NULL, int frame = 0, int nextFrame = -1,
+        int frame2 = -1, int nextFrame2 = -1, u32 meshMask = 0xffffffff) {
+        if (pending)
+            return;
+        for (int i = 0; i < meshCount; i++)
+            if (!(meshes[i].flags & 2) && meshes[i].blendMode == 1)
+                RenderMeshWithParams(i, program, clip, frame, nextFrame, frame2, nextFrame2, meshMask);
+    }
+    inline void RenderAdditive(Shaders::ProgramName program, const FrustumClip* clip = NULL, int frame = 0, int nextFrame = -1,
+        int frame2 = -1, int nextFrame2 = -1, u32 meshMask = 0xffffffff) {
+        if (pending)
+            return;
+        for (int i = 0; i < meshCount; i++)
+            if (!(meshes[i].flags & 2) && meshes[i].blendMode == 2)
+                RenderMeshWithParams(i, program, clip, frame, nextFrame, frame2, nextFrame2, meshMask);
+    }
+    inline void RenderBlended(Shaders::ProgramName program, const FrustumClip* clip = NULL, int frame = 0, int nextFrame = -1,
+        int frame2 = -1, int nextFrame2 = -1, u32 meshMask = 0xffffffff) {
+        if (pending)
+            return;
+        for (int i = 0; i < meshCount; i++)
+            if (!(meshes[i].flags & 2) && (meshes[i].blendMode == 1 || meshes[i].blendMode == 2))
+                RenderMeshWithParams(i, program, clip, frame, nextFrame, frame2, nextFrame2, meshMask);
+    }
+    inline void RenderRefracting(Shaders::ProgramName program, const FrustumClip* clip = NULL, int frame = 0, int nextFrame = -1,
+        int frame2 = -1, int nextFrame2 = -1, u32 meshMask = 0xffffffff) {
+        if (pending)
+            return;
+        for (int i = 0; i < meshCount; i++)
+            if (meshes[i].flags & 2)
+                RenderMeshWithParams(i, program, clip, frame, nextFrame, frame2, nextFrame2, meshMask);
+    }
+
     void RenderMesh(int mesh, Shaders::ProgramName program, const FrustumClip* clip, const Matrix44* world, int frame,
                     int nextFrame, int frame2, int nextFrame2, u32 meshMask);
     void RenderModelBlend(Shaders::ProgramName program, u32 flags, const FrustumClip* clip, int fromFrame, int toFrame,

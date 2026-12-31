@@ -136,6 +136,18 @@ struct Matrix44 {
         r.row[3] = (float32x4_t){0.0f, 0.0f, 0.0f, 1.0f};
         return r;
     }
+    /** Turns around X first, then Y, then Z. */
+    static Matrix44 Rotation(FVec3 radians) {
+        float sx = sinf(radians.x), cx = cosf(radians.x);
+        float sy = sinf(radians.y), cy = cosf(radians.y);
+        float sz = sinf(radians.z), cz = cosf(radians.z);
+        Matrix44 r;
+        r.row[0] = (float32x4_t){cy * cz, cy * sz, -sy, 0.0f};
+        r.row[1] = (float32x4_t){sx * sy * cz - cx * sz, sx * sy * sz + cx * cz, sx * cy, 0.0f};
+        r.row[2] = (float32x4_t){cx * sy * cz + sx * sz, cx * sy * sz - sx * cz, cx * cy, 0.0f};
+        r.row[3] = (float32x4_t){0.0f, 0.0f, 0.0f, 1.0f};
+        return r;
+    }
 };
 inline Matrix44 operator*(const Matrix44& a, const Matrix44& b) {
     Matrix44 r;
