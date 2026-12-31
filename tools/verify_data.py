@@ -12,6 +12,7 @@ What is compared:
 A pointer is the same if it leads to the same named thing, or to the same text or constant.
 
 usage: tools/verify_data.py [regex]            build first, for example with tools/verify.py
+       tools/verify_data.py --linked [regex]   the finished library of scripts/link.sh instead of our objects alone
        tools/verify_data.py --show name        the original's content of one variable, as numbers"""
 import glob
 import json
@@ -266,8 +267,13 @@ def main():
                     print("  +0x%-4x %s" % (i, original.meaning(w) or number(w)))
                 print("  last bytes:", original.bytes(address + (size & ~3), size & 3).hex(), sep=" ") if size & 3 else None
         return
+    if args[:1] == ["--linked"]:
+        global OURS
+        args.pop(0)
+        OURS = "build/libRSBR.so"
+    else:
+        link()
     pattern = args[0] if args else ""
-    link()
     ours = Library(OURS)
     names = [n for n in names if not LIBRARY.match(readable[n]) and not LIBRARY_DATA.match(readable[n])]
     good = 0
