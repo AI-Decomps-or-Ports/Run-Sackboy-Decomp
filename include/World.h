@@ -1,0 +1,281 @@
+#pragma once
+#include "AnimBlend.h"
+#include "types.h"
+
+class GenericModel;
+class LeaderboardManager;
+class Parallax;
+class Player;
+class Prop;
+class PrimitiveBuffer;
+class Texture;
+struct BoxIntersection;
+struct Game;
+struct Prefab;
+
+/** A theme of the run (Gardens, Avalonia, Canyons...) in Config/PrefabQueue. All names are offsets into its text. */
+struct PrefabTheme {
+    u32 name;               /* 0x0 */
+    int groupCount;         /* 0x4 */
+    int firstGroup;         /* 0x8: index in PrefabQueueData::indices */
+    FVec3 diffuse;          /* 0xc */
+    FVec3 ambient;          /* 0x18 */
+    bool alternative;       /* 0x24: uses the "Alt" ground and tiles */
+    u8 rain;                /* 0x25: drops per frame */
+    UNKNOWN(0x26, 0x28);
+};
+
+/** Prefabs of about the same difficulty; the run picks one of them at random. */
+struct PrefabGroup {
+    int prefabCount;        /* 0x0 */
+    int firstPrefab;        /* 0x4: index in PrefabQueueData::indices */
+};
+
+struct PrefabInfo {
+    u32 name;               /* 0x0 */
+    float width;            /* 0x4 */
+};
+
+/** The parts of the prefab queue file. */
+struct PrefabQueueData {
+    PrefabTheme* themes;    /* 0x0 */
+    PrefabGroup* groups;    /* 0x4 */
+    PrefabInfo* prefabs;    /* 0x8 */
+    char* text;             /* 0xc */
+    int* indices;           /* 0x10 */
+};
+
+/** Start of the prefab queue file. */
+struct PrefabQueue {
+    int themeCount;         /* 0x0 */
+    int groupCount;         /* 0x4 */
+    int prefabCount;        /* 0x8 */
+    int unknownC;
+    int indexSize;          /* 0x10, in bytes */
+    UNKNOWN(0x14, 0x20);
+};
+
+struct CreditsLine {
+    u16 unknown0;
+    u8 flags;               /* 0x2: bit 0 when text is the hash of a translated string */
+    UNKNOWN(0x3, 0x4);
+    union {
+        u32 hash;
+        const char* text;
+    };                      /* 0x4 */
+};
+
+/** The credits file. */
+struct Credits {
+    u32* file;              /* 0x0: starts with the number of lines */
+    CreditsLine* lines;     /* 0x4 */
+    void* afterLines;       /* 0x8, probably the text */
+};
+
+/** One of the four pieces of level that are loaded at a time; they are used in turn. */
+struct PrefabSlot {
+    bool newTheme;          /* 0x0: the next theme starts after it */
+    float x;                /* 0x4 */
+    float width;            /* 0x8 */
+    int theme;              /* 0xc */
+    int unknownTheme10;     /* 0x10, the same theme; meaning unknown */
+    int groupIndex;         /* 0x14, -1 if it is not from the queue */
+    int prefabIndex;        /* 0x18 */
+    const char* name;       /* 0x1c */
+    Prefab* prefab;         /* 0x20 */
+};
+
+/** The level while it is being played: the prefabs ahead, the player, the camera, the leaderboard boards and the credits. */
+struct World {
+    UNKNOWN(0x0, 0x8);
+    AnimBlend boardAnim;         /* 0x8, of the board that shows the next leaderboard score */
+    bool missionConfettiActive;  /* 0x34 */
+    FVec4 light38;               /* 0x38, probably the colour of the light */
+    FVec4 light48;               /* 0x48, probably the ambient colour */
+    FVec4 lightStep58;           /* 0x58: light38 / 10240 */
+    FVec4 lightStep68;           /* 0x68: light48 / 10240 */
+    float themeBlend;            /* 0x78, to 1 */
+    float scroll[4];             /* 0x7c, how far each layer of the background has moved, probably */
+    float pickupPauseTime;       /* 0x8c: seconds left of the zoom on a collected pickup */
+    float pickupPauseBlend;      /* 0x90 */
+    float cameraDistance;        /* 0x94 */
+    float cameraDistanceTarget;  /* 0x98 */
+    float cameraHeight;          /* 0x9c */
+    float cameraHeightTarget;    /* 0xa0 */
+    float cameraLead;            /* 0xa4: how far the camera looks ahead of the player */
+    float gameStartBlend;        /* 0xa8 */
+    FVec3 gameStartCameraFocus;  /* 0xac */
+    FVec3 gameStartCameraPos;    /* 0xb8 */
+    int currentSlot;             /* 0xc4: slot the player is in, or -1 */
+    int theme;                   /* 0xc8: theme the player is in */
+    int queueTheme;              /* 0xcc: theme of the next prefab to load */
+    int queueGroup;              /* 0xd0: which group of that theme comes next */
+    int prefabsLoaded;           /* 0xd4 */
+    PrefabSlot slots[4];         /* 0xd8 */
+    float pickupLastPosX;        /* 0x168 */
+    float unknown16c;            /* 0x16c, stays between -10.8 and 10.8 */
+    float nudge;                 /* 0x170: distance the player still has to be moved, probably */
+    float boardX;                /* 0x174, from here to boardData: the board with the next leaderboard score */
+    UNKNOWN(0x178, 0x180);
+    int unknown180;              /* 0x180 */
+    int unknown184;              /* 0x184 */
+    bool unknown188;             /* 0x188 */
+    UNKNOWN(0x189, 0x18c);
+    int unknown18c;              /* 0x18c */
+    int unknown190;              /* 0x190 */
+    int unknown194;              /* 0x194 */
+    UNKNOWN(0x198, 0x19c);
+    int boardScore;              /* 0x19c: the score to beat */
+    char boardName[0x80];        /* 0x1a0 */
+    Texture* boardAvatar;        /* 0x220 */
+    int boardPosition;           /* 0x224 */
+    float boardTimer;            /* 0x228 */
+    u32 topScore;                /* 0x22c */
+    u32 lastScore;               /* 0x230 */
+    int boardMinDistance;        /* 0x234 */
+    int boardState;              /* 0x238 */
+    AnimData boardData;          /* 0x23c */
+    int boardBone;               /* 0x898: the bone "trSkel_body_board" */
+    UNKNOWN(0x89c, 0x958);
+    bool facebookPermissions;    /* 0x958 */
+    UNKNOWN(0x959, 0x2338);
+    int leaderboardPosition;     /* 0x2338 */
+    UNKNOWN(0x233c, 0x255c);
+    bool unknown255c;            /* 0x255c, set until the first update */
+    bool tutorialActive;         /* 0x255d */
+    bool tutorialPrefabs;        /* 0x255e: tutorial prefabs are still being loaded */
+    int tutorialStage;           /* 0x2560 */
+    UNKNOWN(0x2564, 0x2568);
+    bool unknown2568;            /* 0x2568 */
+    int tutorialTriggerCount;    /* 0x256c */
+    int tutorialPrefabCount;     /* 0x2570 */
+    float unknown2574;           /* 0x2574: the ordinary camera is used while below 1 */
+    bool tutorialDashAllowed;    /* 0x2578 */
+    UNKNOWN(0x2579, 0x2588);
+    int confettiFrames[4];       /* 0x2588: -1 for one that is not shown */
+    FVec3 confettiPositions[4];  /* 0x2598 */
+    GenericModel* bounceBeamModel;     /* 0x25c8 */
+    GenericModel* groundModel;         /* 0x25cc */
+    GenericModel* pickupStarModel;     /* 0x25d0 */
+    GenericModel* missileNoseModel;    /* 0x25d4 */
+    GenericModel* facebookBoardModel;  /* 0x25d8 */
+    GenericModel* gardensBoardModel;   /* 0x25dc */
+    GenericModel* confettiModel;       /* 0x25e0 */
+    GenericModel* unknownModel25e4;    /* 0x25e4 */
+    Game* game;                  /* 0x25e8 */
+    Player* player;              /* 0x25ec */
+    Parallax* parallax;          /* 0x25f0 */
+    Parallax* nextParallax;      /* 0x25f4 */
+    UNKNOWN(0x25f8, 0x25fc);
+    GenericModel* unknownModel25fc;    /* 0x25fc */
+    UNKNOWN(0x2600, 0x2610);
+    Prop* creditsScoreboard;     /* 0x2610 */
+    int shieldBubbles;           /* 0x2614: bubbles for the shield, added when the sequence is shown */
+    UNKNOWN(0x2618, 0x2620);
+    bool bubbleSequenceActive;   /* 0x2620, from here: the display after collecting enough bubbles in a row */
+    float bubbleSequenceBlend;   /* 0x2624 */
+    bool bubbleSequenceGrowing;  /* 0x2628 */
+    float bubbleSequenceSide;    /* 0x262c: 1 or -1, at random */
+    float bubbleSequenceHalfTime;  /* 0x2630 */
+    float bubbleSequenceTime;    /* 0x2634 */
+    float bubbleSequenceShrinkTime;  /* 0x2638 */
+    bool bubbleSequenceAdded;    /* 0x263c: the bubbles have been given */
+    bool shieldFullActive;       /* 0x263d, probably: shows that the shield is full */
+    float shieldFullBlend;       /* 0x2640 */
+    bool shieldFullGrowing;      /* 0x2644 */
+    float negativitronTutorial[2];  /* 0x2648 */
+    UNKNOWN(0x2650, 0x2678);
+    int negativitronTutorialState;  /* 0x2678 */
+    UNKNOWN(0x267c, 0x2684);
+    void* boardSound;            /* 0x2684, probably */
+    Credits credits;             /* 0x2688 */
+    bool creditsLoaded;          /* 0x2694 */
+    int creditsLineCount;        /* 0x2698 */
+    UNKNOWN(0x269c, 0x26a4);
+    LeaderboardManager* leaderboards;  /* 0x26a4 */
+    UNKNOWN(0x26a8, 0x26d4);
+    int testPrefab;              /* 0x26d4: next one of testPrefabs */
+    const char** testPrefabs;    /* 0x26d8: a fixed list to play instead of the queue; a std::vector in the original */
+    const char** testPrefabsEnd; /* 0x26dc */
+    UNKNOWN(0x26e0, 0x26e4);
+
+    static PrefabQueue* g_pPrefabQueue;
+    static PrefabQueueData g_prefabQueueData;
+    static bool g_bHardMode;
+
+    World(Game* game);
+    ~World();
+
+    static void LoadThemes(const char* path);
+    static bool LoadCredits(const char* path, Credits& credits);
+    void LoadTheme(int newTheme, bool headStart);
+    void LoadPrefabSlot(int slot, bool async);
+    void BeginThemeMusic();
+
+    void AddRain(int count);
+    void AddSpark(int count, const FVec3& position);
+    void AddIntroSnow(int count);
+    void AddBubbleSmoke(int count, const FVec3& position, const FVec3& velocity);
+    void AddBubbleSmokeMedium(int count, const FVec3& position, const FVec3& velocity);
+    void AddBubbleSmokeLarge(int count, const FVec3& position, const FVec3& velocity);
+    void AddJetpackSmoke(const FVec3& position, const FVec3& velocity);
+    void AddExplode(int count, const FVec3& position, const FVec3& velocity);
+    void AddVehicleExplode(int count, const FVec3& position, const FVec3& velocity);
+    bool AddConfetti(FVec3 position);
+    void UpdateConfetti(float distance);
+    void RenderConfetti();
+
+    float UseContinue(bool unused);
+    void ResetWorldAfterDeath();
+    int GetMostSuitablePrefabByPos(float x);
+    void ResetWorldFromOptions();
+    void InitHeadStart(int themes);
+    void InitJetpack();
+    void UpgradeAllBubbles();
+    bool PropExistsInQueue(int type, bool visibleOnly);
+    void SetElectricDisabled(bool disabled);
+    bool IsElectricDisabled();
+    void DisableDangers();
+
+    float Update(float deltaTime);
+    void UpdateCamera(float deltaTime);
+    void UpdateCameraPickupPause(float deltaTime);
+    void UpdateBubbleSequence(float deltaTime);
+    void UpdateProps(float, float, float, float, float, u32& ioBubbles, u32& ioScore);
+    float CollideVertical(float x, float top, float bottom, int& outSurface, float& outSlope);
+    float CollideHorizontal(float fromX, float toX, float y, int& outSurface);
+    float CollideProps(const FVec2& from, const FVec2& to, Prop*& outProp, BoxIntersection* outIntersection, bool unknown,
+                       u32 flags);
+    void StopPropAudio();
+    void StartBubbleSequence(int bubbles);
+    void CleanUpBubbleSequence();
+    void CheckParallaxTextures();
+
+    void SetCreditsScoreboard(Prop* scoreboard);
+    void SetTutorialActive(bool active);
+    void TutorialTrigger();
+    void ResetTutorialTrigger();
+    void SetTutorialDashAllowed(bool allowed);
+    bool GetTutorialDashAllowed();
+    void ResetTutorial();
+    void ResetNegitivitronTutorial();
+    void SetGameStartCamera(const FVec3& focus, const FVec3& position);
+
+    void SetLeaderboardNeedsUpdating();
+    void FacebookLogout();
+    bool FacebookHasConnection();
+    bool FacebookHasPermissions();
+    int GetCurrentLeaderboardPosition();
+
+    void Render(float deltaTime);
+    void RenderAlpha(float deltaTime);
+    void RenderAfterCopy(float deltaTime);
+    void RenderBubbleSequence();
+    void RenderCredits(float deltaTime);
+    void RenderDebug(PrimitiveBuffer* buffer, bool unknown);
+    void RenderNegitivitronTutorial(float deltaTime);
+    void RenderNextLeaderboardScore(float, float);
+    void RenderPickupEffect(float deltaTime);
+    void RenderResults(float deltaTime);
+    void RenderShadowBuffer();
+};

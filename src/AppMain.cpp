@@ -12,7 +12,7 @@ float GetWhiteOut() { return g_whiteOut; }
 void SetWhiteOut(float amount) { g_whiteOut = amount; }
 
 /** Whether the game configuration lets the player watch an advert for a Save-Me Heart. */
-bool AllowSaveMeHeartAdverts() { return g_pGame->allowSaveMeHeartAdverts == 1; }
+bool AllowSaveMeHeartAdverts() { return g_pGame->config.saveMeHeartAdverts == 1; }
 Game* GetGame() { return g_pGame; }
 float GetMusicVolume() { return g_musicVolume; }
 bool GetSFXEnabled() { return g_sfxOn; }
@@ -20,7 +20,7 @@ void SetSFXEnabled(bool enabled) { g_sfxOn = enabled; }
 PlayerState* GetPlayerState() { return &g_playerState; }
 void SetUsedHeart(bool used) { g_bUsedHeart = used; }
 bool GetUsedHeart() { return g_bUsedHeart; }
-CommerceConfig* GetCommerceConfig() { return (CommerceConfig*)g_pGame->commerceConfig; }
+CommerceConfig* GetCommerceConfig() { return &g_pGame->commerce; }
 void SetEnterShopArea(int area) { g_ShopArea = area; }
 int GetEnterShopArea() { return g_ShopArea; }
 void SetInitialStickerPropIndex(int index) { m_stickerBoostPropIndex = index; }
@@ -115,7 +115,7 @@ int GetTrueTypeFontSize(FontStyle style) { return g_trueTypeFontSize[style]; }
 bool GetGodModeEnabled() { return g_bGodMode; }
 void SetGodModeEnabled(bool enabled) { g_bGodMode = enabled; }
 void AddSpecialStatThroughImage(int image) { g_pGame->AddSpecialStatThroughImage(image); }
-int GetSpecialPrice(int special) { return g_pGame->specialPrice[special]; }
+int GetSpecialPrice(int special) { return g_pGame->commerce.specialPrice[special]; }
 bool GetSpecialActive(int special) { return g_pGame->specialActive[special]; }
 void SetSpecialActive(int special, bool active) { g_pGame->SetSpecialActive(special, active); }
 bool GetMaxSpeed() { return g_bMaxSpeed; }
