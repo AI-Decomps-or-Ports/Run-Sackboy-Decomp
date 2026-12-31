@@ -1194,7 +1194,7 @@ void Prefab::UpdateProps(float deltaTime, const FVec2& playerVelocity, float pla
     }
 }
 
-/** A place as seen from something that lies at origin and is turned the other way round by angle. */
+/** A place as seen from something at origin. angle is minus the rotation of that thing. */
 static inline FVec2 ToLocal(FVec2 p, FVec2 origin, float angle) {
     float s = sinf(angle);
     float c = cosf(angle);

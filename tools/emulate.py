@@ -1503,3 +1503,5 @@ if __name__ == "__main__":
         for n, sec, st, sz in fs:
             seen.add(n)
             test(n, im, sec, st, sz, o.runs, o.seed, o.v, o.havoc)
+    if not seen:
+        sys.exit("NOTHING TESTED: no function that fits %r is in %s" % (o.regex, ", ".join(o.objs) or "build/*.o"))

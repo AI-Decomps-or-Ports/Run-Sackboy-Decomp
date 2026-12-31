@@ -20,6 +20,8 @@ What has been learned about how the original was written and compiled. Add to th
   fit the first function tried.
 - **Order matters.** Statements usually come out in source order. If two stores or loads are swapped, swap the lines.
   The order of `a + b` follows which one is loaded first.
+- **`eor r0, #1; cmp r0, #1; bne`** after the test of a counter: the source left with `if (paused) return;` before
+  `for (i = 0; i < count; i++)`. As a part of the loop's condition (`i < count && !paused`) it becomes `cmp r0, #0`.
 - **`== true`**: `cmp r0, #1` on a `bool` means the source compared it with `true`. A plain `if (x)` gives `cmp r0, #0`.
 - **A value loaded again** after a store usually means the two may overlap for the compiler: a `union`, a `char*` or `u8*`,
   or a global that is really used twice in the source.
