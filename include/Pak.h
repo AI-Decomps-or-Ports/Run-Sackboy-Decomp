@@ -96,7 +96,8 @@ static EMIT char* Inflate(char* packed, u32 packedSize, u32 size, bool terminate
     stream->zalloc = pak_zcalloc;
     stream->zfree = pak_zcfree;
     stream->opaque = 0;
-    if (inflateInit(stream) != Z_OK) {
+    /* inflateInit with the version of the zlib that the original was built with. */
+    if (inflateInit_(stream, "1.2.8", sizeof(z_stream)) != Z_OK) {
         delete[] data;
         delete stream;
         return 0;
@@ -105,10 +106,20 @@ static EMIT char* Inflate(char* packed, u32 packedSize, u32 size, bool terminate
     stream->avail_in = packedSize;
     stream->next_out = (Bytef*)data;
     stream->avail_out = size;
+    /* The original has these lines once for each error. */
     switch (inflate(stream, Z_NO_FLUSH)) {
         case Z_NEED_DICT:
+            delete[] data;
+            delete stream;
+            return 0;
         case Z_DATA_ERROR:
+            delete[] data;
+            delete stream;
+            return 0;
         case Z_MEM_ERROR:
+            delete[] data;
+            delete stream;
+            return 0;
         case Z_STREAM_ERROR:
             delete[] data;
             delete stream;
