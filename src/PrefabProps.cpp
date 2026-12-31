@@ -1194,41 +1194,50 @@ void Prefab::UpdateProps(float deltaTime, const FVec2& playerVelocity, float pla
     }
 }
 
+/** A place as seen from something that lies at origin and is turned the other way round by angle. */
+static inline FVec2 ToLocal(FVec2 p, FVec2 origin, float angle) {
+    float s = sinf(angle);
+    float c = cosf(angle);
+    float x = p.x - origin.x;
+    float y = p.y - origin.y;
+    return FVec2(x * c - y * s, x * s + y * c);
+}
+
 /** Where a line goes through the box around a prop: 1 top, 2 bottom, 3 left, 4 right, or 0. */
 int Prop::RayTest(const FVec2& from, const FVec2& to, FVec2& outHit) const {
-    FVec2 way = from - to;
-    float length = sqrtf(way.x * way.x + way.y * way.y);
-    FVec2 a = Rotate(FVec2(from.x - position.x, from.y - position.y), -rotation);
-    FVec2 b = Rotate(FVec2(to.x - position.x, to.y - position.y), -rotation);
+    FVec2 a = ToLocal(from, FVec2(position.x, position.y), -rotation);
+    FVec2 b = ToLocal(to, FVec2(position.x, position.y), -rotation);
     GenericModel* shape = PropManager::g_propManager.models[model];
     float left = radius * shape->boundsMin.x;
     float bottom = radius * shape->boundsMin.y;
     float right = radius * shape->boundsMax.x;
     float top = radius * shape->boundsMax.y;
-    float scale = 1.0f / length;
+    FVec2 way = from - to;
+    float scale = 1.0f / sqrtf(way.x * way.x + way.y * way.y);
+    FVec2 along = b - a;
     if (a.y > top && b.y < top) {
-        float x = a.x + (b.x - a.x) * (a.y - top) * scale;
+        float x = a.x + along.x * ((a.y - top) * scale);
         if (x > left && x < right) {
             outHit = Rotate(FVec2(x, top), rotation) + FVec2(position.x, position.y);
             return 1;
         }
     }
     if (a.y < bottom && b.y > bottom) {
-        float x = a.x + (b.x - a.x) * (bottom - a.y) * scale;
+        float x = a.x + along.x * ((bottom - a.y) * scale);
         if (x > left && x < right) {
             outHit = Rotate(FVec2(x, bottom), rotation) + FVec2(position.x, position.y);
             return 2;
         }
     }
     if (a.x < left && b.x > left) {
-        float y = a.y + (b.y - a.y) * (left - a.x) * scale;
+        float y = a.y + along.y * ((left - a.x) * scale);
         if (y > bottom && y < top) {
             outHit = Rotate(FVec2(left, y), rotation) + FVec2(position.x, position.y);
             return 3;
         }
     }
     if (a.x > right && b.x < right) {
-        float y = a.y + (b.y - a.y) * (a.x - right) * scale;
+        float y = a.y + along.y * ((a.x - right) * scale);
         if (y > bottom && y < top) {
             outHit = Rotate(FVec2(right, y), rotation) + FVec2(position.x, position.y);
             return 4;
