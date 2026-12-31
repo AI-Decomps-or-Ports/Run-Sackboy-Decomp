@@ -871,7 +871,7 @@ void Prefab::UpdateProps(float deltaTime, const FVec2& playerVelocity, float pla
             }
         }
 
-        if ((prop->unknown87 || prop->unknown89) && (prop->flags & PROP_FLAG_STICKY))
+        if ((prop->unknown87 || prop->unknown89) && (prop->flags & PROP_FLAG_LETS_GO))
             sackboy->Unsticky(prop);
 
         if (parentProp) {
@@ -1023,7 +1023,7 @@ void Prefab::UpdateProps(float deltaTime, const FVec2& playerVelocity, float pla
                     12, FVec3(prop->position.x + x + 1.0f, prop->position.y, prop->position.z), FVec3(4.0f, 0.0f, 0.0f),
                     2);
             }
-            if (!untouchable && !(flags & PROP_FLAG_UNTOUCHABLE) && (flags & (PROP_FLAG_DEADLY | PROP_FLAG_COLLECT))) {
+            if (!untouchable && !(flags & PROP_FLAG_SOLID) && (flags & (PROP_FLAG_DEADLY | PROP_FLAG_COLLECT))) {
                 if ((flags & PROP_FLAG_COLLECT) && prop->ripples) {
                     float worldX = prop->position.x + x;
                     if (worldX > game->config.guideArrowMinDist && worldX < game->config.guideArrowMaxDist) {

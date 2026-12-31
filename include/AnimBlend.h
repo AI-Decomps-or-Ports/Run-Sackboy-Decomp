@@ -20,15 +20,20 @@ struct AnimClip {
 
 /** Where a bone is in one frame. */
 struct BoneFrame {
-    short unknown0[9];   /* 0x0: probably the rotation and the scale; starts at 127, probably 1.0 */
+    short axes[9];       /* 0x0: the three axes, 4096 is 1.0. ORIGINAL BEHAVIOR: starts at 127 */
     short unknown12;     /* 0x12 */
     FVec3 position;      /* 0x14 */
 
     BoneFrame() {
         for (int i = 0; i < 9; i++)
-            unknown0[i] = 127;
+            axes[i] = 127;
         unknown12 = 0;
         position.x = position.y = position.z = 0.0f;
+    }
+
+    FVec3 GetAxis(int i) const {
+        return FVec3((float)axes[i * 3] * (1.0f / 4096.0f), (float)axes[i * 3 + 1] * (1.0f / 4096.0f),
+                     (float)axes[i * 3 + 2] * (1.0f / 4096.0f));
     }
 };
 

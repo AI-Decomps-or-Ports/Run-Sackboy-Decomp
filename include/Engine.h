@@ -74,32 +74,19 @@ Pak::File* OpenFile(const char* path);
 bool FacebookHasConnection();
 }
 
-/* MenuInGameTutorial.h has the real page. */
-#ifndef MENU_REAL_TUTORIAL
-namespace Menu {
-enum InGameTutorialState { TUTORIAL_STATE_0 };
-/** The messages of the tutorial. */
-class InGameTutorial {
-public:
-    UNKNOWN(0x4, 0x21c);
-    int state;           /* 0x21c */
-    UNKNOWN(0x220, 0x250);
-    int unknown250;      /* 0x250 */
-    UNKNOWN(0x254, 0x278);
-    /* How often the player has to do what a message asks: in general, tap to jump, hold to jump, spikes, trundle, dash. */
-    int tickNum[6];      /* 0x278 */
-
-    virtual ~InGameTutorial();
-    virtual void OnBeginEnter();
-    void ResetTutorialValues();
-    void SetState(InGameTutorialState state);
-};
-}
-#endif
-
 /** Parts of the camera and light, set for every frame. */
 namespace AppMain {
 void WhiteOut();
+void SetGameStart(bool start);
+bool GetMaxSpeed();
+bool GetHalfSpeed();
+bool GetBoostUp();
+bool GetReversed();
+bool GetTutorialDashAllowed();
+bool TransitionFinished();
+void DisableIAPChecking();
+bool TouchTestRect(const FVec2& position, const FVec2& size, FVec2* outPosition, bool allowRear);
+FVec2 TouchGetDragDelta(bool allowRear);
 void SetShadowSize(float halfX, float halfY);
 void SetLightDirection(const FVec3& direction, const FVec3& focus);
 void SetCameraFocus(const FVec3& focus);

@@ -7,6 +7,7 @@
 #include "MenuNagPage.h"
 #include "Particle.h"
 #include "Poppit.h"
+#include "Settings.h"
 #include "StickerBook.h"
 #include "Tether.h"
 #include "Texture.h"

@@ -1,4 +1,5 @@
 #include "MenuDailyPrize.h"
+#include "AppMainInline.h"
 
 #include <math.h>
 

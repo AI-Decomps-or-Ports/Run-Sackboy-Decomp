@@ -501,7 +501,7 @@ void World::ResetWorldAfterDeath() {
     int best = GetMostSuitablePrefabByPos(playerX);
     if (AppMain::GetTutorialActive() == true) {
         AppMain::GetGame()->GetTutorialMenu()->ResetTutorialValues();
-        tutorialStage = AppMain::GetGame()->GetTutorialMenu()->state;
+        tutorialStage = AppMain::GetGame()->GetTutorialMenu()->lastState;
         unknown2568 = true;
         AppMain::GetGame()->GetTutorialMenu()->SetState((Menu::InGameTutorialState)tutorialStage);
         for (int i = best; i < best + 4; i++) {
@@ -548,7 +548,7 @@ void World::ResetWorldFromOptions() {
     bool tutorial = AppMain::GetTutorialActive();
     if (tutorial == true) {
         tutorialStage = 0;
-        AppMain::GetGame()->GetTutorialMenu()->state = 0;
+        AppMain::GetGame()->GetTutorialMenu()->lastState = 0;
         AppMain::GetGame()->GetTutorialMenu()->OnBeginEnter();
         AppMain::GetGame()->GetTutorialMenu()->ResetTutorialValues();
         Prefab* start = new Prefab("Prefabs/Gardens/Jumping/prefab_start_fast.pfb", 0.0f,
@@ -771,7 +771,7 @@ void World::DisableDangers() {
 /** The player has done what the tutorial asked. After enough times the next stage starts. */
 void World::TutorialTrigger() {
     tutorialTriggerCount++;
-    if (tutorialTriggerCount >= AppMain::GetGame()->GetTutorialMenu()->tickNum[0]) {
+    if (tutorialTriggerCount >= (int)AppMain::GetGame()->GetTutorialMenu()->wanted) {
         for (int i = 0; i < 4; i++)
             if (slots[i].prefab)
                 slots[i].prefab->HideTutorialTriggers();
@@ -785,8 +785,8 @@ void World::SetTutorialDashAllowed(bool allowed) { tutorialDashAllowed = allowed
 void World::ResetTutorialTrigger() { tutorialTriggerCount = 0; }
 
 void World::ResetTutorial() {
-    if (AppMain::GetGame()->GetTutorialMenu()->state == 2)
-        tutorialPrefabCount = AppMain::GetGame()->GetTutorialMenu()->unknown250;
+    if (AppMain::GetGame()->GetTutorialMenu()->lastState == Menu::TUTORIAL_TRUNDLE)
+        tutorialPrefabCount = AppMain::GetGame()->GetTutorialMenu()->trundleCount;
     else
         tutorialPrefabCount = tutorialTriggerCount;
 }
@@ -1032,7 +1032,7 @@ float World::Update(float deltaTime) {
     if (markerPosition.x < -30.0f || (markerPosition.x > 20.0f && markerPosition.x < 50.0f && boardState))
         markerMetres += 250;
 
-    float distance = (player->data.unknownE08 ? 1.0f : themeBlend) * player->data.velocity.x;
+    float distance = (player->data.bounced ? 1.0f : themeBlend) * player->data.velocity.x;
     float playerX = player->data.position.x;
     int current = GetMostSuitablePrefabByPos(playerX);
     if (!player->IsStopped()) {
@@ -1272,7 +1272,7 @@ void World::UpdateCamera(float deltaTime) {
             position = focus + FVec3(x * 0.4f, y * 0.2f, 6.0f);
             game->camera.fovY = game->config.cameraFovY;
         } else {
-            float blend = player->data.unknownE08 ? 1.0f : themeBlend;
+            float blend = player->data.bounced ? 1.0f : themeBlend;
             float speed = player->data.velocity.x;
             float distanceMax = game->config.cameraDistRunMax;
             float distanceFly = game->config.cameraDistFly;
@@ -1406,7 +1406,7 @@ void World::LoadPrefabSlot(int slot, bool async) {
             break;
         case 2:
             tutorialPrefabCount++;
-            if (tutorialPrefabCount >= AppMain::GetGame()->GetTutorialMenu()->tickNum[4]) {
+            if (tutorialPrefabCount >= AppMain::GetGame()->GetTutorialMenu()->ticksByStage[3]) {
                 tutorialPrefabCount = 0;
                 tutorialStage++;
             }

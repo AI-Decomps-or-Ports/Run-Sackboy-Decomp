@@ -9,49 +9,8 @@ class Texture;
 class AudioSource;
 namespace Menu { struct Poppit; }
 
-
 /** The original compiled the menu pages together with AppMain.cpp, so small AppMain functions are inlined in them. These
     are the same functions, for the page files. */
-
-
-
-void AudioResumeMusic();
-
-namespace Resource {
-int GetDevice();
-int GetScreenWidth();
-int GetScreenHeight();
-int GetLocale();
-bool FacebookHasPublishPermissions();
-void FacebookResetScore();
-int IapFindProduct(const char* id);
-bool IapRequestPurchase(int product);
-bool IapPurchaseSucceeded();
-bool IapPurchaseFailed();
-bool IapPurchaseCancelled();
-void IapResetPurchase();
-const char* IapGetLastProduct();
-bool IsInternetAvailable();
-bool FacebookHasConnection();
-void FacebookLogin(bool unknown);
-void FacebookLogout();
-int IapGetRestorePurchaseState();
-void OpenURL(const char* url);
-bool TouchGetActive(int touch);
-bool TouchIsRear(int touch);
-FVec2 TouchGetPosition(int touch);
-bool IapAvailable();
-bool IapProductDataAvailable();
-void ShowSystemNoInternet();
-void ShowSystemIapUnavailable();
-void ShowSystemIapNoProductData();
-void ShowSystemGenericIapError();
-}
-const char* GetLoc(int stringId, int locale);
-int FindLocale(const char* code, bool unknown1, bool unknown2);
-
-class AudioSource;
-namespace AudioFX { AudioSource* Play(ID sound, float volume, float pitch, bool loop, bool unknown); }
 
 namespace AppMain {
 extern bool g_bInitialised, g_bLoaded, g_bHaveEntered, g_bScreenChangeRequested;
@@ -66,6 +25,18 @@ extern int g_advertPurchaseCheck;
 extern Vectormath::Aos::Matrix4 g_projectviewproj;
 extern Texture* g_pLoadingTex;
 
+/** Draws the spinning loading picture. */
+inline void RenderLoadingTexture(FVec2 position, float size) {
+    if (g_pLoadingTex) {
+        int frame = Menu::g_menuColours.loadingFrame;
+        g_pPrimBuffer->SetTexture(g_pLoadingTex);
+        float u = ((frame >> 1) & 3) * 0.25f;
+        float v = ((frame >> 4) & 7) * 0.125f;
+        g_pPrimBuffer->AddQuadClipFast(FVec2(position.x - size, position.y - size), FVec2(position.x + size, position.y + size),
+                                       FVec2(u, v), FVec2(u + 0.25f, v + 0.125f), 0xffffffff, 0xffffffff, 0xffffffff, 0xffffffff);
+        Menu::g_menuColours.loadingFrame++;
+    }
+}
 /** Whether the device is good enough for the glow and the refraction: these need the picture drawn to a texture first. */
 inline bool GetEnableOffscreenRender() {
     int device = Resource::GetDevice();
@@ -287,7 +258,6 @@ inline void ResumeAudio() {
 }
 inline void StopAudio() { AudioManager::g_audioManager.Stop(); }
 
-
 /** Leaves for another screen; takes the pointer itself because it is read late. */
 template <class T> inline void RequestScreen(T* const& screen) {
     StartTransition();
@@ -306,4 +276,24 @@ inline void EndRun() {
         g_pGame->EndRun();
     }
 }
+
+inline bool FacebookHasConnection() {
+    if (g_pCurrentScreen && g_pCurrentScreen == g_pGame && g_pGame->world)
+        return g_pGame->world->FacebookHasConnection();
+    return false;
 }
+inline void SetPostRaceScreenActive(bool active) {
+    if (IsGameScreen())
+        g_pGame->SetPostRaceScreenActive(active);
+}
+inline void SetIntroScreenActive(bool active) {
+    if (IsGameScreen())
+        g_pGame->SetIntroScreenActive(active);
+}
+inline void SetGameStart(bool start) {
+    if (IsGameScreen())
+        g_pGame->SetGameStart(start);
+}
+}
+
+#include "MenuPagesInline.h"
