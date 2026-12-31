@@ -109,6 +109,9 @@ enum MenuColour {
 };
 static inline const u32& Colour(MenuColour colour) { return g_menuColours.values[colour]; }
 
+/** The copy byte by byte is how the original must have done it: the compiler reads the page's fields again after it. */
+static inline void SetWidgetColour(Widget* widget, const u32& colour) { memcpy(&widget->colour, &colour, sizeof(widget->colour)); }
+
 /** Colours a button by whether its page has it pressed. */
 static inline void SetButtonColour(Page* page, Widget* const& button, u32 textColour, u32 mask = 0xffffffff) {
     u32 colour = button == page->pressedWidget ? Colour(COLOUR_PINK) : Colour(COLOUR_BLUE);
@@ -151,7 +154,7 @@ struct AttachedWidget {
     AttachedWidget() : widget(0), scale(1.0f), ticks(0) {}
     void Update() {
         widget->SetScale(scale * parent->scale);
-        widget->SetPosition(FVec2(parent->position.x + parent->scale * offset.x, parent->position.y + parent->scale * offset.y));
+        widget->SetPosition(FVec2(parent->GetPosition().x + parent->scale * offset.x, parent->GetPosition().y + parent->scale * offset.y));
     }
     void Update(u16 alpha) {
         Update();

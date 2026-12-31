@@ -41,6 +41,13 @@ struct Poppit {
             fade = 1.0f - fade;
         }
     }
+    /** Puts it somewhere at once, and lets it go back there when it is hidden. */
+    void Place(const FVec2& newPosition, const FVec2& newSize) {
+        position = newPosition;
+        size = newSize;
+        hiddenPosition = newPosition;
+        hiddenSize = newSize;
+    }
     void MoveTo(const FVec2& newPosition, const FVec2& newSize) {
         moveTime = 0;
         targetPosition = newPosition;
