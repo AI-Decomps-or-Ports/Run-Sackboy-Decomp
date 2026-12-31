@@ -671,8 +671,9 @@ void IntroScreen::OnRender(PrimitiveBuffer* buffer) {
     buffer->SetBlendMode(PrimitiveBuffer::BLEND_ALPHA);
 }
 
-/** A star that is filled from below. */
-static inline void DrawStar(PrimitiveBuffer* buffer, float x, float y, float part, float topV, u32 colour) {
+/** A star that is filled from below. The original repeated this for each star, or forced it into the caller: it is too big for
+    the compiler to do that on its own. */
+__attribute__((always_inline)) static inline void DrawStar(PrimitiveBuffer* buffer, float x, float y, float part, float topV, u32 colour) {
     FVec2 offset(0, (1.0f - part) * 17.5f);
     float top = y + part * -17.5f + offset.y;
     float bottom = y + part * 17.5f + offset.y;
@@ -696,10 +697,10 @@ void IntroScreen::RenderFramePostMenu2D(PrimitiveBuffer* buffer) {
         fade = 1.0f;
     int alpha = (int)(fade * 255.0f);
     u32 white = (alpha << 24) | 0xffffff;
-    float deltaTime = AppMain::g_frameDeltaTime;
     float width = AppMain::GetLogicalWidth();
     float height = AppMain::GetLogicalHeight();
     float centreY = height * 0.5f;
+    float deltaTime = AppMain::g_frameDeltaTime;
     float listX = width - 345.0f;
     float listY = centreY - 135.0f;
 
@@ -711,14 +712,22 @@ void IntroScreen::RenderFramePostMenu2D(PrimitiveBuffer* buffer) {
         }
         if (progress.askedToPublish)
             CheckFacebook(AppMain::FacebookHasConnection());
-        if (progress.canPublish)
+        if (progress.canPublish) {
             progress.askedToPublish = false;
-        progress.UpdateFacebookRow(progress.canPublish);
+            progress.UpdateFacebookRow(true);
+        } else {
+            progress.UpdateFacebookRow(false);
+        }
     }
 
     progress.waveTime += 0.1f;
     float pulse = sinf(progress.waveTime) * 0.25f;
-    buffer->SetClip(width - 366.0f, centreY - 130.0f, width - 28.0f, centreY + 25.0f);
+    FVec2 listMin(width - 366.0f, centreY - 130.0f);
+    FVec2 listMax(width - 28.0f, centreY + 25.0f);
+    buffer->SetClip(listMin, listMax);
+    float nameLeft = width - 326.0f;
+    float nameRight = width - 165.0f;
+    float nameWidth = nameRight - nameLeft;
     int count = progress.leaderboards->getLeaderboardNumEntries(0);
     pulse = Abs(pulse) + 0.8f;
     const float ROW_HEIGHT = 50.0f;
@@ -766,12 +775,9 @@ void IntroScreen::RenderFramePostMenu2D(PrimitiveBuffer* buffer) {
         if (progress.moreBelow > 1.0f)
             progress.moreBelow = 1.0f;
     }
-    Hud::AddRotatedSprite((Hud::Image)0xbd, buffer, width - 207.0f, listY - 10.0f, pulse, 3.14159f, ((int)(progress.moreAbove * 255.0f) << 24) | 0xffffff, 0);
+    Hud::AddRotatedSprite((Hud::Image)0xbd, buffer, width - 207.0f, listY - 10.0f, pulse, 180.0f * (3.14159f / 180.0f), ((int)(progress.moreAbove * 255.0f) << 24) | 0xffffff, 0);
     Hud::AddRotatedSprite((Hud::Image)0xbd, buffer, width - 207.0f, listY + 162.0f, pulse, 0, ((int)(progress.moreBelow * 255.0f) << 24) | 0xffffff, 0);
 
-    float nameLeft = width - 326.0f;
-    float nameRight = width - 165.0f;
-    float nameWidth = nameRight - nameLeft;
     for (int i = 0; i < count; i++) {
         float y = listY + i * ROW_HEIGHT + progress.scroll.y;
         if (y < centreY - 160.0f || y > centreY + 110.0f)
@@ -818,13 +824,13 @@ void IntroScreen::RenderFramePostMenu2D(PrimitiveBuffer* buffer) {
             }
             scoreOffset = progress.scoreScroll[i];
         }
-        buffer->SetClip(nameLeft, centreY - 130.0f, nameRight, centreY + 25.0f);
+        buffer->SetClip(FVec2(nameLeft, listMin.y), FVec2(nameRight, listMax.y));
         buffer->PrintClip(progress.listFont, FVec2(x + 24.0f - nameOffset, y + 0.0f), AppMain::g_trueTypeFontSize[21], 1.0f, colour, ALIGN_CENTRE_Y,
                           "%s", progress.leaderboards->getLeaderboardName(0, i));
-        buffer->SetClip(width - 155.0f, centreY - 130.0f, width - 28.0f, centreY + 25.0f);
+        buffer->SetClip(FVec2(width - 155.0f, listMin.y), listMax);
         buffer->PrintClip(progress.listFont, FVec2(x + 314.0f + scoreOffset, y + 0.0f), AppMain::g_trueTypeFontSize[21], 1.0f, colour,
                           ALIGN_RIGHT | ALIGN_CENTRE_Y, "%s", progress.scoreString);
-        buffer->SetClip(width - 366.0f, centreY - 130.0f, width - 28.0f, centreY + 25.0f);
+        buffer->SetClip(listMin, listMax);
         if (progress.leaderboards->getLeaderboardAvatar(0, i)) {
             buffer->SetTexture(progress.leaderboards->getLeaderboardAvatar(0, i));
             buffer->AddQuadClipFast(FVec2(x - 15.0f, y - 15.0f), FVec2(x + 15.0f, y + 15.0f), FVec2(0, 1.0f), FVec2(1.0f, 0), white, white, white, white);
@@ -850,13 +856,28 @@ void IntroScreen::RenderFramePostMenu2D(PrimitiveBuffer* buffer) {
         DrawStar(buffer, starX, starY, 0.0f, 1.0f, white);
     }
     starY += 64.0f;
-    for (int i = 0; i < PlayerProgress::ROWS; i++) {
-        DrawStar(buffer, starX, starY, progress.parts[i], progress.parts[i], white);
-        if (progress.parts[i] >= 1.0f) {
-            progress.rows[i].starImages[1]->SetVisible(progress.blink);
-            progress.rows[i].starImages[2]->SetVisible(!progress.blink);
-        }
-        starY += 50.0f;
+    DrawStar(buffer, starX, starY, progress.parts[PlayerProgress::ROW_COSTUMES], progress.parts[PlayerProgress::ROW_COSTUMES], white);
+    if (progress.parts[PlayerProgress::ROW_COSTUMES] >= 1.0f) {
+        progress.rows[PlayerProgress::ROW_COSTUMES].starImages[1]->SetVisible(progress.blink);
+        progress.rows[PlayerProgress::ROW_COSTUMES].starImages[2]->SetVisible(!progress.blink);
+    }
+    starY += 50.0f;
+    DrawStar(buffer, starX, starY, progress.parts[PlayerProgress::ROW_STICKERS], progress.parts[PlayerProgress::ROW_STICKERS], white);
+    if (progress.parts[PlayerProgress::ROW_STICKERS] >= 1.0f) {
+        progress.rows[PlayerProgress::ROW_STICKERS].starImages[1]->SetVisible(progress.blink);
+        progress.rows[PlayerProgress::ROW_STICKERS].starImages[2]->SetVisible(!progress.blink);
+    }
+    starY += 50.0f;
+    DrawStar(buffer, starX, starY, progress.parts[PlayerProgress::ROW_UPGRADES], progress.parts[PlayerProgress::ROW_UPGRADES], white);
+    if (progress.parts[PlayerProgress::ROW_UPGRADES] >= 1.0f) {
+        progress.rows[PlayerProgress::ROW_UPGRADES].starImages[1]->SetVisible(progress.blink);
+        progress.rows[PlayerProgress::ROW_UPGRADES].starImages[2]->SetVisible(!progress.blink);
+    }
+    starY += 50.0f;
+    DrawStar(buffer, starX, starY, progress.parts[PlayerProgress::ROW_LEVEL], progress.parts[PlayerProgress::ROW_LEVEL], white);
+    if (progress.parts[PlayerProgress::ROW_LEVEL] >= 1.0f) {
+        progress.rows[PlayerProgress::ROW_LEVEL].starImages[1]->SetVisible(progress.blink);
+        progress.rows[PlayerProgress::ROW_LEVEL].starImages[2]->SetVisible(!progress.blink);
     }
     if (progress.blinkTime > 0.2f) {
         progress.blinkTime = 0;
