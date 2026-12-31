@@ -23,7 +23,7 @@ void SetPage(Page* page, int layer);
 void PushPage(Page* page, int layer, bool immediately);
 void PopPage(int layer, bool immediately);
 }
-namespace AppMain { void PauseAudio(); void SetInitialStickerOn(); }
+namespace AppMain { void PauseAudio(); void SetInitialStickerOn(); Analytics* GetAnalytics(); }
 namespace Resource {
 bool FacebookHasPublishPermissions();
 int GetLocale();
@@ -484,3 +484,91 @@ void Game::StartCameraPickupPause() {
 
 bool Game::IsCameraPickupPauseActive() { return world->pickupPauseTime > 0.0f; }
 void Game::SetStat(int stat, float value) { AppMain::GetPlayerState()->SetStat(stat, value); }
+
+/** Takes a boost for this run into use, or ends it. */
+void Game::SetSpecialActive(int special, bool active) {
+    if (active == true) {
+        AppMain::GetAnalytics()->SendCustomDimension((AnalyticsTracker)1, (AnalyticsDimensions)5, GameConfig::GetAnalyticsReportCode());
+        AppMain::GetAnalytics()->SendCustomDimension((AnalyticsTracker)1, (AnalyticsDimensions)3, "Game");
+        switch (special) {
+            case SPECIAL_MULTIPLIER:
+                AppMain::GetAnalytics()->SendEvent((AnalyticsTracker)1, "Shoppit", "Boosts", "+10 Multiplier", 1);
+                break;
+            case SPECIAL_SHIELD:
+                if (!(AppMain::GetPlayerState()->purchases & PURCHASE_AUTO_SHIELD))
+                    AppMain::GetAnalytics()->SendEvent((AnalyticsTracker)1, "Shoppit", "Boosts", "Auto Shield", 1);
+                break;
+            case SPECIAL_HEAD_START:
+                AppMain::GetAnalytics()->SendEvent((AnalyticsTracker)1, "Shoppit", "Boosts", "Head Start (Avalonia)", 1);
+                unknown38 = true;
+                break;
+            case SPECIAL_MEGA_HEAD_START:
+                AppMain::GetAnalytics()->SendEvent((AnalyticsTracker)1, "Shoppit", "Boosts", "Mega Head Start (Canyons)", 1);
+                unknown38 = true;
+                break;
+            case SPECIAL_BLUE_BUBBLES:
+                AppMain::GetAnalytics()->SendEvent((AnalyticsTracker)1, "Shoppit", "Boosts", "Blue Bubbles", 1);
+                world->UpgradeAllBubbles();
+                break;
+            case SPECIAL_MORE_PRIZES: {
+                int stickers = AppMain::GetPlayerState()->stats[STAT_STICKERS];
+                int stickers98 = AppMain::GetPlayerState()->stats[98];
+                if (!(AppMain::GetPlayerState()->purchases & PURCHASE_INITIAL_STICKER) && stickers - stickers98 < 64) {
+                    AppMain::GetPlayerState()->purchases |= PURCHASE_INITIAL_STICKER;
+                    AppMain::SetInitialStickerOn();
+                }
+                break;
+            }
+            case SPECIAL_MISSILE_JAMMER:
+                AppMain::GetAnalytics()->SendEvent((AnalyticsTracker)1, "Shoppit", "Boosts", "Missile Jammer", 1);
+                AppMain::GetPlayerState()->stats[STAT_JAMMER_OFFERS] = 3;
+                AppMain::GetPlayerState()->dirty = true;
+                break;
+        }
+        SetShieldPressableThroughSpecial(special);
+    }
+    SetSpecial(special, active);
+}
+
+/** Counts that a boost was used, by the number of its picture. */
+void Game::AddSpecialStatThroughImage(int image) {
+    switch (image) {
+        case 147: AppMain::GetGame()->AddStat(41, 1); break;
+        case 148: AppMain::GetGame()->AddStat(42, 1); break;
+        case 149: AppMain::GetGame()->AddStat(43, 1); break;
+        case 150: AppMain::GetGame()->AddStat(44, 1); break;
+        case 151: AppMain::GetGame()->AddStat(45, 1); break;
+        case 152: AppMain::GetGame()->AddStat(47, 1); break;
+    }
+    AppMain::GetGame()->AddStat(48, 1);
+}
+
+/** Counts the time played, also apart for running, vehicles and the costume pickups. */
+void Game::AddTime(float time) {
+    if (world->player->data.unknownE0a || creditsActive)
+        return;
+    AddStat(0, time);
+    Player* player = world->player;
+    if (player->data.unknownE0e) {
+        AddStat(3, time);
+        AddStat(4, time);
+    }
+    if (player->data.pickupCount > 0.0f) {
+        AddStat(5, time);
+        AddStat(6, time);
+    }
+    /* ORIGINAL BEHAVIOR: the statistics of the pickups overlap; DumpPickup shows that each has two of its own. */
+    for (int i = 0; i < 4; i++)
+        if (player->data.pickupTime[i] > 0.0f) {
+            AddStat(7 + i, time);
+            AddStat(8 + i, time);
+        }
+    AddStat(1, time);
+    AddStat(2, time);
+    PlayerState* state = AppMain::GetPlayerState();
+    if (state->TotalStatFloat(1) >= 3600.0f && !(state->flags & FLAG_PLAYED_AN_HOUR)) {
+        state->flags |= FLAG_PLAYED_AN_HOUR;
+        state->dirty = true;
+        state->SaveState();
+    }
+}

@@ -33,6 +33,7 @@ struct MissionState {
 /** Bits of PlayerState::purchases, named after the AppMain::Owns... functions that test them. */
 enum PurchaseFlag {
     PURCHASE_MORE_GOODIES = 1 << 0,
+    PURCHASE_INITIAL_STICKER = 1 << 1,  /**< not a purchase; see AppMain::SetInitialStickerOn */
     PURCHASE_FREE_BOOSTS = 1 << 2,
     PURCHASE_AUTO_SHIELD = 1 << 3,
     PURCHASE_SANTA_COSTUME = 1 << 10
@@ -48,6 +49,7 @@ enum ProgressFlag {
 
 /** Bits of PlayerState::flags. */
 enum PlayerFlag {
+    FLAG_PLAYED_AN_HOUR = 1 << 2,
     FLAG_COLLECTED_10000_BUBBLES = 1 << 3,
     FLAG_COLLECTED_1000000_BUBBLES = 1 << 4,
     FLAG_RAN_100000 = 1 << 7,
