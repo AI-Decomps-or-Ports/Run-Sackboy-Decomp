@@ -98,3 +98,8 @@ What has been learned about how the original was written and compiled. Add to th
 - **The `inline` keyword** raises the limit for inlining (325 instead of 275); a definition inside the class doesn't. A big
   constructor in a class without the keyword stays a call.
 - **An unused `this`** is still passed (`mov r0, r4`) to weak functions, not to those defined in the same file as strong ones.
+- **A page inside a screen**: `Game` and `FrontEnd` contain the real pages, so page headers include `AppMainBase.h`, never
+  `AppMain.h` or `AppMainInline.h`. What needs `Game` goes into `MenuPagesInline.h`; the `.cpp` includes `AppMainInline.h`.
+- **A default argument of a constructor** (`Boosts(FVec2 position = FVec2(0, 0)) : position(position)`) stores the pair as one
+  vector (`vstr d16`); an initializer with numbers stores two integers.
+- **`i > 1` and `i - 1 > 0`** are not the same to the compiler: the second one keeps the smaller number in a register of its own.
