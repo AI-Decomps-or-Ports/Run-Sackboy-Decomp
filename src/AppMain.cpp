@@ -13,6 +13,7 @@
 #include "PostEffects.h"
 #include "Prefab.h"
 #include "PrimitiveBuffer.h"
+#include "Tether.h"
 #include "Texture.h"
 
 #include <GLES2/gl2.h>
@@ -43,6 +44,7 @@ void ShowSystemGenericIapError();
 int GetScreenWidth();
 int GetScreenHeight();
 int GetDepthTextureIndex();
+void SetPrimaryFramebuffer();
 int IapFindProduct(const char* id);
 const char* IapGetProductPriceString(int product);
 void Close();
@@ -57,13 +59,17 @@ int GetMaxTouch();
 }
 
 namespace AppMain {
-extern Vectormath::Aos::Matrix4 g_worldviewproj, g_projectviewproj, g_world;
+extern Vectormath::Aos::Matrix4 g_worldviewproj, g_world;
 extern PrimitiveBuffer* g_pPrimBufferCopy;
 extern Texture *g_pParticleTex, *g_pHudTex0, *g_pRefractTex, *g_pLoadingBackTex;
 extern float g_nearZ, g_farZ;
 extern FVec3 g_lightdir, g_extrudedir;
 extern Matrix44 g_shadowBias;
 extern u32 g_frameOutCounter;
+
+/* The camera: from the level to the camera, and from there to the screen. The last one is what FrustumClip looks at. */
+Matrix44 g_view, g_viewproj, g_clipviewproj;
+Vectormath::Aos::Matrix4 g_proj, g_projectviewproj;
 
 /* The group of special stickers that the player last found one of, and the one last finished. */
 static int s_latestGroupCollected;
@@ -1368,6 +1374,140 @@ void InitGraphics() {
     PostEffects::Init();
 if (DeviceSupportShadows()) { if (!g_pShadowBuffer) g_pShadowBuffer = new Texture(0x300, 0x300, true, -1, 0, 0, false);}    glBindFramebuffer(GL_FRAMEBUFFER, 0);
     g_pFrameBuffer = 0;
+}
+
+inline void CopyRows(Matrix44& to, const Matrix44& from) {
+    for (int i = 0; i < 4; i++)
+        to.Row(i) = from.Row(i);
+}
+
+/** Everything with depth: the camera, the shadows, the screen's models, the dark edge, the string and the particles. */
+void Render3D(bool renderScreen) {
+    float aspect = GetLogicalWidth() / GetLogicalHeight();
+    g_proj = Vectormath::Aos::Perspective(g_fovY * (3.14159f / 180.0f), aspect, g_nearZ, g_farZ);
+    if (g_bReversed)
+        g_proj.rows[0] = -g_proj.rows[0];
+    /* The camera could be tilted here, but the angle is always 0. */
+    Matrix44 roll = Matrix44::RotationZ(0.0f);
+    g_cameraWobble *= -0.8f;
+    g_eyePos = g_cameraPos + FVec3(0.0f, g_cameraWobble, 0.0f);
+    FVec3 direction = g_eyePos - g_focusPos;
+    g_eyeDir = direction / Length(direction);
+    Matrix44 view;
+    view.LookAt(g_eyePos, g_focusPos, g_cameraUp);
+    CopyRows(g_view, view);
+    g_viewproj = g_view * (roll * (const Matrix44&)g_proj);
+    Matrix44 clip = g_view * (roll * (const Matrix44&)g_proj);
+    CopyRows(g_clipviewproj, clip);
+    CopyRows((Matrix44&)g_projectviewproj, clip);
+    g_reflectAlpha = 1.0f;
+    g_frustumClip.Init(g_clipviewproj);
+    if (g_pGame) {
+        float ambient = g_pGame->config.ambient;
+        g_ambientcol = FVec3(ambient, ambient, ambient);
+        float diffuse = g_pGame->config.diffuse;
+        g_lightcol = FVec3(diffuse, diffuse, diffuse);
+    }
+    float blend = 0.0f;
+    g_paramTable.Set(ParamTable::kViewProj, &g_viewproj);
+    g_paramTable.Set(ParamTable::kLightCol, &g_lightcol);
+    g_paramTable.Set(ParamTable::kAmbientCol, &g_ambientcol);
+    g_paramTable.Set(ParamTable::kCubeMap, g_pCubeMapTex);
+    /* ORIGINAL BEHAVIOR: the table keeps this address after the function has ended. */
+    g_paramTable.Set(ParamTable::kBlend, &blend);
+    g_paramTable.Set(ParamTable::kReflectAlpha, &g_reflectAlpha);
+
+    /* Shadows need a fast device, and are left out at the lowest quality. */
+    if (DeviceSupportShadows() && g_playerState.quality <= 1) {
+        glDisable(GL_CULL_FACE);
+        g_pShadowBuffer->BeginFramebuffer(true);
+        glDisable(GL_BLEND);
+        glDepthMask(GL_TRUE);
+        glEnable(GL_DEPTH_TEST);
+        glEnable(GL_CULL_FACE);
+        glCullFace(GL_BACK);
+        glDepthFunc(GL_LEQUAL);
+        glColorMask(GL_FALSE, GL_FALSE, GL_FALSE, GL_FALSE);
+        SetShadowPass(true);
+        g_pCurrentScreen->RenderFrameShadowBuffer();
+        SetShadowPass(false);
+        glCullFace(g_bReversed ? GL_FRONT : GL_BACK);
+        glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
+        g_pShadowBuffer->EndFramebuffer();
+    }
+
+    Resource::SetPrimaryFramebuffer();
+    glDepthMask(GL_TRUE);
+    glEnable(GL_DEPTH_TEST);
+    glDisable(GL_BLEND);
+    glStencilMask(0xff);
+    glDepthFunc(GL_LEQUAL);
+    glClearColor(1.0f / 255.0f, 0.0f, 0.0f, 1.0f);
+    glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT | GL_STENCIL_BUFFER_BIT);
+    u8 quality = g_playerState.quality;
+    if (renderScreen == true) {
+        if (DeviceSupportShadows() && quality <= 1)
+            EnableShadowMap(true);
+        g_pCurrentScreen->RenderFrame3D();
+        if (DeviceSupportShadows())
+            EnableShadowMap(false);
+    }
+
+    if (quality == 0) {
+        /* At the best quality the edge of the screen gets darker: between a circle that touches the middle of each side and
+           one that is larger. Each step does a tenth of all four sides. */
+        g_pPrimBuffer->SetTexture(0);
+        g_pPrimBuffer->SetBlendMode(PrimitiveBuffer::BLEND_ALPHA);
+        float halfWidth = GetLogicalWidth() * 0.5f;
+        float halfHeight = GetLogicalHeight() * 0.5f;
+        float part = 0.0f;
+        for (int i = 0; i < 10; i++) {
+            float from = (part - 0.5f) * 2.0f;
+            part += 0.1f;
+            float to = (part - 0.5f) * 2.0f;
+            float inner0 = 1.0f / sqrtf(from * from + 1.0f);
+            float inner1 = 1.0f / sqrtf(to * to + 1.0f);
+            float outer0 = inner0 * 1.7f;
+            float outer1 = inner1 * 1.7f;
+            g_pPrimBuffer->AddQuad(FVec2(halfWidth + halfWidth * (from * outer0), halfHeight + halfHeight * outer0),
+                                   FVec2(halfWidth + halfWidth * (to * outer1), halfHeight + halfHeight * outer1),
+                                   FVec2(halfWidth + halfWidth * (to * inner1), halfHeight + halfHeight * inner1),
+                                   FVec2(halfWidth + halfWidth * (from * inner0), halfHeight + halfHeight * inner0),
+                                   0xff000000, 0xff000000, 0, 0);
+            g_pPrimBuffer->AddQuad(FVec2(halfWidth + halfWidth * (from * outer0), halfHeight - halfHeight * outer0),
+                                   FVec2(halfWidth + halfWidth * (to * outer1), halfHeight - halfHeight * outer1),
+                                   FVec2(halfWidth + halfWidth * (to * inner1), halfHeight - halfHeight * inner1),
+                                   FVec2(halfWidth + halfWidth * (from * inner0), halfHeight - halfHeight * inner0),
+                                   0xff000000, 0xff000000, 0, 0);
+            g_pPrimBuffer->AddQuad(FVec2(halfWidth - halfWidth * outer0, halfHeight - halfHeight * (from * outer0)),
+                                   FVec2(halfWidth - halfWidth * outer1, halfHeight - halfHeight * (to * outer1)),
+                                   FVec2(halfWidth - halfWidth * inner1, halfHeight - halfHeight * (to * inner1)),
+                                   FVec2(halfWidth - halfWidth * inner0, halfHeight - halfHeight * (from * inner0)),
+                                   0xff000000, 0xff000000, 0, 0);
+            g_pPrimBuffer->AddQuad(FVec2(halfWidth + halfWidth * outer0, halfHeight - halfHeight * (from * outer0)),
+                                   FVec2(halfWidth + halfWidth * outer1, halfHeight - halfHeight * (to * outer1)),
+                                   FVec2(halfWidth + halfWidth * inner1, halfHeight - halfHeight * (to * inner1)),
+                                   FVec2(halfWidth + halfWidth * inner0, halfHeight - halfHeight * (from * inner0)),
+                                   0xff000000, 0xff000000, 0, 0);
+        }
+    }
+    if (renderScreen == true)
+        g_pCurrentScreen->RenderFramePostCopy3D();
+
+    if (g_pTether) {
+        SetModelMatrix(Matrix44::Identity(), 1.0f);
+        g_pTether->Update(1.0f / 60.0f);
+        if (g_pPoppit->shown > 0.0f)
+            g_pTether->Render(g_pTetherTex);
+    }
+    glDepthMask(GL_FALSE);
+    glEnable(GL_DEPTH_TEST);
+    SetModelMatrix(Matrix44::Identity(), 1.0f);
+    if (g_pCurrentScreen && g_pCurrentScreen == g_pGame && g_pGame->paused)
+        g_pParticle->Update(0.0f, g_view, 0.0f);
+    else
+        g_pParticle->Update(g_frameDeltaTime, g_view, g_particleScrollX);
+    g_pParticle->Render();
 }
 
 /** What lies over the level: the glow, the white flash, the panel of the shop and the screen's own pictures. */
