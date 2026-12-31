@@ -17,7 +17,7 @@ namespace AsyncFile { int Request(const char* path, Priority priority); }
 
 class Texture {
 public:
-    bool pending;            /* 0x0: the file is still being loaded */
+    volatile bool pending;   /* 0x0: the file is still being loaded. The code of the constructor shows the volatile. */
     int file;                /* 0x4, for AsyncFile */
     Texture* prevPending;    /* 0x8 */
     Texture* nextPending;    /* 0xc */
@@ -301,7 +301,7 @@ bool OpenPak(const char* mainName, const char* patchName) {
 }
 
 bool ClosePak() {
-    if (!g_pArchiveFile[0] || !g_pArchive[0])
+    if (!g_pArchive[0] || !g_pArchiveFile[0])
         return false;
     for (u32 i = 0; i < g_archiveCount; i++) {
         g_pArchiveFile[i]->Close();
@@ -422,13 +422,15 @@ Program* LoadProgram(const char* vertexName, const char* fragmentName, bool es3)
     char* vertexSource = LoadFile(vertexName, "vsh");
     char* fragmentSource = LoadFile(fragmentName, "fsh");
     Program* program = new Program();
-    if (!program->Init(vertexSource, fragmentSource, es3)) {
-        delete program;
-        program = 0;
+    if (program->Init(vertexSource, fragmentSource, es3)) {
+        delete[] vertexSource;
+        delete[] fragmentSource;
+        return program;
     }
+    delete program;
     delete[] vertexSource;
     delete[] fragmentSource;
-    return program;
+    return 0;
 }
 
 Texture* InitTexture(const void* data, u32 size, const char* name, bool cubeMap, const void* atlas, u32 atlasSize,
@@ -441,7 +443,7 @@ Texture* LoadTexture(const char* name, bool inBackground, bool unused) {
         return new Texture(RequestFile(name, GetTextureExt(), AsyncFile::PRIORITY_1));
     u32 size = 0;
     char* data = LoadFile(name, GetTextureExt(), size);
-    Texture* texture = new Texture(data, size, false, 0, 0, name, unused);
+    Texture* texture = InitTexture(data, size, name, false, 0, 0, unused);
     delete[] data;
     return texture;
 }
@@ -452,7 +454,7 @@ Texture* LoadAtlas(const char* name) {
     u32 size = 0;
     char* atlas = LoadFile(name, "atlas", atlasSize);
     char* data = LoadFile(name, GetTextureExt(), size);
-    Texture* texture = new Texture(data, size, false, atlas, atlasSize, name, false);
+    Texture* texture = InitTexture(data, size, name, false, atlas, atlasSize, false);
     delete[] data;
     return texture;
 }
@@ -460,7 +462,7 @@ Texture* LoadAtlas(const char* name) {
 Texture* LoadCubeMap(const char* name) {
     u32 size = 0;
     char* data = LoadFile(name, GetTextureExt(), size);
-    Texture* texture = new Texture(data, size, true, 0, 0, name, false);
+    Texture* texture = InitTexture(data, size, name, true, 0, 0, false);
     delete[] data;
     return texture;
 }
@@ -536,8 +538,8 @@ void OnTouchMoved(u32 touch, float x, float y) {
     if (slot == -1)
         return;
     if (!g_bTouchHold[slot]) {
-        g_bTouchMoved[slot] = true;
         g_bTouchDrag[slot] = true;
+        g_bTouchMoved[slot] = true;
         g_touchDragDelta[slot].x = x - g_touchPosition[slot].x;
         g_touchDragDelta[slot].y = y - g_touchPosition[slot].y;
         g_touchPosition[slot].x = x;
@@ -674,11 +676,11 @@ void GetStringMetrics(const char* font, const char* text, int fontSize, int alig
 
 /** Asks the PlayStation server for a voucher for one of the other LittleBigPlanet games. */
 bool NetRequestVoucherBegin(const char* text1, const char* text2) {
+    char url[256];
     VoucherServiceURL::VoucherServiceURLParams params;
     params.region = droid_GetRegion();
     params.text2 = text2;
     params.text1 = text1;
-    char url[256];
     if (VoucherServiceURL::GetURLFromRegion(params, url) == true)
         droid_VoucherRedeem(url, g_pCompanionAppCertData, g_uCompanionAppCertDataSize);
     return true;

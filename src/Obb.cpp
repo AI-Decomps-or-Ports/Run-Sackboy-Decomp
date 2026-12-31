@@ -8,8 +8,6 @@ struct ObbFile {
     FILE* file;
     int unknown4;   /* 0x4 and 0x8 are always 0; probably for data inside the APK */
     int unknown8;
-
-    ObbFile() : file(0), unknown4(0) {}
 };
 
 extern "C" {
@@ -19,7 +17,8 @@ void* Obb_OpenFile(const char* path) {
     FILE* file = fopen(name, "rb");
     if (!file)
         return 0;
-    ObbFile* obb = new ObbFile();
+    ObbFile* obb = new ObbFile;
+    memset(obb, 0, 8);
     obb->file = file;
     obb->unknown4 = 0;
     obb->unknown8 = 0;

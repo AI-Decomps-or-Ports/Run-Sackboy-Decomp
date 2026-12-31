@@ -87,7 +87,7 @@ extern bool g_bHaveOpenGLES3;
 namespace Resource {
 extern char g_saveDataPath[256], g_saveDataID[256], g_deviceID[256], g_searchPath[];
 extern int g_fontRegion, g_gameRegion, g_currentLocale, g_deviceVariant, g_width, g_height;
-extern int g_archiveCount;
+extern u32 g_archiveCount;
 extern u32 g_touchID[5], g_touchFramesSinceBegan[5];
 extern bool g_bTouchTap[5], g_bTouchDrag[5], g_bTouchHold[5], g_bTouchMoved[5], g_render3d;
 extern FVec2 g_touchStartPosition[5], g_touchPosition[5], g_touchEndPosition[5], g_touchDragDelta[5];
