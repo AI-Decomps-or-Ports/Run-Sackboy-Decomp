@@ -66,6 +66,13 @@ enum MenuColour {
 };
 static inline const u32& Colour(MenuColour colour) { return g_menuColours.values[colour]; }
 
+/** Colours a button by whether its page has it pressed. */
+static inline void SetButtonColour(Page* page, Widget* const& button, u32 textColour, u32 mask = 0xffffffff) {
+    u32 colour = button == page->pressedWidget ? Colour(COLOUR_PINK) : Colour(COLOUR_BLUE);
+    memcpy(&button->textColour, &textColour, sizeof(textColour));
+    button->colour = colour & mask;
+}
+
 }
 
 namespace AppMain {

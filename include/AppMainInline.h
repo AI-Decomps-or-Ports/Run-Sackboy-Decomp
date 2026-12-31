@@ -1,6 +1,7 @@
 #pragma once
 #include "AppMain.h"
 #include "Analytics.h"
+#include "Screen.h"
 
 class Texture;
 namespace Menu { struct Poppit; }
@@ -47,6 +48,47 @@ extern Texture* g_pLoadingTex;
 inline Menu::Poppit* GetPoppit() { return (Menu::Poppit*)g_pPoppit; }
 
 inline Player* GetPlayer() { return g_pGame && g_pGame->world ? g_pGame->world->player : 0; }
+
+/** Takes bubbles away, but never more than the player has. */
+inline void SpendBubbles(u32 amount) {
+    if (g_playerState.bubbles < amount)
+        amount = g_playerState.bubbles;
+    g_playerState.bubbles -= amount;
+    g_playerState.bubblesSpent += amount;
+    if (g_playerState.runStats[STAT_BUBBLES_SPENT] >= 0)
+        g_playerState.runStats[STAT_BUBBLES_SPENT] += amount;
+    if (g_playerState.stats[STAT_BUBBLES_SPENT] >= 0) {
+        g_playerState.stats[STAT_BUBBLES_SPENT] += amount;
+        g_playerState.dirty = true;
+    }
+    g_playerState.AddMissionStat(STAT_BUBBLES_SPENT, amount);
+    g_playerState.dirty = true;
+}
+
+/** ORIGINAL BEHAVIOR: bought bubbles do not count for missions, unlike collected ones (PlayerState::AddBubbles). */
+inline void AddBoughtBubbles(u32 amount) {
+    g_playerState.bubbles += amount;
+    g_playerState.bubblesCollected += amount;
+    if (g_playerState.stats[STAT_BUBBLES_COLLECTED] >= 0)
+        g_playerState.stats[STAT_BUBBLES_COLLECTED] += amount;
+    if (g_playerState.bubblesCollected >= 1000000) {
+        if (!(g_playerState.flags & FLAG_COLLECTED_1000000_BUBBLES)) {
+            g_playerState.flags |= FLAG_COLLECTED_1000000_BUBBLES;
+            g_playerState.dirty = true;
+            g_playerState.SaveState();
+        }
+    }
+    if (g_playerState.bubblesCollected >= 10000) {
+        if (!(g_playerState.flags & FLAG_COLLECTED_10000_BUBBLES)) {
+            g_playerState.flags |= FLAG_COLLECTED_10000_BUBBLES;
+            g_playerState.dirty = true;
+            g_playerState.SaveState();
+        }
+    }
+}
+
+void ExplicitAwardPurchase(const char* productId);
+void RestoreProduct(const char* productId);
 
 /* Tell the main menu what Sackboy has to show. */
 inline void TriggerCostumeNewBody() {
