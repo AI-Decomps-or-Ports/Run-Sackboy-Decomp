@@ -177,9 +177,6 @@ public:
     void Render(const Matrix44& matrix, const FVec3& position, float, float, float, float);
 };
 
-namespace GameConfig {
-void ProcessSerialiseObject(SerialiseObject* object, u32 kind);
-}
 
 namespace Menu {
 enum InGameTutorialState { TUTORIAL_STATE_0 };
