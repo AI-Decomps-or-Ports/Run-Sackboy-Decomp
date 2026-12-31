@@ -84,6 +84,8 @@ bool IsInternetAvailableAndroid();
 
 extern bool g_bHaveOpenGLES3;
 
+class AudioEffect;
+
 namespace Resource {
 extern char g_saveDataPath[256], g_saveDataID[256], g_deviceID[256], g_searchPath[];
 extern int g_fontRegion, g_gameRegion, g_currentLocale, g_deviceVariant, g_width, g_height;
@@ -102,6 +104,7 @@ extern LineInfo g_tempLineInfo[10];
 extern int g_formatLineCount, g_formatLineHeight, g_formatBoundWidth, g_formatBoundHeight;
 
 bool ClosePak();
+AudioEffect* LoadAudioEffect(const char* name);
 char* LoadFile(const char* name, const char* extension);
 char* LoadFile(const char* name, const char* extension, u32& outSize);
 int GetLocale();

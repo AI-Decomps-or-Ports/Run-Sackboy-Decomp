@@ -8,6 +8,7 @@
 #include "Android.h"
 #include "AsyncFile.h"
 #include "Audio.h"
+#include "CopyText.h"
 #include "Pak.h"
 
 // Parts of other modules that are used here. Their own headers describe them in full.
@@ -91,9 +92,6 @@ struct VoucherServiceURL {
 namespace Resource {
 extern Pak::Archive* g_pArchive[2];
 extern Pak::File* g_pArchiveFile[2];
-
-/** Copies a text with its closing zero. */
-static inline void CopyText(char* out, const char* text) { memcpy(out, text, strlen(text) + 1); }
 
 void SetSaveDir(const char* path) {
     memset(g_saveDataPath, 0, sizeof(g_saveDataPath));
