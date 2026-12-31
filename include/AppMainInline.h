@@ -1,11 +1,13 @@
 #pragma once
 #include "AppMain.h"
 #include "Analytics.h"
+#include "GameConfig.h"
 #include "Screen.h"
 
 class Texture;
+class AudioSource;
 namespace Menu { struct Poppit; }
-namespace GameConfig { const char* GetAnalyticsReportCode(); }
+
 
 /** The original compiled the menu pages together with AppMain.cpp, so small AppMain functions are inlined in them. These
     are the same functions, for the page files. */
@@ -28,6 +30,14 @@ bool IapPurchaseCancelled();
 void IapResetPurchase();
 const char* IapGetLastProduct();
 bool IsInternetAvailable();
+bool FacebookHasConnection();
+void FacebookLogin(bool unknown);
+void FacebookLogout();
+int IapGetRestorePurchaseState();
+void OpenURL(const char* url);
+bool TouchGetActive(int touch);
+bool TouchIsRear(int touch);
+FVec2 TouchGetPosition(int touch);
 bool IapAvailable();
 bool IapProductDataAvailable();
 void ShowSystemNoInternet();
@@ -38,7 +48,7 @@ void ShowSystemGenericIapError();
 const char* GetLoc(int stringId, int locale);
 int FindLocale(const char* code, bool unknown1, bool unknown2);
 
-namespace AudioFX { void Play(ID sound, float volume, float pitch, bool loop, bool unknown); }
+namespace AudioFX { AudioSource* Play(ID sound, float volume, float pitch, bool loop, bool unknown); }
 
 namespace AppMain {
 extern bool g_bInitialised, g_bLoaded, g_bHaveEntered, g_bScreenChangeRequested;
@@ -141,6 +151,50 @@ inline void SetCustomScreenActive(bool active) {
         g_pFrontEnd->customScreenActive = active;
 }
 
+inline UpdateHandlerId GetUpdateHandler() {
+    if (g_pCurrentScreen == g_pGame)
+        return HANDLER_GAME;
+    if (g_pCurrentScreen == (Screen*)g_pStickerBook)
+        return HANDLER_STICKER_BOOK;
+    return HANDLER_FRONT_END;
+}
+/** ORIGINAL BEHAVIOR: in the main menu the volume is set twice, and the second, louder one stays. */
+inline void SetMusicVolume(float volume) {
+    g_musicVolume = volume;
+    if (GetUpdateHandler() == HANDLER_FRONT_END)
+        AudioSetMusicVolume(volume * 0.25f);
+    if (GetUpdateHandler() == HANDLER_STICKER_BOOK)
+        AudioSetMusicVolume(g_musicVolume * 0.25f);
+    else
+        AudioSetMusicVolume(g_musicVolume * 0.75f);
+}
+inline void FacebookLogout() {
+    if (g_pCurrentScreen && g_pCurrentScreen == g_pGame && g_pGame->world)
+        g_pGame->world->FacebookLogout();
+}
+
+FVec2 TouchGetDragDelta(bool allowRear);
+/** Whether a finger is inside a rectangle. */
+inline bool TouchTestRect(const FVec2& position, const FVec2& size, FVec2* outPosition, bool allowRear) {
+    FVec2 low = position;
+    FVec2 high = position + size;
+    low.x *= g_resolutionScalarRecip;
+    low.y *= g_resolutionScalarRecip;
+    high.x *= g_resolutionScalarRecip;
+    high.y *= g_resolutionScalarRecip;
+    for (int i = 0; i < 5; i++) {
+        if (Resource::TouchGetActive(i) == true && (Resource::TouchIsRear(i) != true || allowRear == true)) {
+            FVec2 touch = Resource::TouchGetPosition(i);
+            if (touch.x >= low.x && touch.y >= low.y && touch.x < high.x && touch.y < high.y) {
+                if (outPosition)
+                    *outPosition = touch * g_resolutionScalar;
+                return true;
+            }
+        }
+    }
+    return false;
+}
+
 /** Every few purchases in the shop, an advert may be shown. */
 inline void IncrementShopPurchaseForAdvertCheck() {
     Game* game = g_pGame;
@@ -172,7 +226,7 @@ inline void StopAudio() { AudioManager::g_audioManager.Stop(); }
 /** Leaves for another screen; takes the pointer itself because it is read late. */
 template <class T> inline void RequestScreen(T* const& screen) {
     StartTransition();
-    g_pPendingScreen = screen;
+    g_pPendingScreen = (Screen*)screen;
     g_bScreenChangeRequested = true;
 }
 

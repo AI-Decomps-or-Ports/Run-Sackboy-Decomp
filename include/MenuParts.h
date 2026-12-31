@@ -43,7 +43,10 @@ namespace Menu {
 /** Colours (ABGR) and other values that the pages use. In the original these are separate static variables of AppMain.cpp,
     filled at start-up, which the compiler put into one block; the names are not in the library. */
 struct MenuColours {
-    u32 values[38];              /* 0x0, see MenuColour */
+    u32 values[19];              /* 0x0, see MenuColour */
+    int latestGroupCollected;    /* 0x4c: group of the special sticker that was found last */
+    int latestGroupCompleted;    /* 0x50 */
+    u32 values54[17];            /* 0x54 */
     int loadingFrame;            /* 0x98, of the spinning loading picture */
     FVec4 tether;                /* 0x9c */
     UNKNOWN(0xac, 0xf0);
@@ -95,7 +98,10 @@ enum MenuColour {
     COLOUR_BLUE,                 /* a button */
     COLOUR_PINK,                 /* a button that is being pressed */
     COLOUR_SPECIAL = 2,          /* the buttons that skip a mission and take a reward */
-    COLOUR_OFFER = 6             /* texts of a sale */
+    COLOUR_OFFER = 6,            /* texts of a sale */
+    COLOUR_ON = 9,               /* options that are on */
+    COLOUR_HALF = 10,
+    COLOUR_OFF = 11
 };
 static inline const u32& Colour(MenuColour colour) { return g_menuColours.values[colour]; }
 
