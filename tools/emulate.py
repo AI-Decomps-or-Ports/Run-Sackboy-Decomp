@@ -9,7 +9,7 @@ often numbers that the function compares with, so that many branches are taken.
   `7c=h-1` two bytes. `dd4>90=0.0` goes through a pointer, `AppMain::GetGame>28=b0` starts from what a function returns.
   `arg3=0.0|x` is the fourth word of the arguments (`this` is the first), `@a300004=1` an address.
   `World::CollideVertical()=1.0|x` is what a function returns, `World::CollideVertical#4=0|43` what it writes to its argument 4,
-  and `#4+8` 8 bytes behind that.
+  and `#4+8` 8 bytes behind that; VCALL#1+8 does it for calls through a table of virtual functions.
 --one SEED --all: one run with every call printed. --havoc 15: calls change 15% of the memory. --limit: basic blocks per run.
 --strings runs the functions of std::string for real, --through REGEX others.
 --cover FILE adds up the code seen by several tests. --replay FILE.pkl runs the failures of the last test again, --nth one of them,
@@ -53,7 +53,9 @@ SPACES = {"AppMain", "Resource", "Hud", "AudioFX", "Pak", "VeryRandom", "Shaders
 for f in glob.glob("include/*.h") + glob.glob("src/*.cpp"):
     t = open(f).read()
     t = re.sub(r"//[^\n]*|/\*.*?\*/", "", t, flags=re.S)
+    scopes = []
     for m in re.finditer(r"^(?:struct|class|namespace)\s+(\w+)[^;{]*\{", t, re.M):
+        scopes.append((m.start(), m[1]))
         if not m[0].startswith("namespace"):
             CLASSES.add(m[1])
     for m in re.finditer(
@@ -69,7 +71,16 @@ for f in glob.glob("include/*.h") + glob.glob("src/*.cpp"):
         if not (ty == "const"):
             RET.setdefault(short, set()).add(r)
         if "static" in q:
-            STATIC.add(short)
+            STATIC.add(
+                (
+                    (
+                        name.split("::")[-2]
+                        if "::" in name
+                        else next((c for a, c in reversed(scopes) if a < m.start()), "")
+                    ),
+                    short,
+                )
+            )
 SRET = {"FVec2": 2, "FVec3": 3, "FVec4": 4, "Matrix44": 16, "Matrix4": 16, "AABB": 6}
 
 
@@ -127,7 +138,11 @@ def params(d):
 
 def ismethod(d):
     q = d.split("(")[0].split("::")
-    return len(q) > 1 and q[-2].split("<")[0] in (CLASSES - SPACES) | {"basic_string", "string"} and q[-1] not in STATIC
+    return (
+        len(q) > 1
+        and q[-2].split("<")[0] in (CLASSES - SPACES) | {"basic_string", "string"}
+        and (q[-2].split("<")[0], q[-1]) not in STATIC
+    )
 
 
 POINTEE = {
@@ -968,7 +983,26 @@ class Side:
                 s.call(nm)
             else:
                 s.nc["v"] = s.nc.get("v", 0) + 1
-                s.log.append(("VCALL", hex(a), s.canon(u.reg_read(UC_ARM_REG_R0), 16), s.flush()))
+                # how many arguments it has is not known, so a register that holds something left over can be a false alarm
+                va = [u.reg_read(RB["r%d" % r]) for r in range(4)]
+                s.log.append(
+                    (
+                        "VCALL",
+                        hex(a),
+                        s.canon(va[0], 16),
+                        tuple("left over" if x >> 16 == 0xDEAD else s.canon(x, 4) for x in va[1:]),
+                        s.flush(),
+                    )
+                )
+                for path, _ in SETS:
+                    m = re.match(r"VCALL#(\d)\+(\w+)$", path)
+                    q = wanted(s.w, path, s.nc["v"]) if m else None
+                    if q is not None:
+                        x = (va[int(m[1])] + int(m[2], 16)) & 0xFFFFFFFF
+                        s.touch(x, 4)
+                        s.mat(x, 4, None)
+                        u.mem_write(x, struct.pack("<I", q))
+                        s.mark(x, 4)
                 u.reg_write(UC_ARM_REG_R0, s.w.get(H("v", a, s.nc["v"]), "int"))
                 for r in (1, 2, 3):
                     u.reg_write(RB["r%d" % r], 0xDEAD0000 + r)
