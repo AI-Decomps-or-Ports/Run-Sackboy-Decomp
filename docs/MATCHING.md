@@ -67,6 +67,13 @@ What has been learned about how the original was written and compiled. Add to th
   both orders of `&&`.
 - **`else if` chains** often come out with the blocks in reverse order. `cmp #4; cmpne #3` means two cases of a `switch` that
   hold the same code twice. The order of `case` blocks decides the order of the literal pool and which tails are merged.
+  Copies of the same clean-up code in several `case`s are kept as a jump table, shared labels become a bit test.
+- **`items[i + N].x` every time or `Item& item = items[i + N]`** changes the size of a loop: the compiler keeps a pointer
+  for the reference and works out the address again for the other form.
+- **The order of the operands of `&`** decides which one is loaded first, also when one of them is a call.
+- **A default value before an `if`** and a value set only in the `else` part give different registers and moves.
+- **A function that doesn't match can hide a real mistake.** Compare the constants, member offsets and calls of both sides
+  before calling a difference harmless: two wrong positions in the costume shop were found that way.
 - **Loops that are unrolled completely** are visible: the temporaries of all rounds share one place on the stack, and
   addresses such as `this + 0xb14` are worked out anew instead of being kept. Four calls in a row may be a loop.
 - **A pointer kept in a register** over several statements is a local `Widget* w`; a pointer loaded each time is
@@ -98,3 +105,9 @@ What has been learned about how the original was written and compiled. Add to th
 - **The `inline` keyword** raises the limit for inlining (325 instead of 275); a definition inside the class doesn't. A big
   constructor in a class without the keyword stays a call.
 - **An unused `this`** is still passed (`mov r0, r4`) to weak functions, not to those defined in the same file as strong ones.
+
+## Left out on purpose
+
+`Java_com_playstation_companionutil_CompanionUtilTokenUtil_sceConvert` (0x1c5ec0) and `..._sceInvert` (0x1c60d4) are not part of
+this project. They belong to Sony's library for the companion login, not to the game, and contain a secret key of that login.
+Writing them down would publish the key. Nothing in the library calls them; only Java could. Please don't add them.
