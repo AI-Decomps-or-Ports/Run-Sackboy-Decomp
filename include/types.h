@@ -1,6 +1,7 @@
 #pragma once
 #include <arm_neon.h>
 #include <math.h>
+#include <string.h>
 
 typedef unsigned char u8;
 typedef unsigned short u16;
@@ -119,12 +120,22 @@ struct Matrix44 {
         return r;
     }
 };
+/** Multiplies the row vector by the matrix. ORIGINAL BEHAVIOR: takes the numbers of the vector out through memory. */
+inline float32x4_t TransformRow(const float32x4_t& vector, const float32x4_t (&matrix)[4]) {
+    const float* numbers = (const float*)&vector;
+    return vaddq_f32(vaddq_f32(vaddq_f32(vmulq_n_f32(matrix[0], numbers[0]), vmulq_n_f32(matrix[1], numbers[1])),
+                               vmulq_n_f32(matrix[2], numbers[2])),
+                     vmulq_n_f32(matrix[3], numbers[3]));
+}
 inline Matrix44 operator*(const Matrix44& a, const Matrix44& b) {
-    Matrix44 r;
+    /* Copies, because Matrix44 has less alignment than the vector instructions want. */
+    float32x4_t first[4], second[4], product[4];
+    memcpy(first, &a, sizeof(first));
+    memcpy(second, &b, sizeof(second));
     for (int i = 0; i < 4; i++)
-        r.row[i] = vaddq_f32(vaddq_f32(vaddq_f32(vmulq_n_f32(b.row[0], a.m[i][0]), vmulq_n_f32(b.row[1], a.m[i][1])),
-                                       vmulq_n_f32(b.row[2], a.m[i][2])),
-                             vmulq_n_f32(b.row[3], a.m[i][3]));
+        product[i] = TransformRow(first[i], second);
+    Matrix44 r;
+    memcpy(&r, product, sizeof(r));
     return r;
 }
 
