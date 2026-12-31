@@ -11,10 +11,6 @@
  * can be compared with the original one; it has no other effect. */
 #define EMIT __attribute__((used))
 
-/* MATCHING AID (not original code): the original calls StringCrc32 everywhere, but this compiler would copy it into its
- * callers. Why the original doesn't is not known yet. */
-#define NOINLINE __attribute__((noinline))
-
 extern "C" {
 void* Obb_OpenFile(const char* path);
 void Obb_CloseFile(void* file);
@@ -69,7 +65,7 @@ static EMIT u32 GetRand(MersenneState& state) {
 
 /** Hash of a file name: lower case, with '/' for '\'.
  *  ORIGINAL BEHAVIOR: the table is built with signed shifts, so this is not the standard CRC-32. */
-static EMIT NOINLINE u32 StringCrc32(const u8* text) {
+static EMIT u32 StringCrc32(const u8* text) {
     static int table[256];
     if (table[1] == 0) {
         for (int i = 0; i < 256; i++) {
