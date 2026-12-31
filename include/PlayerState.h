@@ -44,7 +44,7 @@ enum PlayerStat {
     STATE_STAT_COUNT = 13        /**< numbered -1, -2, ...: these describe the moment, for example the costume worn */
 };
 
-enum { COSTUME_COUNT = 13, COSTUME_PART_COUNT = 3 };
+enum { COSTUME_COUNT = 13 };
 
 /** Everything that is remembered about the player. The first SAVED_SIZE bytes are the save game. */
 struct PlayerState {
@@ -54,7 +54,7 @@ struct PlayerState {
     u32 purchases;               /* 0x4, PurchaseFlag bits */
     u8 season;                   /* 0x8: 0 none, 1 Christmas (it snows), 2 Valentine */
     UNKNOWN(0x9, 0xc);
-    char keptOnReset[0x10];      /* 0xc: survives starting a new game, so probably settings */
+    struct Settings { char bytes[0x10]; } settings;  /* 0xc: survives starting a new game */
     u32 bubbles;                 /* 0x1c: the balance */
     u32 bubblesSpent;            /* 0x20 */
     u32 bubblesCollected;        /* 0x24: the lifetime total */
@@ -77,7 +77,7 @@ struct PlayerState {
     u32 hearts;                  /* 0x434: Save-Me Hearts */
     int skipCount;               /* 0x438: missions skipped for bubbles, probably */
     UNKNOWN(0x43c, 0x440);
-    u8 costumeWorn[COSTUME_PART_COUNT];  /* 0x440 */
+    u8 costumeWorn[3];          /* 0x440 */
     UNKNOWN(0x443, 0x444);
     u8 costumeOwned[COSTUME_COUNT];      /* 0x444: a bit for each part */
     UNKNOWN(0x451, 0x484);
@@ -97,6 +97,11 @@ struct PlayerState {
     int runStats[STAT_COUNT];    /* 0xed4: the same statistics for this run */
     int runStateStats[STATE_STAT_COUNT];  /* 0x106c */
     bool dirty;                  /* 0x10a0: something changed and has to be saved */
+
+    bool HasSticker(int sticker) const {
+        int word = sticker >> 5;
+        return (stickers[word] & (1 << (sticker - (word << 5)))) != 0;
+    }
 
     void Reset();
     bool LoadState();

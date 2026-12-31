@@ -128,6 +128,7 @@ void TutorialTrigger() { g_pGame->world->TutorialTrigger(); }
 void ResetTutorialTrigger() { g_pGame->world->ResetTutorialTrigger(); }
 int GetTutorialStage() { return g_pGame->world->tutorialStage; }
 void SetCreditsActive(bool active) { g_pGame->creditsActive = active; }
+bool GetTutorialActive() { return g_pGame->world->tutorialActive & !GetCreditsActive(); }
 bool GetCreditsActive() { return g_pGame->creditsActive; }
 void SetTutorialDashAllowed(bool allowed) { g_pGame->world->SetTutorialDashAllowed(allowed); }
 bool GetTutorialDashAllowed() { return g_pGame->world->GetTutorialDashAllowed(); }

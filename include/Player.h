@@ -28,7 +28,15 @@ struct CostumeData {
     int unknown664;          /* 0x664, starts at -1 */
     int request;             /* 0x668: AsyncFile request, or -1 */
 
-    CostumeData() : model(0), unknown660(0), unknown664(-1), request(-1) {}
+    CostumeData() { Clear(); }
+
+    void Clear() {
+        model = 0;
+        anim = AnimData();
+        unknown660 = 0;
+        unknown664 = -1;
+        request = -1;
+    }
 };
 
 /** Sackboy in the run, with everything he can wear, and the Negativitron behind him. */
@@ -80,10 +88,12 @@ public:
         bool stuck;                  /* 0xe24: holds on to a sticky prop */
         bool unknownE25;             /* 0xe25 */
         bool unknownE26;             /* 0xe26 */
+        UNKNOWN(0xe27, 0xe2c);
         Prop* standingOn;            /* 0xe2c, probably */
         bool unknownE30;             /* 0xe30: the level stands still while set */
         float unknownE34;            /* 0xe34 */
         bool usedContinue;           /* 0xe38 */
+        UNKNOWN(0xe39, 0xe40);
         int deathTicks;              /* 0xe40, probably: above 0 while dying */
         UNKNOWN(0xe44, 0xe78);
         float shieldFlash;           /* 0xe78, probably */
@@ -101,18 +111,21 @@ public:
         FVec2 position;              /* 0x1144 */
         FVec2 velocity;              /* 0x114c, per frame */
         GenericModel* negativitronModel;  /* 0x1154 */
-        FVec3 negativitronPosition;  /* 0x1158 */
+        float negativitronSpeed;     /* 0x1158 */
+        UNKNOWN(0x115c, 0x1160);
+        float negativitronX;         /* 0x1160: from Sackboy */
         UNKNOWN(0x1164, 0x1168);
         float negativitronAudioTime; /* 0x1168: seconds since it last could roar */
-        float negativitronSpeed;     /* 0x116c, probably */
+        float negativitronGooTime;   /* 0x116c: seconds in goo before he speeds up */
         UNKNOWN(0x1170, 0x1174);
         AnimData negativitronData;   /* 0x1174 */
         UNKNOWN(0x17d0, 0x17e0);
         int negativitronState;       /* 0x17e0, NegativitronState */
-        AudioHandle negativitronVoice;    /* 0x17e4 */
+        AudioSource* negativitronVoice;   /* 0x17e4: only ours while its playId is negativitronVoiceId */
+        u32 negativitronVoiceId;          /* 0x17e8 */
         AudioSource* negativitronLoop;    /* 0x17ec */
         float unknown17f0;
-        int unknown17f4;
+        bool unknown17f4;
         float unknown17f8;
         int sparksBone;              /* 0x17fc: "trSkel_body_sparksR" */
 
@@ -136,8 +149,8 @@ public:
     void RenderShadow();
 
     void AdvanceAnimation(float deltaTime);
-    void SetTargetClip(int clip, bool keepIfSame);
-    void SetTargetClipSync(int clip, bool keepIfSame);
+    void SetTargetClip(int clip, bool restart);
+    void SetTargetClipSync(int clip, bool restart);
 
     // The costume
     void RefreshCostume(bool async);

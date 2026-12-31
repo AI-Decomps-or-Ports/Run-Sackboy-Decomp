@@ -12,7 +12,7 @@ public:
 
 class PrimitiveBuffer {
 public:
-    enum BlendMode { BLEND_MODE_0, BLEND_ALPHA = 2, BLEND_ADDITIVE = 6 };
+    enum BlendMode { BLEND_MODE_0, BLEND_ALPHA = 2, BLEND_LIGHT = 5, BLEND_ADDITIVE = 6 };
 
     static void PrintExtent(FVec2* outExtent, FreeTypeFont* font, int fontSize, const char* text);
     void SetBlendMode(BlendMode mode);
@@ -24,4 +24,7 @@ enum Image { IMAGE_NONE = 0 };
 
 int GetImageWidth(Image image);
 int GetImageHeight(Image image);
+void AddScaledSprite(Image image, PrimitiveBuffer* buffer, float x, float y, float scaleX, float scaleY, bool centred, u32 colour);
+void AddPartialSprite(Image image, PrimitiveBuffer* buffer, float x, float y, float width, float height, float partX, float partY,
+                      float scaleX, float scaleY, bool centred, u32 colour);
 }

@@ -1,10 +1,10 @@
 #pragma once
+#include "Analytics.h"
 #include "FrontEnd.h"
 #include "Game.h"
 #include "PlayerState.h"
 #include "types.h"
 
-class Analytics;
 class Font;
 class FreeTypeFont;
 struct FrustumClip;
@@ -19,7 +19,9 @@ namespace Particle { class Manager; }
 
 struct AudioManager {
     static AudioManager g_audioManager;
+    void Init();
     void Pause();
+    void Resume();
     void Stop();
 };
 
@@ -31,9 +33,31 @@ bool SupportOpenGLES3();
 }
 
 void AudioPauseMusic();
+void AudioResumeMusic();
+void AudioSetMusicVolume(float volume);
 
 namespace AppMain {
 enum FontStyle { FONT_STYLE_0 };
+
+/** Numbers of the screens for SetUpdateHandler. */
+enum UpdateHandlerId { HANDLER_FRONT_END = 0, HANDLER_GAME = 1, HANDLER_STICKER_BOOK = 2 };
+
+extern Screen *g_pCurrentScreen, *g_pPendingScreen;
+extern StickerBook* g_pStickerBook;
+extern bool g_bScreenChangeRequested, g_bInitialised, g_bLoaded, g_bResourceReady, g_bHaveEntered, g_bBackPressed;
+extern bool g_bAttemptPause;
+extern int g_initStep, g_loadStep, g_advertPurchaseCheck;
+extern float g_transitionPos;
+extern Texture *g_pFeTex, *g_pStickerTex, *g_pCubeMapTex, *g_pLoadingTex;
+extern float g_shadowHalfX, g_shadowHalfY, g_reflectAlpha;
+
+extern const char *kProductBubblePack1String, *kProductBubblePack2String, *kProductBubblePack3String;
+extern const char *kProductBubblePack4String, *kProductBubblePack5String, *kProductBubblePack6String;
+extern const char *kProductBubblePackSaleString;
+extern const char *kProductHeartPack1String, *kProductHeartPack2String, *kProductHeartPack3String;
+extern const char *kProductHeartPack4String, *kProductHeartPack5String, *kProductHeartPack6String;
+extern const char *kProductDoubleBubbleString, *kProductStickerChance, *kProductFreeBost, *kProductAutoShield;
+extern const char *kProductBumperpack, *kProductMegaPack, *kProductCostumeSantaClaus;
 
 extern Game* g_pGame;
 extern FrontEnd* g_pFrontEnd;
@@ -64,4 +88,24 @@ extern float g_resolutionScalarRecip, g_fovY, g_cameraWobble, g_frameDeltaTime, 
 extern FVec3 g_focusPos, g_cameraPos, g_cameraUp, g_eyePos, g_eyeDir, g_lightcol, g_ambientcol;
 extern Matrix44 g_view, g_proj, g_viewproj, g_lightViewProj, g_shadowViewProj;
 extern FrustumClip g_frustumClip;
+
+PlayerState* GetPlayerState();
+Player* GetPlayer();
+Game* GetGame();
+Tether* GetTether();
+ToolTipManager* GetToolTipManager();
+float GetMusicVolume();
+bool GetCreditsActive();
+bool GetPaused();
+void SetRender2d(bool render2d);
+bool IsEnteringTransition();
+void StartTransition();
+UpdateHandlerId GetUpdateHandler();
+void SetWhiteOut(float amount);
+void AddSnow(int count, float unknown1, float unknown2);
+void ReleaseFeTex();
+void ReleaseStickerTex();
+bool CheckSeason();
+FVec2 PhysicalToLogical(const FVec2& position);
+FVec2 LogicalToPhysical(const FVec2& position);
 }
