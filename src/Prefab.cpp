@@ -320,7 +320,7 @@ void Prefab::StopAudio() {
 /** Height of a wall between two places, looking for a surface that y is inside of. */
 float Prefab::GetCollisionPosH(float prefabX, float fromX, float toX, float y, int& outSurface) {
     if (pending)
-        return 0.0f;
+        return -10000.0f;
     float from = fromX - prefabX;
     float to = toX - prefabX;
     if ((from < 0.0f && to < 0.0f) || (from > width && to > width))
@@ -917,4 +917,144 @@ void Prefab::Init(Pak::File* file, float startX, bool useAlternative, bool async
     gooTile = TileManager::g_tileManager.Add("Textures/goo_fx", true);
     electricTile = TileManager::g_tileManager.Add("Textures/electric_fx", true);
     electricUvTile = TileManager::g_tileManager.Add("Textures/electric_uv", true);
+}
+
+/** Goes straight up or down from one height to another, and finds the surface that is hit first. -10000 if there is none. */
+float Prefab::GetCollisionPosV(float prefabX, float x, float fromY, float toY, int& outSurface, float& outSlope) {
+    if (pending)
+        return -10000.0f;
+    float localX = x - prefabX;
+    if (localX < 0.0f || localX > width)
+        return -1.0f;
+    float inverse = 1.0f / stepWidth;
+    outSlope = 0.0f;
+    float position = localX * inverse;
+    int step = (int)position;
+    float part = position - (float)step;
+    float nearest = 9999999.0f;
+    float hit = -10000.0f;
+    int hitSurface = -1;
+    for (int i = step; i != -1; i = surfaces[i].above) {
+        const PrefabSurface& surface = surfaces[i];
+        if (surface.next < 1)
+            continue;
+        const PrefabSurface& next = surfaces[surface.next];
+        float topChange = next.top - surface.top;
+        float bottomChange = next.bottom - surface.bottom;
+        float top = surface.top + part * topChange;
+        float bottom = surface.bottom + part * bottomChange;
+        float topSlope = inverse * topChange;
+        float bottomSlope = inverse * bottomChange;
+        bool fromInside = top <= fromY && bottom >= fromY;
+        bool toInside = top <= toY && bottom >= toY;
+        if (!fromInside && toInside) {
+            int id;
+            float slope;
+            float y;
+            float distance;
+            if (fromY < toY) {
+                distance = Abs(top - fromY);
+                id = surface.topSurface;
+                y = top;
+                slope = topSlope;
+            } else {
+                distance = Abs(bottom - fromY);
+                id = surface.bottomSurface;
+                y = bottom;
+                slope = bottomSlope;
+            }
+            if (distance < nearest) {
+                hitSurface = id;
+                hit = y;
+                outSlope = slope;
+                nearest = distance;
+            }
+        } else if (toInside && fromInside) {
+            float topDistance = Abs(top - fromY);
+            float bottomDistance = Abs(bottom - fromY);
+            int id;
+            float slope;
+            float y;
+            float distance;
+            if (topDistance < bottomDistance) {
+                distance = topDistance;
+                id = surface.topSurface;
+                y = top;
+                slope = topSlope;
+            } else {
+                distance = bottomDistance;
+                id = surface.bottomSurface;
+                y = bottom;
+                slope = bottomSlope;
+            }
+            if (distance < nearest) {
+                hitSurface = id;
+                hit = y;
+                outSlope = slope;
+                nearest = distance;
+            }
+        } else if (top >= fromY && bottom <= toY) {
+            float distance = Abs(top - fromY);
+            if (distance < nearest) {
+                hitSurface = surface.topSurface;
+                hit = top;
+                outSlope = topSlope;
+                nearest = distance;
+            }
+        } else if (top >= toY && bottom <= fromY) {
+            float distance = Abs(bottom - fromY);
+            if (distance < nearest) {
+                hitSurface = surface.bottomSurface;
+                hit = bottom;
+                outSlope = bottomSlope;
+                nearest = distance;
+            }
+        }
+    }
+    outSurface = hitSurface;
+    return hit;
+}
+
+/** Draws everything that is solid. The electricity and the goo in the tiles move with the same pair of numbers. */
+void Prefab::Render(const FVec2& clipMin, const FVec2& clipMax) {
+    if (pending)
+        return;
+    ParamTable* table = Shaders::GetProgram(Shaders::PREFAB_VERTEX_SIMPLE)->paramTable;
+    static FVec2 scroll;
+    if (!AppMain::GetGame()->paused) {
+        scroll.x += 0.01f;
+        scroll.y += 0.01f;
+    }
+    if (scroll.x > 10.0f)
+        scroll.x = 0.0f;
+    if (scroll.y > 10.0f)
+        scroll.y = 0.0f;
+    if (!IsLoaded(TileManager::g_tileManager.textures[electricUvTile]))
+        return;
+    if (!IsLoaded(TileManager::g_tileManager.textures[electricTile]))
+        return;
+    if (!IsLoaded(TileManager::g_tileManager.textures[gooTile]))
+        return;
+    table->Set(ParamTable::kDisplacement, &scroll);
+    table->Set(ParamTable::kTex1, TileManager::g_tileManager.textures[electricUvTile]);
+    table->Set(ParamTable::kTex2, TileManager::g_tileManager.textures[electricTile]);
+    table->Set(ParamTable::kTex3, TileManager::g_tileManager.textures[gooTile]);
+    RenderOpaque(clipMin, clipMax);
+    int from = (int)((clipMin.x - x) / stepWidth);
+    int to = (int)((clipMax.x - x) / stepWidth);
+    if (from < 0)
+        from = 0;
+    if (to > stepCount)
+        to = stepCount;
+    AppMain::SetModelMatrix(Matrix44::Translation(FVec3(x, 0.0f, 0.0f)), 1.0f);
+    for (u32 i = 0; i < meshCount; i++) {
+        if (meshes[i].tile == 1 || meshes[i].tile == 43) {
+            AppMain::SetDefaultLights();
+        } else {
+            table->Set(ParamTable::kLightCol, &diffuse);
+            table->Set(ParamTable::kAmbientCol, &ambient);
+        }
+        meshes[i].Render(from, to, !electricDisabled);
+    }
+    AppMain::SetDefaultLights();
 }

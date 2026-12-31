@@ -432,7 +432,7 @@ struct Prefab {
 
     float GetCollisionPos(const FVec2& from, const FVec2& to, Prop*& outProp, BoxIntersection* outIntersection, bool, u32 flags);
     float GetCollisionPosH(float prefabX, float fromX, float toX, float y, int& outSurface);
-    float GetCollisionPosV(float prefabX, float x, float top, float bottom, int& outSurface, float& outSlope);
+    float GetCollisionPosV(float prefabX, float x, float fromY, float toY, int& outSurface, float& outSlope);
 
     Texture* GetElectricTexture();
     Texture* GetElectricTextureUV();
