@@ -238,9 +238,11 @@ void GameConfig::CheckCriteria() {
     for (int i = 0; i < count && passed; i++) {
         RemoteConfig::KeyValue* criterion = config->GetCriteriaByIndex(i);
         switch (criterion->key) {
-            case CRITERION_NEW_USER:
-                passed = IsNewUser() == (criterion->number != 0);
+            case CRITERION_NEW_USER: {
+                bool wanted = criterion->number;
+                passed = IsNewUser() == wanted;
                 break;
+            }
             case CRITERION_STAT_EQUAL:
                 passed = EvaluatePlayerStat(criterion);
                 break;
@@ -253,6 +255,9 @@ void GameConfig::CheckCriteria() {
             case CRITERION_PERCENT:
                 passed = config->TestPercentage(criterion->number, userId);
                 break;
+            default:
+                passed = false;
+                break;
         }
     }
     config->SetCriteriaPassed(passed, userId);
@@ -264,9 +269,13 @@ void GameConfig::CheckCriteria() {
         AppMain::GetAnalytics()->InitialiseTracker((AnalyticsTracker)1, "UA-43334249-6");
         AppMain::GetAnalytics()->SendCustomDimension((AnalyticsTracker)0, (AnalyticsDimensions)0x14, GetAnalyticsReportCode());
         AppMain::GetAnalytics()->SendCustomDimension((AnalyticsTracker)1, (AnalyticsDimensions)5, GetAnalyticsReportCode());
-        const char* pakState = g_bPreInitPakOK ? "Good" : "Bad";
-        AppMain::GetAnalytics()->SendCustomDimension((AnalyticsTracker)0, (AnalyticsDimensions)0xf, pakState);
-        AppMain::GetAnalytics()->SendCustomDimension((AnalyticsTracker)1, (AnalyticsDimensions)8, pakState);
+        if (g_bPreInitPakOK) {
+            AppMain::GetAnalytics()->SendCustomDimension((AnalyticsTracker)0, (AnalyticsDimensions)0xf, "Good");
+            AppMain::GetAnalytics()->SendCustomDimension((AnalyticsTracker)1, (AnalyticsDimensions)8, "Good");
+        } else {
+            AppMain::GetAnalytics()->SendCustomDimension((AnalyticsTracker)0, (AnalyticsDimensions)0xf, "Bad");
+            AppMain::GetAnalytics()->SendCustomDimension((AnalyticsTracker)1, (AnalyticsDimensions)8, "Bad");
+        }
         AppMain::GetAnalytics()->StartSession();
         if (!g_bPreInitPakOK)
             AppMain::GetAnalytics()->Enable(false);
