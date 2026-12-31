@@ -16,9 +16,9 @@ Worked out from the library itself and confirmed by functions that come out iden
 
 - **clang 3.5**, named in the library's `.comment` section. The copy in Android NDK r10e reproduces the code.
 - ARM (not Thumb) code for Cortex-A8 with NEON, soft-float calling convention, position independent, no frame pointer.
-- **`-O3`**, with run-time type information, without exceptions and without fast math. This was settled by compiling the same
-  997 functions with 25 different settings: `-O3` matches all of them, and nothing tried matches more. `-O2` misses loops
-  that only `-O3` splits, `-Os` doesn't unroll, and `-ffast-math`, `-fno-strict-aliasing` or `-fexceptions` each lose dozens.
+- **`-O3`**, with run-time type information, without exceptions and without fast math. Settled in two rounds: 11 setups (`-O2`,
+  `-O3`, one or two passes, link-time optimization) on about 900 matched functions, then 14 variations of `-O3` on 997. `-O3`
+  in one pass came first both times. Only three functions preferred another setup, which points to their source.
 - The standard library is GNU libstdc++ 4.8 (`std::string` with a shared empty string).
 
 The library still has the names of its exported functions and global variables, so those names are the original ones.
