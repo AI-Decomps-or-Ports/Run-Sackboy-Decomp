@@ -43,6 +43,7 @@ enum PurchaseFlag {
 enum ProgressFlag {
     PROGRESS_DOUBLE_BUBBLE = 1 << 1,   /**< bought */
     PROGRESS_TUTORIAL_DONE = 1 << 2,
+    PROGRESS_REACHED_THEMES = 1 << 4,  /**< has come to another theme twice: from now on the runs use the ordinary list of prefabs */
     PROGRESS_GROUP_STARTED = 1 << 29,    /**< set while there is nothing to say about a new group of special stickers, probably */
     PROGRESS_GROUP_COMPLETED = 1 << 30
 };
@@ -100,7 +101,8 @@ struct PlayerState {
     u32 flags;                   /* 0x40, PlayerFlag bits */
     UNKNOWN(0x44, 0x51);
     u8 wolfTokens;               /* 0x51: for the wolf costume, found in lucky chests */
-    UNKNOWN(0x52, 0x5c);
+    UNKNOWN(0x52, 0x58);
+    u32 themesReached;           /* 0x58: how often a run came to another theme */
     int stats[99];               /* 0x5c, PlayerStat; negative ones are not counted */
     int dailyPlayDay;            /* 0x1e8 */
     int dailyPlayStart;          /* 0x1ec, in seconds since 1970 */

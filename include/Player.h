@@ -234,6 +234,9 @@ public:
     void RenderAlpha(float deltaTime);
     void RenderShadow();
 
+    /** Whether the level stands still. */
+    bool IsStopped() const { return data.deathTicks > 0 || data.unknownE30 || data.unknownE10; }
+
     void AdvanceAnimation(float deltaTime);
     void SetTargetClip(int clip, bool restart);
     void SetTargetClipSync(int clip, bool restart);

@@ -169,15 +169,15 @@ struct World {
     float pickupLastPosX;        /* 0x168 */
     float unknown16c;            /* 0x16c, stays between -10.8 and 10.8 */
     float nudge;                 /* 0x170: distance the player still has to be moved, probably */
-    FVec2 startTextPosition;     /* 0x174: where the number and the words below it stand in the level */
-    UNKNOWN(0x17c, 0x180);
-    int startNumber;             /* 0x180, probably the best distance or score */
+    FVec2 markerPosition;        /* 0x174: of the number of metres that stands in the level every 250 metres */
+    float markerRise;            /* 0x17c: it follows the height of Sackboy */
+    int markerMetres;            /* 0x180 */
     int unknown184;              /* 0x184 */
     bool unknown188;             /* 0x188 */
     UNKNOWN(0x189, 0x18c);
     int unknown18c;              /* 0x18c */
     float boardY;                /* 0x190 */
-    int unknown194;              /* 0x194 */
+    float boardRise;             /* 0x194: how far it has gone up while leaving */
     UNKNOWN(0x198, 0x19c);
     int boardScore;              /* 0x19c: the score to beat */
     char boardName[0x80];        /* 0x1a0 */
@@ -187,23 +187,30 @@ struct World {
     u32 topScore;                /* 0x22c */
     u32 lastScore;               /* 0x230 */
     int boardMinDistance;        /* 0x234 */
-    int boardState;              /* 0x238 */
+    int boardState;              /* 0x238: 0 none, 1 coming, 3 leaving */
     AnimData boardData;          /* 0x23c */
     int boardBone;               /* 0x898: the bone "trSkel_body_board" */
     Matrix44 boardMatrix;        /* 0x89c: of that bone */
-    UNKNOWN(0x8dc, 0x8e0);
+    bool boardReady;             /* 0x8dc: it has been chosen who is on the board */
     float boardTextHeight;       /* 0x8e0 */
-    UNKNOWN(0x8e4, 0x8f4);
+    bool boardTopTried;          /* 0x8e4: it has been tried to show one of the best */
+    bool boardShowsTop;          /* 0x8e5: ...and it is one; its sound is another */
+    float boardWait;             /* 0x8e8: seconds since the last board */
+    bool boardLeaveSoundPlayed;  /* 0x8ec */
+    u32 boardCandidateScore;     /* 0x8f0 */
     Texture* nextScoreAvatar;    /* 0x8f4 */
     UNKNOWN(0x8f8, 0x900);
     float creditsScroll;         /* 0x900: seconds of text that have gone by; 20 units each */
     float creditsTime;           /* 0x904: the same, but it goes on when the end is reached */
     float creditsEndTime;        /* 0x908 */
     bool creditsEnding;          /* 0x90c: the last line is on the screen */
-    UNKNOWN(0x90d, 0x934);
+    UNKNOWN(0x90d, 0x918);
+    int leaderboardEntries;      /* 0x918 */
+    UNKNOWN(0x91c, 0x934);
     char nextScoreText[0x24];    /* 0x934: how much is missing; real length unknown */
     bool facebookPermissions;    /* 0x958 */
-    UNKNOWN(0x959, 0x2338);
+    UNKNOWN(0x959, 0x2334);
+    int unknown2334;             /* 0x2334: a place on the leaderboard */
     int leaderboardPosition;     /* 0x2338: of the next player to beat; below 0 when all are beaten */
     UNKNOWN(0x233c, 0x2354);
     float boardNameScroll;       /* 0x2354: a long name moves to the left and back */
@@ -239,7 +246,7 @@ struct World {
     Player* player;              /* 0x25ec */
     Parallax* parallax;          /* 0x25f0 */
     Parallax* nextParallax;      /* 0x25f4 */
-    PrimitiveBuffer* startTextBuffer;  /* 0x25f8 */
+    PrimitiveBuffer* markerBuffer;  /* 0x25f8 */
     PrimitiveBuffer* boardBuffer;      /* 0x25fc */
     PrimitiveBuffer* creditsBuffer;    /* 0x2600 */
     PrimitiveBuffer* buffer2604;       /* 0x2604 */
@@ -255,7 +262,7 @@ struct World {
     int creditsLineCount;        /* 0x2698 */
     UNKNOWN(0x269c, 0x26a4);
     LeaderboardManager* leaderboards;  /* 0x26a4 */
-    char startNumberText[0x14];  /* 0x26a8 */
+    char markerText[0x14];  /* 0x26a8 */
     char boardScoreText[0x14];   /* 0x26bc */
     PrefabSequence sequence;     /* 0x26d0 */
 
@@ -298,6 +305,7 @@ struct World {
     PrefabSlot& GetCurrentSlot() { return slots[currentSlot]; }
     void DisableDangers();
 
+    void ChooseBoard(int index);
     float Update(float deltaTime);
     void UpdateCamera(float deltaTime);
     void UpdateCameraPickupPause(float deltaTime);
