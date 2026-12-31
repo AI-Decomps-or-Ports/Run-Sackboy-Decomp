@@ -1,12 +1,6 @@
 #pragma once
 #include "MenuShop.h"
 
-/** Text number of a costume's name. */
-inline int GetCostumeName(Costume costume) {
-    static int name[COSTUME_COUNT] = {253, 254, 255, 256, 257, 258, 259, 260, 261, 540, 612, 634, 671};
-    return name[costume];
-}
-
 namespace Resource {
 u32 GetNetworkTime();
 void CheckNetworkTime();
@@ -102,7 +96,7 @@ struct ShopCostumes : Page {
     float wornAngle;                 /* 0x1c84 */
     bool scrollBack;                 /* 0x1c88: glide to savedScroll */
     FVec2 savedScroll;               /* 0x1c8c */
-    u32 loadingItem;                 /* 0x1c94: the costume that Sackboy is putting on, or at least COSTUME_COUNT */
+    int loadingItem;                 /* 0x1c94: the costume that Sackboy is putting on, or something else for none */
     bool costumeLoaded;              /* 0x1c98 */
     bool unknown1c99;                /* 0x1c99 */
     bool wornChanged;                /* 0x1c9a */

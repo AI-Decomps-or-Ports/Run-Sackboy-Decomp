@@ -495,21 +495,23 @@ void ShopBubbles::UpdateYeah(float deltaTime) {
     const float FADE = 30.0f;
     FVec2 position = yeahImage->GetPosition();
     float bottom = top + height;
+    float bottomEdge = bottom - FADE;
     float shownY = 0;
     if (!(top > position.y)) {
-        if (top + FADE < position.y && bottom - FADE > position.y)
+        if (top + FADE < position.y && bottomEdge > position.y)
             shownY = 1.0f;
         else
             shownY = (position.y - top) / FADE;
     }
     if (bottom < position.y)
         shownY = 0;
-    else if (bottom - FADE < position.y)
-        shownY = (position.y - (bottom - FADE)) / -FADE + 1.0f;
-    float shownX = 0;
+    else if (bottomEdge < position.y)
+        shownY = (position.y - bottomEdge) / -FADE + 1.0f;
+    float leftEdge = left - FADE;
     float right = left + width;
-    if (!(left - FADE > position.x))
-        shownX = (position.x - (left - FADE)) / FADE;
+    float shownX = 0;
+    if (!(leftEdge > position.x))
+        shownX = (position.x - leftEdge) / FADE;
     if (right < position.x)
         shownX = 0;
     else if (right + FADE < position.x)
@@ -518,25 +520,26 @@ void ShopBubbles::UpdateYeah(float deltaTime) {
 
     float swing = sinf(yeahAngle);
     float scale = shownX < shownY ? shownX : shownY;
-    if (scale < 1.0f) {
-        if (scale < 0)
-            scale = 0;
-    } else {
+    if (scale >= 1.0f) {
         scale = yeahImage->scale + 0.05f;
         if (scale >= 1.0f) {
             scale = Abs(swing) * 0.075f + 1.0f;
             yeahAngle += deltaTime * 3.0f;
-            if (yeahAngle > 6.28318f)
-                yeahAngle -= 6.28318f;
+            if (yeahAngle > 6.2831807f)
+                yeahAngle -= 6.2831807f;
         } else {
             yeahAngle = 0;
         }
+    } else if (scale < 0) {
+        scale = 0;
     }
     yeahImage->SetRotation(swing * 10.0f);
     yeahText->SetRotation(swing * 10.0f);
     yeahImage->SetScale(scale);
     yeahText->SetScale(scale);
-    u32 alpha = scale > 0.05f ? 0xff000000 : (u32)(scale * 255.0f) << 24;
+    u32 alpha = (u32)(scale * 255.0f) << 24;
+    if (scale > 0.05f)
+        alpha = 0xff000000;
     yeahImage->colour = alpha | 0xb61ce9;
     yeahText->colour = alpha | 0xffffff;
 }

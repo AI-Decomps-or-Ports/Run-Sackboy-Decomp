@@ -114,6 +114,10 @@ public:
     void Print(Font* font, const FVec2& position, float size, u32 colour, u32 align, const char* format, ...);
     void PrintClip(Font* font, const FVec2& position, float size, u32 colour, u32 align, const char* format, ...);
 
+    void SetClip(const FVec2& topLeft, const FVec2& bottomRight) {
+        clipMin = topLeft;
+        clipMax = bottomRight;
+    }
     Command* GetCommand() { return (Command*)&vertices[command]; }
 
     EMIT void AddTriangle(const FVec2& p0, const FVec2& p1, const FVec2& p2, u32 colour0, u32 colour1, u32 colour2) {

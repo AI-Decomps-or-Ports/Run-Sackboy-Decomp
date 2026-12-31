@@ -19,15 +19,15 @@ bool ShopCostumes::IsSantaPurchasable() {
     }
     tm* date = localtime(&now);
     bool purchasable = false;
-    int daysLeft;
-    if (date->tm_mon == 11) {
-        purchasable = date->tm_mday > 0;
-        daysLeft = 31 + 6 - date->tm_mday;
-    } else if (date->tm_mon == 0) {
-        purchasable = date->tm_mday < 7;
-        daysLeft = date->tm_mday == 6 ? 1 : 6 - date->tm_mday;
-    } else {
-        daysLeft = 31 + 6 - date->tm_mday;
+    int day = date->tm_mday;
+    int daysLeft = 31 + 6 - day;
+    if (date->tm_mon == 0) {
+        purchasable = day < 7;
+        daysLeft = 6 - day;
+        if (day == 6)
+            daysLeft = 1;
+    } else if (date->tm_mon == 11) {
+        purchasable = day > 0;
     }
     santaText->SetTextScale(1.0f);
     if (daysLeft >= 2) {
@@ -59,7 +59,9 @@ void ShopCostumes::SetVisible(int item, bool visible) {
 
 /** Shows what a costume adds to the score multiplier. */
 void ShopCostumes::ApplyBoostInfoLayout(u32 item) {
-    u32 total = items[item].boosts[0].amount + items[item].boosts[1].amount + items[item].boosts[2].amount + items[item].boosts[3].amount;
+    u32 total = 0;
+    for (int part = 0; part < 4; part++)
+        total += items[item].boosts[part].amount;
     if (total) {
         sprintf(items[item].boostString, "+%u", total);
         items[item].boostText->SetText(items[item].boostString);
@@ -99,15 +101,15 @@ void ShopCostumes::UpdateCostumeCost() {
             case COSTUME_AVIATOR:
                 SetTokenItemCost(i, 5);
                 break;
+            case COSTUME_WOLF:
+                SetTokenItemCost(i, 6);
+                break;
             case COSTUME_SANTA:
                 if (IsSantaPurchasable() == true)
                     SetSantaClausCost(i);
                 break;
             case COSTUME_OWL:
                 SetOwlCostumeCost(i);
-                break;
-            case COSTUME_WOLF:
-                SetTokenItemCost(i, 6);
                 break;
         }
     }
@@ -126,20 +128,20 @@ void ShopCostumes::SetCost(int item, int cost) {
 /** A price in tokens, which are found in lucky chests: how many the player has and how many are needed.
  *  kind: 5 for the aviator's tokens, 6 for the wolf's */
 void ShopCostumes::SetTokenItemCost(int item, int kind) {
-    bool enough = false;
+    int enough = 0;
     char ownedString[8];
     char neededString[8];
-    if (kind == 6) {
-        u32 owned = AppMain::g_playerState.wolfTokens;
-        u32 needed = AppMain::g_pGame->commerce.wolfTokensNeeded;
-        PrintNumber(owned, ownedString);
-        PrintNumber(AppMain::g_pGame->commerce.wolfTokensNeeded, neededString);
-        enough = owned >= needed;
-    } else if (kind == 5) {
+    if (kind == 5) {
         u32 owned = AppMain::g_playerState.nessieTokens;
         u32 needed = AppMain::g_pGame->commerce.nessieTokensNeeded;
         PrintNumber(owned, ownedString);
         PrintNumber(AppMain::g_pGame->commerce.nessieTokensNeeded, neededString);
+        enough = owned >= needed;
+    } else if (kind == 6) {
+        u32 owned = AppMain::g_playerState.wolfTokens;
+        u32 needed = AppMain::g_pGame->commerce.wolfTokensNeeded;
+        PrintNumber(owned, ownedString);
+        PrintNumber(AppMain::g_pGame->commerce.wolfTokensNeeded, neededString);
         enough = owned >= needed;
     }
     items[item].costImage->SetVisible(!items[item].owned);
@@ -180,9 +182,9 @@ void ShopCostumes::SetSantaClausCost(int item) {
     if (index == -1 || !items[item].costString[0])
         snprintf(items[item].costString, sizeof items[item].costString, "%s", GetLoc(134, Resource::GetLocale()));
     float centreX = AppMain::GetLogicalWidth() - 232.0f;
-    items[item].costText->SetText(items[item].costString);
     Widget* w = items[item].costText;
-    w->SetX(centreX + 184.0f - 45.0f - 24.0f);
+    w->SetText(items[item].costString);
+    w->SetPosition(FVec2(centreX + 184.0f - 45.0f - 24.0f, items[item].costText->GetPosition().y));
     w->textOffset.x = 0;
     w->textPlacement = TEXT_CENTRE;
     w->SetTextAlign(ALIGN_CENTRE);
@@ -212,8 +214,9 @@ void ShopCostumes::SetOwlCostumeCost(int item) {
     box->textPlacement = TEXT_CENTRE;
     box->SetTextAlign(ALIGN_CENTRE);
     if (unlocked) {
-        items[item].costText->SetText(0x140);
-        items[item].costText->SetTextScale(1.0f);
+        Widget* w = items[item].costText;
+        w->SetText(0x140);
+        w->SetTextScale(1.0f);
         float width = items[item].costText->textSize.x;
         float scale = 1.0f;
         if (width / 136.0f > 1.0f)
@@ -244,14 +247,13 @@ void ShopCostumes::InitAllDynamicText() { RefreshLayout(); }
 /** While Sackboy's new clothes are being loaded, a spinning picture lies over the costume. */
 void ShopCostumes::RenderFramePostMenu2D(PrimitiveBuffer* buffer) {
     stash.RenderFramePostMenu2D(buffer);
-    if (!costumeLoaded && loadingItem < COSTUME_COUNT) {
+    if (!costumeLoaded && (u32)loadingItem < COSTUME_COUNT) {
         FVec2 position = slider->GetPosition();
         FVec2 size = slider->GetSize();
-        float scroll = slider->scroll.y;
+        FVec2 scroll = slider->GetScroll();
         FVec2 centre = items[loadingItem].picture->GetPosition();
-        AppMain::g_pPrimBuffer->clipMin = position;
-        AppMain::g_pPrimBuffer->clipMax = position + size;
-        AppMain::RenderLoadingTexture(centre + FVec2(0.0f, scroll), 32.0f);
+        AppMain::g_pPrimBuffer->SetClip(position, position + size);
+        AppMain::RenderLoadingTexture(centre + FVec2(0.0f, scroll.y), 32.0f);
     }
 }
 
@@ -310,25 +312,26 @@ void ShopCostumes::UpdateItemVisuals(float deltaTime) {
                     shown = (y - (bottom - FADE)) / -FADE + 1.0f;
                 float swing = sinf(wornAngle);
                 float scale = shown;
-                if (scale < 1.0f) {
-                    if (scale < 0)
-                        scale = 0;
-                } else {
+                if (scale >= 1.0f) {
                     scale = item.wornImage->scale + 0.05f;
                     if (scale >= 1.0f) {
                         scale = Abs(swing) * 0.075f + 1.0f;
                         wornAngle += deltaTime * 3.0f;
-                        if (wornAngle > 6.28318f)
-                            wornAngle -= 6.28318f;
+                        if (wornAngle > 6.2831807f)
+                            wornAngle -= 6.2831807f;
                     } else {
                         wornAngle = 0;
                     }
+                } else if (scale < 0) {
+                    scale = 0;
                 }
                 item.wornImage->SetRotation(swing * 10.0f);
                 item.wornText->SetRotation(swing * 10.0f);
                 item.wornImage->SetScale(scale);
                 item.wornText->SetScale(scale);
-                u32 alpha = scale > 0.05f ? 0xff000000 : (u32)(scale * 255.0f) << 24;
+                u32 alpha = (u32)(scale * 255.0f) << 24;
+                if (scale > 0.05f)
+                    alpha = 0xff000000;
                 item.wornImage->colour = (g_menuColours.costumes[i] & 0xffffff) | alpha;
                 item.wornText->colour = alpha | 0xffffff;
             } else {
@@ -337,7 +340,7 @@ void ShopCostumes::UpdateItemVisuals(float deltaTime) {
         }
         if (touched == item.back) {
             item.saleBox->SetVisible(false);
-            pressedBox->SetPosition(touched->position + touched->size * 0.5f);
+            pressedBox->SetPosition(touched->GetPosition() + touched->GetSize() * 0.5f);
             pressed = true;
         } else {
             item.saleBox->SetVisible(!item.owned && item.active);
@@ -374,10 +377,10 @@ void ShopCostumes::PerformCostumePurchase() {
             }
         } else {
             const int TWO_DAYS = 2 * 24 * 60 * 60;
-            if (owned == 1)
-                Resource::SetupLocalNotification(Resource::NOTIFICATION_COSTUMES, TWO_DAYS, 1, true, GetLoc(113, Resource::GetLocale()), 12);
-            else if (owned > 0)
+            if (owned > 1)
                 Resource::SetupLocalNotification(Resource::NOTIFICATION_COSTUMES, TWO_DAYS, owned, true, GetLoc(114, Resource::GetLocale()), 12);
+            else if (owned == 1)
+                Resource::SetupLocalNotification(Resource::NOTIFICATION_COSTUMES, TWO_DAYS, 1, true, GetLoc(113, Resource::GetLocale()), 12);
             else
                 Resource::SetupLocalNotification(Resource::NOTIFICATION_COSTUMES, TWO_DAYS, 0, true, GetLoc(115, Resource::GetLocale()), 12);
             Resource::SetupLocalNotification(Resource::NOTIFICATION_0, 0, -1, false, "", -1);
@@ -397,20 +400,20 @@ void ShopCostumes::HandleTokenItemPress(int item, Costume costume) {
     int missingId;
     int enoughId;
     int image;
-    if (costume == COSTUME_WOLF) {
-        owned = AppMain::g_playerState.wolfTokens;
-        needed = AppMain::g_pGame->commerce.wolfTokensNeeded;
-        enough = owned >= needed;
-        missingId = 0x2a1;
-        enoughId = 0x2a3;
-        image = 75;
-    } else if (costume == COSTUME_AVIATOR) {
+    if (costume == COSTUME_AVIATOR) {
         owned = AppMain::g_playerState.nessieTokens;
         needed = AppMain::g_pGame->commerce.nessieTokensNeeded;
         enough = owned >= needed;
         missingId = 0x21f;
         enoughId = 0x231;
         image = 74;
+    } else if (costume == COSTUME_WOLF) {
+        owned = AppMain::g_playerState.wolfTokens;
+        needed = AppMain::g_pGame->commerce.wolfTokensNeeded;
+        enough = owned >= needed;
+        missingId = 0x2a1;
+        enoughId = 0x2a3;
+        image = 75;
     } else {
         return;
     }
@@ -422,12 +425,7 @@ void ShopCostumes::HandleTokenItemPress(int item, Costume costume) {
         return;
     purchaseCostume = costume;
     purchaseItem = item;
-    for (u32 i = 0; i < COSTUME_COUNT; i++) {
-        if (GetCostumeByUnlockOrder(i) == costume) {
-            purchaseCost = i;
-            break;
-        }
-    }
+    FindInUnlockOrder(costume, purchaseCost);
     purchaseKind = BUY_ALL;
     confirmPage.previewImage->SetImage(items[item].picture->images[0]);
     confirmPage.kind = 0;
@@ -509,12 +507,7 @@ void ShopCostumes::HandleOwlPress(int item) {
     loadingItem = item;
     if (items[item].owned)
         return;
-    for (u32 i = 0; i < COSTUME_COUNT; i++) {
-        if (GetCostumeByUnlockOrder(i) == COSTUME_OWL) {
-            purchaseCost = i;
-            break;
-        }
-    }
+    FindInUnlockOrder(COSTUME_OWL, purchaseCost);
     purchaseCostume = COSTUME_OWL;
     purchaseItem = item;
     purchaseKind = BUY_ALL;
@@ -574,7 +567,7 @@ int ShopCostumes::OnUpdate(float deltaTime) {
     FVec2 high = slider->scrollMax;
     for (u32 i = 0; i < COSTUME_COUNT; i++)
         items[i].picture->colour = COLOUR_WHITE;
-    if (loadingItem < COSTUME_COUNT)
+    if ((u32)loadingItem < COSTUME_COUNT)
         items[loadingItem].picture->colour = costumeLoaded ? COLOUR_WHITE : 0x77ffffff;
     low = low + FVec2(30.0f, 30.0f);
     high = high + FVec2(-30.0f, -30.0f);
@@ -729,12 +722,7 @@ void ShopCostumes::OnBeginEnter() {
     }
     if (undress == true) {
         loadingItem = oldWorn[0];
-        for (u32 i = 0; i < COSTUME_COUNT; i++) {
-            if (GetCostumeByUnlockOrder(i) == oldWorn[0]) {
-                loadingItem = i;
-                break;
-            }
-        }
+        FindInUnlockOrder(oldWorn[0], loadingItem);
         switch (purchaseKind) {
             case BUY_HEAD:
                 AppMain::g_playerState.costumeWorn[0] = oldWorn[0];
