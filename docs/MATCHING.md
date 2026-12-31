@@ -68,3 +68,19 @@ What has been learned about how the original was written and compiled. Add to th
   `__attribute__((used)) inline`.
 - **`strlen` and `memcpy(length + 1)`** is the game's own copy function; `strcpy` stays a call.
 - **Loops over arrays** use `u32 i`; with `int` the compiler chooses other index registers.
+- **A clamp with a second result** (`fade > 1` also sets `alpha = 255`): the value is worked out first and overwritten in the
+  `if`. With an `else` the compiler moves everything that depends on it into the two branches.
+- **`(colour & 0xffffff) | (alpha << 24)`** comes out as `uxtb; strb` to the fourth byte. Writing the byte through a `u8*`
+  drops the `uxtb` and makes later fields load again.
+- **`u16 a = f * 255.0f`** needs no `uxth` when `a` is passed on, `u16 a = (int)(f * 255.0f)` does.
+- **A struct copied through integer registers next to one field that changes** (`FVec2 place(x, 38); place.x += 80; a = place`)
+  keeps the changing field in an `r` register over the loop.
+- **`c ? items[a].widget : items[b].widget`** picks between two addresses (`addne`), `items[c ? a : b]` calculates the index
+  (`mla`). `c ? F(a) : F(b)` has two loads and one call, `F(c ? a : b)` one load.
+- **A comparison used by every `case`** (`bool early = time < 1.0f;` before the `switch`) is done in each case, but its load
+  comes once, before the jump.
+- **Branches with the same start are merged at the top.** If the original repeats the first instructions in both, one side
+  starts with something else, often a float calculation that comes out later.
+- **The `inline` keyword** raises the limit for inlining (325 instead of 275); a definition inside the class doesn't. A big
+  constructor in a class without the keyword stays a call.
+- **An unused `this`** is still passed (`mov r0, r4`) to weak functions, not to those defined in the same file as strong ones.
