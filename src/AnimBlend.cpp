@@ -4,43 +4,43 @@
 
 /** Position of a bone now. */
 FVec3 AnimBlend::GetCurrentTrans(const AnimData& data, int bone) {
-    const AnimClip& from = data.clips[fromClip];
-    const AnimClip& to = data.clips[clip];
-    int fromFrame = fromTicks >> subFrameShift;
-    int fromNext = (fromFrame + 1) % from.frameCount;
-    int toFrame = ticks >> subFrameShift;
-    int toNext = (toFrame + 1) % to.frameCount;
+    const AnimClip& fromClip = data.clips[from.clip];
+    const AnimClip& toClip = data.clips[to.clip];
+    int fromFrame = from.ticks >> subFrameShift;
+    int fromNext = (fromFrame + 1) % fromClip.frameCount;
+    int toFrame = to.ticks >> subFrameShift;
+    int toNext = (toFrame + 1) % toClip.frameCount;
     const BoneFrame* frames = data.bones[bone].frames;
-    const BoneFrame& fromA = frames[from.firstFrame + fromFrame];
-    const BoneFrame& fromB = frames[from.firstFrame + fromNext];
-    const BoneFrame& toA = frames[to.firstFrame + toFrame];
-    const BoneFrame& toB = frames[to.firstFrame + toNext];
-    float fromPart = (float)(fromTicks & subFrameMask) * subFrameScale;
-    float toPart = (float)(ticks & subFrameMask) * subFrameScale;
+    const BoneFrame& fromA = frames[fromClip.firstFrame + fromFrame];
+    const BoneFrame& fromB = frames[fromClip.firstFrame + fromNext];
+    const BoneFrame& toA = frames[toClip.firstFrame + toFrame];
+    const BoneFrame& toB = frames[toClip.firstFrame + toNext];
+    float fromPart = (float)(from.ticks & subFrameMask) * subFrameScale;
+    float toPart = (float)(to.ticks & subFrameMask) * subFrameScale;
     return Lerp(Lerp(fromA.position, fromB.position, fromPart), Lerp(toA.position, toB.position, toPart), blend);
 }
 
 void AnimBlend::Render(GenericModel* model, const AnimData& data, u32 flags, u32 meshMask) {
     if (!model)
         return;
-    const AnimClip& from = data.clips[fromClip];
-    const AnimClip& to = data.clips[clip];
-    int fromFrame = fromTicks >> subFrameShift;
-    int fromNext = (fromFrame + 1) % from.frameCount;
-    int toFrame = ticks >> subFrameShift;
-    int toNext = (toFrame + 1) % to.frameCount;
+    const AnimClip& fromClip = data.clips[from.clip];
+    const AnimClip& toClip = data.clips[to.clip];
+    int fromFrame = from.ticks >> subFrameShift;
+    int fromNext = (fromFrame + 1) % fromClip.frameCount;
+    int toFrame = to.ticks >> subFrameShift;
+    int toNext = (toFrame + 1) % toClip.frameCount;
     if (reversed) {
-        toNext = to.frameCount - 1 - toNext;
-        toFrame = to.frameCount - 1 - toFrame;
-        fromNext = from.frameCount - 1 - fromNext;
-        fromFrame = from.frameCount - 1 - fromFrame;
+        toNext = toClip.frameCount - 1 - toNext;
+        toFrame = toClip.frameCount - 1 - toFrame;
+        fromNext = fromClip.frameCount - 1 - fromNext;
+        fromFrame = fromClip.frameCount - 1 - fromFrame;
     }
-    fromFrame += from.firstFrame;
-    fromNext += from.firstFrame;
-    toFrame += to.firstFrame;
-    toNext += to.firstFrame;
-    float fromPart = (float)(fromTicks & subFrameMask) * subFrameScale;
-    float toPart = (float)(ticks & subFrameMask) * subFrameScale;
+    fromFrame += fromClip.firstFrame;
+    fromNext += fromClip.firstFrame;
+    toFrame += toClip.firstFrame;
+    toNext += toClip.firstFrame;
+    float fromPart = (float)(from.ticks & subFrameMask) * subFrameScale;
+    float toPart = (float)(to.ticks & subFrameMask) * subFrameScale;
     if (blend >= 1.0f)
         model->RenderModelBlend(Shaders::PROGRAM_MODEL_BLEND, flags, 0, toFrame, toNext, toPart, meshMask);
     else

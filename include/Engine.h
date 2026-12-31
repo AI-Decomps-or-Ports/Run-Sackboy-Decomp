@@ -3,6 +3,7 @@
 #include "AsyncFile.h"
 #include "Game.h"
 #include "Pak.h"
+#include "SerialiseObject.h"
 #include "types.h"
 
 class Player;
@@ -11,6 +12,36 @@ struct FrustumClip;
 struct AnimData;
 struct PlayerState;
 namespace Shaders { enum ProgramName { PROGRAM_TILE = 31, PROGRAM_MODEL_BLEND = 38 }; }
+
+namespace AsyncFile {
+bool IsReady(int request);
+char* GetData(int request);
+u32 GetSize(int request);
+void Release(int request);
+void Cancel(int request);
+}
+
+/** Data that the graphics chip keeps. */
+class BufferObject {
+public:
+    virtual ~BufferObject();
+    void* Lock();
+    void Unlock();
+};
+class VertexBuffer : public BufferObject {
+public:
+    UNKNOWN(0x4, 0x28);
+    VertexBuffer(u32 size, bool dynamic, void* data);
+    virtual ~VertexBuffer();
+    void Enable(int stream, unsigned long offset, u32 attributes);
+};
+class IndexBuffer : public BufferObject {
+public:
+    UNKNOWN(0x4, 0x20);
+    IndexBuffer(u32 size, bool dynamic, void* data);
+    virtual ~IndexBuffer();
+    void Enable();
+};
 
 class Texture {
 public:
@@ -24,37 +55,76 @@ public:
     bool IsLoaded() const { return handle || unknown14; }
 };
 
-struct GenericMesh {
-    UNKNOWN(0x0, 0x14);
-    int frameCount;      /* 0x14 */
-    UNKNOWN(0x18, 0xb8);
+class GenericMesh {
+public:
+    VertexBuffer* vertices;  /* 0x0 */
+    IndexBuffer* indices;    /* 0x4 */
+    char* unknown8;          /* 0x8 */
+    UNKNOWN(0xc, 0x14);
+    int frameCount;          /* 0x14 */
+    void* unknown18[4];      /* 0x18, not owned */
+    UNKNOWN(0x28, 0x288);
+    std::string name;        /* 0x288, probably */
+    UNKNOWN(0x28c, 0x290);
+    int unknown290;          /* 0x290 */
+    UNKNOWN(0x294, 0x2dc);
+    Texture* texture;        /* 0x2dc */
+
+    ~GenericMesh() {
+        unknown18[0] = 0;
+        unknown18[1] = 0;
+        unknown18[2] = 0;
+        unknown18[3] = 0;
+        delete vertices;
+        delete texture;
+        delete indices;
+        delete[] unknown8;
+    }
 };
 
 class GenericModel {
 public:
-    bool pending;        /* 0x0: still loading in the background */
-    UNKNOWN(0x1, 0x18);
-    u32 meshCount;       /* 0x18 */
+    bool pending;            /* 0x0: still loading in the background */
+    UNKNOWN(0x1, 0xc);
+    int request;             /* 0xc: AsyncFile request */
+    GenericModel* previousPending;  /* 0x10 */
+    GenericModel* nextPending;      /* 0x14 */
+    u32 meshCount;           /* 0x18 */
     UNKNOWN(0x1c, 0x20);
-    int textureCount;    /* 0x20 */
+    int textureCount;        /* 0x20 */
     UNKNOWN(0x24, 0x34);
-    GenericMesh* meshes; /* 0x34 */
-    Texture** textures;  /* 0x38 */
+    GenericMesh* meshes;     /* 0x34 */
+    Texture** textures;      /* 0x38 */
 
-    ~GenericModel();
+    /** The models that are still loading. */
+    static GenericModel* g_pFirstPending;
+
+    ~GenericModel() {
+        if (pending)
+            AsyncFile::Cancel(request);
+        pending = false;
+        if (g_pFirstPending == this)
+            g_pFirstPending = nextPending;
+        if (previousPending)
+            previousPending->nextPending = nextPending;
+        if (nextPending)
+            nextPending->previousPending = previousPending;
+        previousPending = 0;
+        nextPending = 0;
+        delete[] meshes;
+        if (textures) {
+            for (int i = 0; i < textureCount; i++)
+                delete textures[i];
+            delete[] textures;
+        }
+    }
+
     void RenderModelBlend(Shaders::ProgramName program, u32 flags, const FrustumClip* clip, int fromFrame, int toFrame,
                           float blend, u32 meshMask);
     void RenderModelBlend2Way(Shaders::ProgramName program, u32 flags, const FrustumClip* clip, int fromFrame, int toFrame,
                               float blend, int fromFrame2, int toFrame2, float blend2, float blendBetween, u32 meshMask);
 };
 
-namespace AsyncFile {
-bool IsReady(int request);
-char* GetData(int request);
-u32 GetSize(int request);
-void Release(int request);
-void Cancel(int request);
-}
 
 class AudioSource {
 public:
@@ -73,20 +143,6 @@ AudioSource* Play(ID sound, float gain, float pitch, bool loop, bool unknown);
 }
 
 void AudioBeginMusic(const char* path, bool loop);
-
-/** A sound that is still ours only while the source has not been given to another sound. */
-struct AudioHandle {
-    AudioSource* source;
-    u32 playId;
-
-    void Stop() {
-        if (source) {
-            if (source->playId == playId)
-                source->Stop();
-            source = 0;
-        }
-    }
-};
 
 namespace Particle {
 class Manager {

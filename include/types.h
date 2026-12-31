@@ -27,7 +27,7 @@ inline FVec3 operator-(const FVec3& a, const FVec3& b) { return FVec3(a.x - b.x,
 inline FVec3 operator*(const FVec3& a, float b) { return FVec3(a.x * b, a.y * b, a.z * b); }
 inline FVec3 Lerp(const FVec3& a, const FVec3& b, float part) { return a + (b - a) * part; }
 inline float Lerp(float a, float b, float part) { return a + (b - a) * part; }
-inline float Max(float a, float b) { return a > b ? a : b; }
+inline float Max(float a, float b) { return a <= b ? b : a; }
 inline float Min(float a, float b) { return a < b ? a : b; }
 struct Matrix44 { float m[4][4]; };
 

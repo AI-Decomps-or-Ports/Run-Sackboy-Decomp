@@ -325,9 +325,15 @@ struct Prefab {
     int FindProp(int type, bool visibleOnly) const {
         if (pending)
             return -1;
-        for (u32 i = 0; i < propCount; i++)
-            if (props[i].type == type && (!visibleOnly || props[i].visible))
-                return i;
+        if (visibleOnly == true) {
+            for (u32 i = 0; i < propCount; i++)
+                if (props[i].type == type && props[i].visible)
+                    return i;
+        } else {
+            for (u32 i = 0; i < propCount; i++)
+                if (props[i].type == type)
+                    return i;
+        }
         return -1;
     }
 

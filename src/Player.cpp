@@ -21,7 +21,7 @@ void Player::CancelCostumePartAsync(CostumePart part) {
         delete m_costumeDataAsync[part].model;
         m_costumeDataAsync[part].model = 0;
     }
-    m_costumeDataAsync[part] = CostumeData();
+    m_costumeDataAsync[part].Clear();
 }
 
 void Player::DeleteCostume() {
@@ -30,7 +30,7 @@ void Player::DeleteCostume() {
             delete m_costumeData[i].model;
             m_costumeData[i].model = 0;
         }
-        m_costumeData[i] = CostumeData();
+        m_costumeData[i].Clear();
     }
 }
 
@@ -51,13 +51,13 @@ bool Player::IsCostumeLoadPending() {
     return (m_costumeDataAsync[0].request & m_costumeDataAsync[1].request & m_costumeDataAsync[2].request) != -1;
 }
 
-void Player::SetTargetClip(int clip, bool keepIfSame) { anim.SetClip(clip, keepIfSame); }
+void Player::SetTargetClip(int clip, bool restart) { anim.SetClip(clip, restart); }
 
 /** The new animation goes on from the same place as the old one, for two that belong together. */
-void Player::SetTargetClipSync(int clip, bool keepIfSame) {
-    int ticks = anim.ticks;
-    anim.SetClip(clip, keepIfSame);
-    anim.ticks = ticks;
+void Player::SetTargetClipSync(int clip, bool restart) {
+    u32 ticks = anim.to.ticks;
+    anim.SetClip(clip, restart);
+    anim.to.ticks = ticks;
 }
 
 /** The shield of the auto shield upgrade. */
@@ -70,11 +70,9 @@ void Player::CollectShieldWithAutoShield() {
 
 void Player::DumpPickup(CostumePickup pickup) {
     data.pickupCount--;
-    FVec3 position(data.position.x, data.position.y, 0.0f);
-    FVec3 velocity(0.0f, 0.0f, 0.0f);
-    data.world->AddVehicleExplode(50, position, velocity);
+    data.world->AddVehicleExplode(50, FVec3(data.position.x, data.position.y, 0.0f), FVec3(0.0f, 0.0f, 0.0f));
     data.pickupTime[pickup] = 0.0f;
-    AppMain::GetGame()->DumpPickup(pickup, false);
+    AppMain::GetGame()->DumpPickup(pickup, data.pickupCount == 0);
 }
 
 /** ORIGINAL BEHAVIOR: counts one pickup too many as lost. */
@@ -128,17 +126,17 @@ void Player::UnloadPrefab(Prefab* prefab) {
 }
 
 void Player::RestartNegativitron() {
-    data.negativitronPosition.x = negativitron.startPosition;
-    data.negativitronPosition.z = negativitron.endPosition;
+    data.negativitronSpeed = negativitron.negSpeed;
+    data.negativitronX = negativitron.startPosition;
     data.negativitronAudioTime = 0.0f;
-    data.negativitronSpeed = negativitron.gooTime;
+    data.negativitronGooTime = negativitron.gooTime;
     data.unknown17f0 = 0.0f;
     data.negativitronState = NEGATIVITRON_INTRO;
-    data.unknown17f4 = 0;
+    data.unknown17f4 = false;
     data.unknown17f8 = 1.0f;
     data.world->ResetNegitivitronTutorial();
-    negativitronAnim.fromClip = ANIM_CLIP_NEGATIVITRON_IDLE;
-    negativitronAnim.clip = ANIM_CLIP_NEGATIVITRON_IDLE;
+    negativitronAnim.from.clip = ANIM_CLIP_NEGATIVITRON_IDLE;
+    negativitronAnim.to.clip = ANIM_CLIP_NEGATIVITRON_IDLE;
     if (data.negativitronLoop) {
         data.negativitronLoop->Stop();
         data.negativitronLoop = 0;
@@ -162,16 +160,20 @@ void Player::InitialiseNegativitron() {
 
 /** Stops its voice, and plays another sound. */
 void Player::PlayNegativatronAudio(AudioFX::ID sound) {
-    if (data.negativitronVoice.source && data.negativitronVoice.source->playId == data.negativitronVoice.playId)
-        data.negativitronVoice.source->Stop();
-    data.negativitronVoice.source = AudioFX::Play(sound, 1.0f, 1.0f, false, false);
-    data.negativitronVoice.playId = data.negativitronVoice.source ? data.negativitronVoice.source->playId : 0;
+    if (data.negativitronVoice && data.negativitronVoiceId == data.negativitronVoice->playId)
+        data.negativitronVoice->Stop();
+    data.negativitronVoice = AudioFX::Play(sound, 1.0f, 1.0f, false, false);
+    data.negativitronVoiceId = data.negativitronVoice ? data.negativitronVoice->playId : 0;
 }
 
 void Player::ResetNegativitron(bool reset) {
     data.negativitronState = NEGATIVITRON_OFF;
-    if (reset == true)
-        data.negativitronVoice.Stop();
+    if (reset == true) {
+        if (data.negativitronVoice && data.negativitronVoiceId == data.negativitronVoice->playId) {
+            data.negativitronVoice->Stop();
+            data.negativitronVoice = 0;
+        }
+    }
 }
 
 int Player::GetNegState() { return data.negativitronState; }
@@ -181,10 +183,10 @@ void Player::NegativitronRandomRoar(float deltaTime) {
     data.negativitronAudioTime += deltaTime;
     if (data.negativitronAudioTime > negativitron.audioTime) {
         data.negativitronAudioTime = 0.0f;
-        if ((int)(VeryRandom::Get() % 100) < negativitron.audioChance) {
+        if (VeryRandom::Get() % 100 < (u32)negativitron.audioChance) {
             PlayNegativatronAudio((AudioFX::ID)(70 + (VeryRandom::Get() & 3)));
-            negativitronAnim.SetClip(ANIM_CLIP_NEGATIVITRON_ROAR, true);
-            data.unknown17f4 = 1;
+            negativitronAnim.SetClip(ANIM_CLIP_NEGATIVITRON_ROAR, false);
+            data.unknown17f4 = true;
         }
     }
 }

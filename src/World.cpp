@@ -45,9 +45,8 @@ void World::LoadThemes(const char* path) {
     offset += g_pPrefabQueue->groupCount * sizeof(PrefabGroup);
     g_prefabQueueData.prefabs = (PrefabInfo*)((char*)g_pPrefabQueue + offset);
     offset += g_pPrefabQueue->prefabCount * sizeof(PrefabInfo);
+    g_prefabQueueData.text = (char*)g_pPrefabQueue + offset + g_pPrefabQueue->indexSize;
     g_prefabQueueData.indices = (int*)((char*)g_pPrefabQueue + offset);
-    offset += g_pPrefabQueue->indexSize;
-    g_prefabQueueData.text = (char*)g_pPrefabQueue + offset;
 }
 
 bool World::LoadCredits(const char* path, Credits& credits) {
@@ -77,13 +76,12 @@ void World::AddRain(int count) {
             count = 1;
     }
     bool paused = AppMain::GetPaused();
-    for (; count > 0 && !paused; count--) {
+    for (int i = 0; i < count && paused == false; i++) {
         float randomX = VeryRandom::GetRange(-10.0f, 20.0f);
         float randomY = VeryRandom::GetRange(1.0f, 4.0f);
         float randomZ = VeryRandom::GetRange(-2.0f, 2.0f);
         FVec3 position(randomX, cameraHeightTarget + 6.0f + randomY, randomZ);
-        FVec3 velocity(0.0f, 0.0f, 0.0f);
-        AppMain::GetParticleSystem()->Add(6, position, velocity, 1);
+        AppMain::GetParticleSystem()->Add(6, position, FVec3(0.0f, 0.0f, 0.0f), 1);
     }
 }
 
@@ -95,8 +93,7 @@ void World::AddSpark(int count, const FVec3& position) {
         if (count < 1)
             count = 1;
     }
-    FVec3 velocity(0.0f, 0.0f, 0.0f);
-    AppMain::GetParticleSystem()->Add(21, position, velocity, count);
+    AppMain::GetParticleSystem()->Add(21, position, FVec3(0.0f, 0.0f, 0.0f), count);
 }
 
 void World::AddIntroSnow(int count) {
@@ -108,10 +105,9 @@ void World::AddIntroSnow(int count) {
             count = 1;
     }
     bool paused = AppMain::GetPaused();
-    for (; count > 0 && !paused; count--) {
+    for (int i = 0; i < count && paused == false; i++) {
         FVec3 position(VeryRandom::GetRange(-10.0f, 5.0f), 6.0f, VeryRandom::GetRange(-2.0f, 2.0f));
-        FVec3 velocity(0.0f, 0.0f, 0.0f);
-        AppMain::GetParticleSystem()->Add(28, position, velocity, 1);
+        AppMain::GetParticleSystem()->Add(28, position, FVec3(0.0f, 0.0f, 0.0f), 1);
     }
 }
 
@@ -122,8 +118,7 @@ void World::AddBubbleSmoke(int count, const FVec3& position, const FVec3& veloci
         if (count < 1)
             count = 1;
     }
-    FVec3 still(0.0f, 0.0f, 0.0f);
-    AppMain::GetParticleSystem()->Add(8, position, still, 3);
+    AppMain::GetParticleSystem()->Add(8, position, FVec3(0.0f, 0.0f, 0.0f), 3);
     AppMain::GetParticleSystem()->Add(9, position, velocity, count);
     if (AppMain::GetPlayerState()->boostPurchases & PURCHASE_DOUBLE_BUBBLE) {
         FVec3 textVelocity(player->data.velocity.x, 3.0f, 0.0f);
@@ -139,8 +134,7 @@ void World::AddBubbleSmokeMedium(int count, const FVec3& position, const FVec3& 
         if (count < 1)
             count = 1;
     }
-    FVec3 still(0.0f, 0.0f, 0.0f);
-    AppMain::GetParticleSystem()->Add(8, position, still, 3);
+    AppMain::GetParticleSystem()->Add(8, position, FVec3(0.0f, 0.0f, 0.0f), 3);
     AppMain::GetParticleSystem()->Add(10, position, velocity, count);
     FVec3 textVelocity(player->data.velocity.x, 3.0f, 0.0f);
     FVec3 textPosition = position;
@@ -148,7 +142,7 @@ void World::AddBubbleSmokeMedium(int count, const FVec3& position, const FVec3& 
     if (AppMain::GetPlayerState()->boostPurchases & PURCHASE_DOUBLE_BUBBLE)
         AppMain::GetParticleSystem()->Add(3, textPosition, textVelocity, 1);
     else
-        AppMain::GetParticleSystem()->Add(1, textPosition, textVelocity, 1);
+        AppMain::GetParticleSystem()->Add(0, textPosition, textVelocity, 1);
 }
 
 void World::AddBubbleSmokeLarge(int count, const FVec3& position, const FVec3& velocity) {
@@ -157,8 +151,7 @@ void World::AddBubbleSmokeLarge(int count, const FVec3& position, const FVec3& v
         if (count < 1)
             count = 1;
     }
-    FVec3 still(0.0f, 0.0f, 0.0f);
-    AppMain::GetParticleSystem()->Add(8, position, still, 3);
+    AppMain::GetParticleSystem()->Add(8, position, FVec3(0.0f, 0.0f, 0.0f), 3);
     AppMain::GetParticleSystem()->Add(11, position, velocity, count);
     FVec3 textVelocity(player->data.velocity.x, 3.0f, 0.0f);
     FVec3 textPosition = position;
@@ -166,7 +159,7 @@ void World::AddBubbleSmokeLarge(int count, const FVec3& position, const FVec3& v
     if (AppMain::GetPlayerState()->boostPurchases & PURCHASE_DOUBLE_BUBBLE)
         AppMain::GetParticleSystem()->Add(4, textPosition, textVelocity, 1);
     else
-        AppMain::GetParticleSystem()->Add(3, textPosition, textVelocity, 1);
+        AppMain::GetParticleSystem()->Add(1, textPosition, textVelocity, 1);
 }
 
 /** Smoke in the colour of the jetpack the player has chosen. */
@@ -174,9 +167,9 @@ void World::AddJetpackSmoke(const FVec3& position, const FVec3& velocity) {
     Resource::GetDevice();
     if (AppMain::GetPaused())
         return;
-    PlayerState* state = AppMain::GetPlayerState();
+    int effect = 14 + AppMain::GetPlayerState()->jetpackStyle;
     FVec3 playerVelocity(player->data.velocity.x * 60.0f, 0.0f, 0.0f);
-    AppMain::GetParticleSystem()->Add(14 + state->jetpackStyle, position, velocity * 2.0f + playerVelocity, 1);
+    AppMain::GetParticleSystem()->Add(effect, position, velocity * 2.0f + playerVelocity, 1);
     AppMain::GetParticleSystem()->Add(20, position, velocity * 1.5f + playerVelocity, 1);
 }
 
@@ -197,7 +190,8 @@ void World::AddVehicleExplode(int count, const FVec3& position, const FVec3& vel
 /** Every theme has music with its own name; the file starts with a small letter. */
 void World::BeginThemeMusic() {
     char name[32];
-    strcpy(name, g_prefabQueueData.text + g_prefabQueueData.themes[theme].name);
+    const char* source = g_prefabQueueData.text + g_prefabQueueData.themes[theme].name;
+    memcpy(name, source, strlen(source) + 1);
     name[0] |= 0x20;
     AudioBeginMusic(name, true);
 }
@@ -224,8 +218,8 @@ void World::SetTutorialActive(bool active) {
 void World::InitHeadStart(int themes) {
     LoadTheme(theme + themes, true);
     game->AddStat(58, themes);
-    queueTheme = theme;
     queueGroup = 0;
+    queueTheme = theme;
     for (int i = 0; i < 4; i++) {
         slots[i].x = AppMain::GetGame()->startPrefabOffsetX;
         slots[i].width = 0.0f;
@@ -248,7 +242,7 @@ void World::UpgradeAllBubbles() {
 
 /** Shoots confetti at a place, unless four are already in the air. */
 bool World::AddConfetti(FVec3 position) {
-    for (int i = 0; i < 4; i++) {
+    for (u32 i = 0; i < 4; i++) {
         if (confettiFrames[i] == -1) {
             confettiFrames[i] = 0;
             confettiPositions[i] = position;
@@ -347,14 +341,16 @@ float World::CollideVertical(float x, float top, float bottom, int& outSurface, 
 /** Where a wall is between two places at a height; -10000 if there is none. */
 float World::CollideHorizontal(float fromX, float toX, float y, int& outSurface) {
     float hit = -10000.0f;
-    int surface = -1;
+    int hitSurface = -1;
     for (int i = 0; i < 4; i++) {
         if (fromX - slots[i].x >= 0.0f && toX - slots[i].x < slots[i].prefab->width) {
+            int surface = -1;
             hit = slots[i].prefab->GetCollisionPosH(slots[i].x, fromX, toX, y, surface);
+            hitSurface = surface;
             break;
         }
     }
-    outSurface = surface;
+    outSurface = hitSurface;
     return hit;
 }
 
