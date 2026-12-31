@@ -114,6 +114,7 @@ bool GetPaused();
 void SetPaused(bool pause);
 void SetRender2d(bool render2d);
 bool IsEnteringTransition();
+bool IsInTransition();
 void StartTransition();
 UpdateHandlerId GetUpdateHandler();
 void SetWhiteOut(float amount);

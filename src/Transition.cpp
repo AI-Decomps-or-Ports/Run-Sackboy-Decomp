@@ -28,6 +28,10 @@ void ForceTransition(bool covered) {
 
 bool TransitionFinished() { return !(g_bEnterTransition | g_bInTransition) && !(g_transitionPos > 0.0f); }
 
+bool IsEnteringTransition() { return g_bEnterTransition; }
+bool IsInTransition() { return g_bInTransition; }
+int GetTransitionTicks() { return g_transitionTicks; }
+
 /** Moves the transition on by a frame. */
 void UpdateTransition() {
     if (g_bEnterTransition) {

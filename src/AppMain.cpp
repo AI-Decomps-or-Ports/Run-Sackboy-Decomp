@@ -26,6 +26,7 @@ Page* GetPage(u32 layer);
 void ClearState();
 void Flush(bool immediately, int layer);
 void UpdateLayout();
+int UpdatePage(float deltaTime, u32 layer);
 }
 namespace Resource {
 void Init();
@@ -45,6 +46,7 @@ int GetDepthTextureIndex();
 int IapFindProduct(const char* id);
 const char* IapGetProductPriceString(int product);
 void Close();
+float GetTimeElapsed();
 Texture* LoadAtlas(const char* path);
 Texture* LoadCubeMap(const char* path);
 bool TouchGetActive(int touch);
@@ -61,6 +63,7 @@ extern Texture *g_pParticleTex, *g_pHudTex0, *g_pRefractTex, *g_pLoadingBackTex;
 extern float g_nearZ, g_farZ;
 extern FVec3 g_lightdir, g_extrudedir;
 extern Matrix44 g_shadowBias;
+extern u32 g_frameOutCounter;
 
 /* The group of special stickers that the player last found one of, and the one last finished. */
 static int s_latestGroupCollected;
@@ -118,11 +121,11 @@ void SetSFXEnabled(bool enabled) { g_sfxOn = enabled; }
 
 /** Starts a new save game and goes into the tutorial. */
 void Reset() {
-    PlayerState::Settings settings = g_playerState.settings;
+    Resource::HashPlayerID owner = g_playerState.owner;
     Resource::FacebookResetScore();
     World::g_bHardMode = false;
     g_playerState.Reset();
-    g_playerState.settings = settings;
+    g_playerState.owner = owner;
     g_playerState.SaveState();
     StartTransition();
     g_pPendingScreen = g_pGame;
@@ -1058,9 +1061,6 @@ void AbortAll() {
 }
 
 void SetAbortFlag() { g_bAbortFlag = true; }
-bool IsEnteringTransition() { return g_bEnterTransition; }
-bool IsInTransition() { return g_bInTransition; }
-int GetTransitionTicks() { return g_transitionTicks; }
 
 
 /** For the boost "more prizes": shows the hidden sticker at the start of the level, with all its parts. */
@@ -1400,6 +1400,81 @@ void Render2D(bool renderScreen) {
     }
     if (renderScreen == true)
         g_pCurrentScreen->RenderFrame2D(g_pPrimBuffer);
+}
+
+/** One frame: the touches, the current screen, the player's account, and the change to another screen. */
+void UpdateFrame() {
+    if (g_bAbortFlag) {
+        g_bAbortFlag = false;
+        Menu::ClearState();
+        Menu::Flush(true, 0);
+        Menu::Flush(true, 1);
+        SetUpdateHandler(HANDLER_FRONT_END);
+    }
+    g_bWasTouching = g_bIsTouching;
+    g_bIsTouching = TouchTestRect(FVec2(0.0f, 0.0f), FVec2(GetLogicalWidth(), GetLogicalHeight()), 0, false);
+    g_frameDeltaTime = Resource::GetTimeElapsed();
+    if (g_bLoaded && g_bHaveEntered) {
+        /* Ten slow frames in a row (below 55 a second) turn the performance warning on. */
+        if (g_frameDeltaTime > 1.0f / 55.0f) {
+            g_frameOutCounter++;
+            if (g_frameOutCounter >= 10) {
+                g_bPerformanceWarningTripped = true;
+                g_bPerformanceWarning = true;
+            }
+        } else {
+            g_frameOutCounter = 0;
+            g_bPerformanceWarning = false;
+        }
+        g_pCurrentScreen->UpdateFrame(g_frameDeltaTime);
+        if (g_bAttemptPause && !(g_pGame->world->player->data.spawnTime > 0.0f)) {
+            SetPaused(true);
+            g_bAttemptPause = false;
+        }
+        if (!g_playerState.owner.IsSet()) {
+            if (Resource::GetHashPlayerID().IsSet()) {
+                /* The first player to sign in gets the save game that was made without an account. */
+                if (!g_playerState.LoadState()) {
+                    g_playerState.owner = Resource::GetHashPlayerID();
+                    g_playerState.dirty = true;
+                    g_playerState.SaveState();
+                    PlayerState empty;
+                    empty.Reset();
+                    empty.SaveState();
+                }
+            }
+        } else {
+            Resource::HashPlayerID player = Resource::GetHashPlayerID();
+            if (g_playerState.owner != player) {
+                /* Another player signed in: their own save game, and back to the menu. */
+                g_playerState.SaveState();
+                g_playerState.LoadState();
+                Menu::ClearState();
+                Menu::Flush(true, 0);
+                Menu::Flush(true, 1);
+                SetUpdateHandler(HANDLER_FRONT_END);
+                g_bAttemptPause = false;
+            }
+        }
+        bool covered = IsInTransition();
+        if (g_bScreenChangeRequested && covered == true)
+            BeginUpdateHandler();
+    }
+    if (!Menu::UpdatePage(1.0f / 60.0f, 1))
+        Menu::UpdatePage(1.0f / 60.0f, 0);
+    GenericModel::UpdateAsync();
+    Texture::UpdateAsync();
+    Prefab::UpdateAsync();
+    GameConfig::Get();
+    /* Asks the store for its products every ten seconds until they are there. */
+    if (m_EnableIAPChecking) {
+        static u32 s_framesSinceRequest = 600;
+        if (++s_framesSinceRequest > 600) {
+            ImplicitRequestProductData();
+            s_framesSinceRequest = 0;
+        }
+    }
+    m_EnableIAPChecking = true;
 }
 
 }  // namespace AppMain

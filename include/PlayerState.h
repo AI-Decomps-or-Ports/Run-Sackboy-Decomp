@@ -4,6 +4,7 @@
 #include "CostumeInfo.h"
 #include "Mission.h"
 #include "types.h"
+#include "HashPlayerID.h"
 
 /** A statistic: some are whole numbers, others are not. GetPlayerStatDataType tells which. */
 union StatValue {
@@ -93,7 +94,7 @@ struct PlayerState {
     u32 purchases;               /* 0x4, PurchaseFlag bits */
     u8 season;                   /* 0x8: 0 none, 1 Christmas (it snows), 2 Valentine */
     UNKNOWN(0x9, 0xc);
-    struct Settings { char bytes[0x10]; } settings;  /* 0xc: survives starting a new game */
+    Resource::HashPlayerID owner;  /* 0xc: whose save game this is; survives starting a new game */
     u32 bubbles;                 /* 0x1c: the balance */
     u32 bubblesSpent;            /* 0x20 */
     u32 bubblesCollected;        /* 0x24: the lifetime total */
@@ -332,6 +333,11 @@ struct PlayerState {
         dirty = true;
     }
 
+    PlayerState() {
+        for (int i = 0; i < 4; i++)
+            owner.words[i] = 0;
+        Reset();
+    }
     void Reset();
     bool LoadState();
     bool SaveState();
