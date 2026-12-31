@@ -16,6 +16,10 @@ struct FVec3 {
     float x, y, z;
     FVec3() : x(0.0f), y(0.0f), z(0.0f) {}
     FVec3(float x, float y, float z) : x(x), y(y), z(z) {}
+    FVec3& operator+=(const FVec3& other) { x += other.x; y += other.y; z += other.z; return *this; }
+    FVec3& operator-=(const FVec3& other) { x -= other.x; y -= other.y; z -= other.z; return *this; }
+    FVec3& operator*=(float scale) { x *= scale; y *= scale; z *= scale; return *this; }
+    FVec3& operator/=(float divisor) { x /= divisor; y /= divisor; z /= divisor; return *this; }
 };
 struct FVec4 {
     float x, y, z, w;
@@ -28,6 +32,7 @@ inline FVec2 operator*(const FVec2& a, float b) { return FVec2(a.x * b, a.y * b)
 inline FVec3 operator+(const FVec3& a, const FVec3& b) { return FVec3(a.x + b.x, a.y + b.y, a.z + b.z); }
 inline FVec3 operator-(const FVec3& a, const FVec3& b) { return FVec3(a.x - b.x, a.y - b.y, a.z - b.z); }
 inline FVec3 operator*(const FVec3& a, float b) { return FVec3(a.x * b, a.y * b, a.z * b); }
+inline FVec3 operator/(const FVec3& a, float b) { return FVec3(a.x / b, a.y / b, a.z / b); }
 inline FVec3 Lerp(const FVec3& a, const FVec3& b, float part) { return a + (b - a) * part; }
 inline float Lerp(float a, float b, float part) { return a + (b - a) * part; }
 inline float Max(float a, float b) {
@@ -36,6 +41,8 @@ inline float Max(float a, float b) {
     return b;
 }
 inline float Min(float a, float b) { return a < b ? a : b; }
+inline float Abs(float value) { return value < 0.0f ? -value : value; }
+
 /** Four 0..255 numbers that stand for 0..1. */
 struct UBNVec4 {
     union {
@@ -66,7 +73,24 @@ struct Matrix44 {
         MatrixRow row[4];
     };
 
-    static Matrix44 Translation(const FVec3& position) {
+    void LookAt(const FVec3& eye, const FVec3& target, const FVec3& up);
+    void PointYAt(const FVec3& eye, const FVec3& target, const FVec3& up);
+
+    /** The first three numbers of a row, for a direction or the position. */
+    FVec3 GetRow3(int i) const {
+        float32x4_t v = row[i];
+        return FVec3(v[0], v[1], v[2]);
+    }
+
+    static Matrix44 Identity() {
+        Matrix44 r;
+        r.row[0] = (float32x4_t){1.0f, 0.0f, 0.0f, 0.0f};
+        r.row[1] = (float32x4_t){0.0f, 1.0f, 0.0f, 0.0f};
+        r.row[2] = (float32x4_t){0.0f, 0.0f, 1.0f, 0.0f};
+        r.row[3] = (float32x4_t){0.0f, 0.0f, 0.0f, 1.0f};
+        return r;
+    }
+    static Matrix44 Translation(FVec3 position) {
         Matrix44 r;
         r.row[0] = (float32x4_t){1.0f, 0.0f, 0.0f, 0.0f};
         r.row[1] = (float32x4_t){0.0f, 1.0f, 0.0f, 0.0f};
@@ -84,6 +108,16 @@ struct Matrix44 {
         r.row[3] = (float32x4_t){0.0f, 0.0f, 0.0f, 1.0f};
         return r;
     }
+    static Matrix44 RotationZ(float radians) {
+        float s = sinf(radians);
+        float c = cosf(radians);
+        Matrix44 r;
+        r.row[0] = (float32x4_t){c, s, 0.0f, 0.0f};
+        r.row[1] = (float32x4_t){-s, c, 0.0f, 0.0f};
+        r.row[2] = (float32x4_t){0.0f, 0.0f, 1.0f, 0.0f};
+        r.row[3] = (float32x4_t){0.0f, 0.0f, 0.0f, 1.0f};
+        return r;
+    }
 };
 inline Matrix44 operator*(const Matrix44& a, const Matrix44& b) {
     Matrix44 r;
@@ -93,6 +127,11 @@ inline Matrix44 operator*(const Matrix44& a, const Matrix44& b) {
                              vmulq_n_f32(b.row[3], a.m[i][3]));
     return r;
 }
+
+/** Keeps an inline function in the object file even if nothing there calls it, as in the original. */
+#ifndef EMIT
+#define EMIT __attribute__((used))
+#endif
 
 /** Bytes of a class that no matched function has explained yet. */
 #define UNKNOWN(from, to) char unknown_##from[to - from]

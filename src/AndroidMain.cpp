@@ -7,15 +7,12 @@
 #include <string.h>
 #include <time.h>
 
+#include "Analytics.h"
 #include "Resource.h"
 
 /* The Android side of the game: the calls into the Java class com.playstation.runsackboyrun.JNI and the main loop. */
 
 // Parts of other modules that are used here. Their own headers describe them in full.
-class Analytics {
-public:
-    int GetTrackerID(const char* tracker);
-};
 class BufferObject {
 public:
     static void AllLost();

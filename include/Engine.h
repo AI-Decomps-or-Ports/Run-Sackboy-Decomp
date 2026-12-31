@@ -1,9 +1,14 @@
 #pragma once
 /* The parts of the engine that the gameplay code uses. */
+#include "Analytics.h"
 #include "AsyncFile.h"
-#include "Game.h"
 #include "BufferObject.h"
+#include "Game.h"
+#include "GenericMesh.h"
 #include "Pak.h"
+#include "Resource.h"
+#include "Parallax.h"
+#include "Particle.h"
 #include "SerialiseObject.h"
 #include "Shaders.h"
 #include "Texture.h"
@@ -11,102 +16,13 @@
 
 class Player;
 class SerialiseObject;
-struct FrustumClip;
 struct AnimData;
 struct PlayerState;
-
-/** Each mesh is drawn with the shader for its material, probably. */
-const Shaders::ProgramName PROGRAM_OF_MESH = (Shaders::ProgramName)38;
-
-namespace AsyncFile {
-bool IsReady(int request);
-char* GetData(int request);
-u32 GetSize(int request);
-void Release(int request);
-void Cancel(int request);
-}
 
 namespace Resource {
 int RequestFile(const char* path, const char* extension, AsyncFile::Priority priority);
 Pak::File* OpenFile(const char* path);
 }
-
-class GenericMesh {
-public:
-    VertexBuffer* vertices;  /* 0x0 */
-    IndexBuffer* indices;    /* 0x4 */
-    char* unknown8;          /* 0x8 */
-    UNKNOWN(0xc, 0x14);
-    int frameCount;          /* 0x14 */
-    void* unknown18[4];      /* 0x18, not owned */
-    UNKNOWN(0x28, 0x288);
-    std::string name;        /* 0x288, probably */
-    UNKNOWN(0x28c, 0x290);
-    int unknown290;          /* 0x290 */
-    UNKNOWN(0x294, 0x2dc);
-    Texture* texture;        /* 0x2dc */
-
-    static int m_metricsIndexCount;
-    static int m_metricsMeshCount;
-
-    ~GenericMesh() {
-        unknown18[0] = 0;
-        unknown18[1] = 0;
-        unknown18[2] = 0;
-        unknown18[3] = 0;
-        delete vertices;
-        delete texture;
-        delete indices;
-        delete[] unknown8;
-    }
-};
-
-class GenericModel {
-public:
-    bool pending;            /* 0x0: still loading in the background */
-    UNKNOWN(0x1, 0xc);
-    int request;             /* 0xc: AsyncFile request */
-    GenericModel* previousPending;  /* 0x10 */
-    GenericModel* nextPending;      /* 0x14 */
-    u32 meshCount;           /* 0x18 */
-    UNKNOWN(0x1c, 0x20);
-    int textureCount;        /* 0x20 */
-    UNKNOWN(0x24, 0x34);
-    GenericMesh* meshes;     /* 0x34 */
-    Texture** textures;      /* 0x38 */
-    UNKNOWN(0x3c, 0x54);
-    FVec3 boundsMin;         /* 0x54 */
-    FVec3 boundsMax;         /* 0x60 */
-
-    /** The models that are still loading. */
-    static GenericModel* g_pFirstPending;
-
-    ~GenericModel() {
-        if (pending)
-            AsyncFile::Cancel(request);
-        pending = false;
-        if (g_pFirstPending == this)
-            g_pFirstPending = nextPending;
-        if (previousPending)
-            previousPending->nextPending = nextPending;
-        if (nextPending)
-            nextPending->previousPending = previousPending;
-        previousPending = 0;
-        nextPending = 0;
-        delete[] meshes;
-        if (textures) {
-            for (int i = 0; i < textureCount; i++)
-                delete textures[i];
-            delete[] textures;
-        }
-    }
-
-    void RenderModelBlend(Shaders::ProgramName program, u32 flags, const FrustumClip* clip, int fromFrame, int toFrame,
-                          float blend, u32 meshMask);
-    void RenderModelBlend2Way(Shaders::ProgramName program, u32 flags, const FrustumClip* clip, int fromFrame, int toFrame,
-                              float blend, int fromFrame2, int toFrame2, float blend2, float blendBetween, u32 meshMask);
-};
-
 
 class AudioSource {
 public:
@@ -128,30 +44,6 @@ void Release(ID group);
 
 void AudioBeginMusic(const char* path, bool loop);
 
-namespace Particle {
-class Manager {
-public:
-    UNKNOWN(0x0, 0x160);
-    /* Where falling particles such as the snow are, across the screen and along the road. */
-    FVec2 areaMin;       /* 0x160 */
-    FVec2 areaMax;       /* 0x168 */
-    FVec2 areaSize;      /* 0x170 */
-
-    void SetAreaMin(const FVec2& position) {
-        areaMin = position;
-        areaSize.x = areaMax.x - areaMin.x;
-        areaSize.y = areaMax.y - areaMin.y;
-    }
-    void SetAreaMax(const FVec2& position) {
-        areaMax = position;
-        areaSize.x = areaMax.x - areaMin.x;
-        areaSize.y = areaMax.y - areaMin.y;
-    }
-    void Reset();
-    int Add(u32 effect, const FVec3& position, const FVec3& velocity, int count);
-};
-}
-
 /** The game's random number generator, a Mersenne Twister. */
 namespace VeryRandom {
 u32 Get();
@@ -162,33 +54,22 @@ void InitMersenneTwister(u32 seed);
 inline float GetRange(float low, float high) { return (float)(Get() & 0x7fff) * (1.0f / 32767.0f) * (high - low) + low; }
 }
 
-int GetEnableShadowMap();
 u32 StringCrc32(const char* text);
 const char* FindString(u32 hash);
-void LoadAnimClip(AnimData& data, const char* path, AsyncFile::Priority priority);
+void InitAnimClip(AnimData& data, const char* file);
+int LoadAnimClip(AnimData& data, const char* path, AsyncFile::Priority priority);
 
 const char* GetLoc(int stringId, int locale);
 
 namespace Resource {
-enum NotificationMessageType { NOTIFICATION_0, NOTIFICATION_STICKERS };
 int GetLocale();
-void SetupLocalNotification(NotificationMessageType type, int seconds, int value, bool on, const char* format, int value2);
 int GetDevice();
 Texture* LoadTexture(const char* path, bool unknown1, bool unknown2);
-GenericModel* LoadModel(const char* path, bool unknown1, bool unknown2, bool offscreen, AsyncFile::Priority priority);
+GenericModel* LoadModel(const char* name, bool plainTexture, bool bumpMapped, bool alwaysReflect, AsyncFile::Priority priority);
 char* LoadFile(const char* path, const char* extension);
 Pak::File* OpenFile(const char* path);
 bool FacebookHasConnection();
 }
-
-class Parallax {
-public:
-    UNKNOWN(0x0, 0x44);
-    Parallax(const char* theme, bool alternative);
-    ~Parallax();
-    void CheckInitTextures();
-    void Render(const Matrix44& matrix, const FVec3& position, float, float, float, float);
-};
 
 namespace Menu {
 enum InGameTutorialState { TUTORIAL_STATE_0 };
@@ -233,6 +114,10 @@ bool GetEnableOffscreenRender();
 bool GetCreditsActive();
 bool GetTutorialActive();
 bool GetGameRunning();
+float GetLogicalWidth();
+bool GetGodModeEnabled();
+bool GetSpecialActive(int special);
+Analytics* GetAnalytics();
 void SetModelMatrix(const Matrix44& matrix, float scale);
 void SetDefaultLights();
 }

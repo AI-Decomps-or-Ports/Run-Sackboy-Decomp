@@ -15,6 +15,7 @@ union StatValue {
 struct MissionSlot {
     u32 id;
     bool done[3];    /**< per part, for missions that have to be done in several worlds or runs */
+    bool celebrated; /**< the menu has shown that it is done */
     StatValue progress[3];
 
     bool IsDone(const MissionInfo* mission) const {
@@ -103,7 +104,9 @@ struct PlayerState {
     int unknown38;               /* 0x38, starts at -1 */
     u32 progress;                /* 0x3c, ProgressFlag bits */
     u32 flags;                   /* 0x40, PlayerFlag bits */
-    UNKNOWN(0x44, 0x5c);
+    UNKNOWN(0x44, 0x51);
+    u8 wolfTokens;               /* 0x51: for the wolf costume, found in lucky chests */
+    UNKNOWN(0x52, 0x5c);
     int stats[99];               /* 0x5c, PlayerStat; negative ones are not counted */
     int dailyPlayDay;            /* 0x1e8 */
     int dailyPlayStart;          /* 0x1ec, in seconds since 1970 */
@@ -115,7 +118,7 @@ struct PlayerState {
     UNKNOWN(0x3fc, 0x434);
     u32 hearts;                  /* 0x434: Save-Me Hearts */
     int skipCount;               /* 0x438: missions skipped for bubbles, probably */
-    UNKNOWN(0x43c, 0x440);
+    int nessieTokens;            /* 0x43c: for the owl costume, probably; found in lucky chests */
     u8 costumeWorn[3];          /* 0x440 */
     UNKNOWN(0x443, 0x444);
     u8 costumeOwned[COSTUME_COUNT];      /* 0x444: a bit for each part */
@@ -131,7 +134,9 @@ struct PlayerState {
     UNKNOWN(0x557, 0x578);
     MissionState missions;       /* 0x578 */
     int playerLevel;             /* 0x5b4 */
-    UNKNOWN(0x5b8, 0xdc0);
+    int levelStars;              /* 0x5b8: stars earned on this level, 0 to 5 */
+    u8 missionsDone;             /* 0x5bc: a bit for each of the three missions, as the menu last saw them */
+    UNKNOWN(0x5bd, 0xdc0);
     u8 upgradeLevel[5];          /* 0xdc0: by CostumePickup, then the shield, probably */
     UNKNOWN(0xdc5, 0xe10);
     u32 randomId;                /* 0xe10 */
@@ -154,9 +159,16 @@ struct PlayerState {
         int word = set >> 3;
         return ((stickers[word] >> ((set - (word << 3)) * 4)) & 0xf) == 0xf;
     }
-    bool HasSpecialStickerSet(int set) const {
+    u32 GetSpecialStickerSet(int set) const {
         int word = set >> 3;
-        return ((specialStickers[word] >> ((set - (word << 3)) * 4)) & 0xf) == 0xf;
+        return (specialStickers[word] >> ((set - (word << 3)) * 4)) & 0xf;
+    }
+    bool HasSpecialStickerSet(int set) const { return GetSpecialStickerSet(set) == 0xf; }
+    void ClearProgress(u32 flag) {
+        if (progress & flag) {
+            progress -= flag;
+            dirty = true;
+        }
     }
 
     int& RunStat(int stat) { return stat >= 0 ? runStats[stat] : runStateStats[~stat]; }
@@ -256,6 +268,20 @@ struct PlayerState {
         return true;
     }
 
+    /** Counts the bought costume parts and whole costumes; the one from the start does not count. */
+    void CheckCostumeCounts() {
+        int costumes = 0, parts = 0;
+        for (int i = 1; i < COSTUME_COUNT; i++) {
+            for (int part = 0; part < 3; part++)
+                if (costumeOwned[i] & (1 << part))
+                    parts++;
+            if ((costumeOwned[i] & 7) == 7)
+                costumes++;
+        }
+        SetStat(-6, parts);
+        SetStat(-7, costumes);
+    }
+
     void SetDeviceId(const char* id) {
         memset(deviceId, 0, sizeof(deviceId));
         memcpy(deviceId, id, strlen(id) + 1);
@@ -264,6 +290,15 @@ struct PlayerState {
     void CollectSticker(int sticker) {
         int word = sticker >> 5;
         stickers[word] |= 1 << (sticker - (word << 5));
+        newSticker = true;
+        dirty = true;
+        AddStat(STAT_STICKERS, 1);
+        CheckStickerCounts();
+    }
+
+    void CollectSpecialSticker(int sticker) {
+        int word = sticker >> 5;
+        specialStickers[word] |= 1 << (sticker - (word << 5));
         newSticker = true;
         dirty = true;
         AddStat(STAT_STICKERS, 1);

@@ -29,8 +29,8 @@ void Game::UpdateMission(bool showMessage) {
                         PrintNumber(mission->targets[0], number0);
                         PrintNumber(mission->targets[1], number1);
                         PrintNumber(mission->targets[2], number2);
-                        sprintf(s_text, GetLoc(mission->text, Resource::GetLocale()), number0, number1, number2);
-                        AddToolTip(s_text, mission->pictures, (AudioFX::ID)45);
+                        sprintf(s_text, GetLoc(mission->textId, Resource::GetLocale()), number0, number1, number2);
+                        AddToolTip(s_text, mission->stars, (AudioFX::ID)45);
                     }
                 }
             }
