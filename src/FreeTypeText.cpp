@@ -4,7 +4,9 @@
 
 #include "FreeType.h"
 #include "FreeTypeFont.h"
+#include "Crc.h"
 #include "Resource.h"
+#include "Texture.h"
 #include "Utf8.h"
 
 /** A font file that is open. */
@@ -31,6 +33,22 @@ struct FTStringBounds {
     int left, top, right, bottom;
 };
 
+enum { CACHE_SIZE = 64 };
+
+/** A text that is drawn already. */
+struct FTStringCache {
+    bool used;           /* 0x0: since the last UpdateCache */
+    u32 crc;             /* 0x4: of the text */
+    int face;            /* 0x8 */
+    int size;            /* 0xc */
+    Texture* texture;    /* 0x10 */
+    FreeTypeFont::Metrics metrics;  /* 0x14 */
+};
+
+namespace Resource { int GetFontRegion(); }
+
+extern FTStringCache g_ftStringCache[CACHE_SIZE];
+extern int g_ftStringCurrent;
 extern FT_Library g_ftLibrary;
 extern std::vector<FTFontCache> g_ftFonts;
 extern u32 g_ftStringUTF32[513];
@@ -284,4 +302,156 @@ bool EvaluateStringMetrics(int font, int size, const char* text, u32 maxLength, 
         }
     }
     return true;
+}
+
+FreeTypeFont::FreeTypeFont(const char* path0, const char* path1, const char* path2, const char* path3, const char* path4,
+                           const char* path5, const char* path6, float scale0, float scale1, float scale2, float scale3,
+                           float scale4, float scale5, float scale6) {
+    if (!FreeTypeFontInit())
+        return;
+    faces[0].index = AddFace(path0);
+    faces[0].scale = scale0;
+    if (!path1)
+        path1 = path0;
+    faces[1].index = AddFace(path1);
+    faces[1].scale = scale1;
+    if (!path2)
+        path2 = path0;
+    faces[2].index = AddFace(path2);
+    faces[2].scale = scale2;
+    if (!path3)
+        path3 = path0;
+    faces[3].index = AddFace(path3);
+    faces[3].scale = scale3;
+    if (!path4)
+        path4 = path0;
+    faces[4].index = AddFace(path4);
+    faces[4].scale = scale4;
+    if (!path5)
+        path5 = path0;
+    faces[5].index = AddFace(path5);
+    faces[5].scale = scale5;
+    if (!path6)
+        path6 = path0;
+    faces[6].index = AddFace(path6);
+    faces[6].scale = scale6;
+}
+
+FreeTypeFont::~FreeTypeFont() {}
+
+/** Draws a text into a new texture. Returns null if there is nothing to draw. */
+Texture* FreeTypeFont::Render(const char* text, int size, Metrics& outMetrics, Justify justify) {
+    const Face& font = faces[Resource::GetFontRegion()];
+    int pixelSize = (int)(size * font.scale);
+    FT_Face face = g_ftFonts[font.index].face;
+    FT_Set_Pixel_Sizes(face, pixelSize, pixelSize);
+    FT_GlyphSlotRec* slot = face->glyph;
+    EvaluateStringMetrics(font.index, pixelSize, text, 0xffffffff, justify);
+    int width = g_ftStringBounds.right - g_ftStringBounds.left + 2;
+    int height = g_ftStringBounds.bottom - g_ftStringBounds.top + 2;
+    if (width < 1 || height < 1)
+        return NULL;
+    u32* pixels = new u32[width * height];
+    u32* fill = pixels;
+    for (int i = 0; i < width * height; i++)
+        *fill++ = 0xffffff;
+    for (u32 i = 0; i < g_ftStringLength; i++) {
+        if (g_ftStringUTF32[i] <= ' ')
+            continue;
+        FT_Load_Glyph(face, g_ftStringMetrics[i].glyph, 0);
+        FT_Glyph glyph;
+        if (!FT_Get_Glyph(face->glyph, &glyph) && !FT_Render_Glyph(face->glyph, 0)) {
+            int rows = slot->rows, columns = slot->width;
+            const FTStringMetrics& place = g_ftStringMetrics[i];
+            int x = slot->bitmapLeft + (short)place.x + 1 - g_ftStringBounds.left;
+            int y = -(slot->bitmapTop + (short)place.y) - g_ftStringBounds.top + 1;
+            for (int row = 0; row < rows; row++) {
+                const u8* in = &slot->buffer[row * columns];
+                for (int column = 0; column < columns; column++) {
+                    u32& pixel = pixels[(y + row) * width + x + column];
+                    pixel = pixel | *in++ << 24 | 0xffffff;
+                }
+            }
+        }
+        /* ORIGINAL BEHAVIOR: also when FT_Get_Glyph failed and there is no glyph. */
+        FT_Done_Glyph(glyph);
+    }
+    Texture* texture = new Texture(width, height, false, 0, 0, -1, true);
+    texture->SetWrapU(false);
+    texture->SetWrapV(false);
+    texture->SetData(pixels);
+    delete[] pixels;
+    outMetrics.width = g_ftStringBounds.right - g_ftStringBounds.left;
+    outMetrics.height = g_ftStringBounds.bottom - g_ftStringBounds.top;
+    outMetrics.offsetY = 0.0f;
+    return texture;
+}
+
+/** Like Render, but texts that were drawn before are kept. The cache owns the texture. */
+Texture* FreeTypeFont::RenderWithCache(const char* text, int size, Metrics& outMetrics, Justify justify) {
+    int region = Resource::GetFontRegion();
+    u32 crc = StringCrcRaw32(text);
+    for (u32 i = 0; i < CACHE_SIZE; i++) {
+        FTStringCache& entry = g_ftStringCache[i];
+        if (entry.texture && entry.crc == crc && entry.size == size && entry.face == faces[region].index) {
+            entry.used = true;
+            outMetrics = entry.metrics;
+            return entry.texture;
+        }
+    }
+    int index = -1;
+    for (u32 i = 0; i < CACHE_SIZE; i++) {
+        if (!g_ftStringCache[i].texture) {
+            index = i;
+            break;
+        }
+    }
+    if (index == -1)
+        index = g_ftStringCurrent;
+    delete g_ftStringCache[index].texture;
+    Texture* texture = Render(text, size, outMetrics, justify);
+    FTStringCache& entry = g_ftStringCache[index];
+    entry.used = true;
+    entry.crc = crc;
+    entry.face = faces[region].index;
+    entry.size = size;
+    entry.texture = texture;
+    entry.metrics = outMetrics;
+    g_ftStringCurrent = (index + 1) & (CACHE_SIZE - 1);
+    return texture;
+}
+
+/** How big a text would be, without drawing it. */
+void FreeTypeFont::GetMetrics(const char* text, int size, Metrics& outMetrics, Justify justify, u32 length) {
+    int region = Resource::GetFontRegion();
+    u32 crc = StringCrcRaw32(text);
+    for (u32 i = 0; i < CACHE_SIZE; i++) {
+        FTStringCache& entry = g_ftStringCache[i];
+        if (entry.texture && entry.crc == crc && entry.size == size && entry.face == faces[region].index) {
+            entry.used = true;
+            outMetrics = entry.metrics;
+            return;
+        }
+    }
+    EvaluateStringMetrics(faces[region].index, (int)(size * faces[region].scale), text, length, justify);
+    outMetrics.width = g_ftStringBounds.right - g_ftStringBounds.left;
+    outMetrics.height = g_ftStringBounds.bottom - g_ftStringBounds.top;
+    outMetrics.offsetY = 0.0f;
+}
+
+/** Forgets the texts that nobody has asked for since the last call. */
+void FreeTypeFont::UpdateCache() {
+    for (int i = 0; i < CACHE_SIZE; i++) {
+        if (!g_ftStringCache[i].used && g_ftStringCache[i].texture) {
+            delete g_ftStringCache[i].texture;
+            g_ftStringCache[i].texture = NULL;
+        }
+        g_ftStringCache[i].used = false;
+    }
+}
+
+void FreeTypeFont::InvalidateCache() {
+    for (int i = 0; i < CACHE_SIZE; i++)
+        delete g_ftStringCache[i].texture;
+    memset(g_ftStringCache, 0, sizeof(g_ftStringCache));
 }
