@@ -22,17 +22,15 @@ static float g_glintX;
 
 PrimitiveBuffer::PrimitiveBuffer(u32 bytes, u32 buffersToMake) {
     size = bytes;
-    maxVertices = bytes / sizeof(Vertex) + 1;
     bufferCount = buffersToMake;
     currentBuffer = 0;
-    clipMin.x = 0.0f;
-    clipMin.y = 0.0f;
-    clipMax.x = 1.0f;
-    clipMax.y = 1.0f;
+    clipMin = FVec2(0.0f, 0.0f);
+    clipMax = FVec2(1.0f, 1.0f);
     scale = FVec2(1.0f, 1.0f);
     uvScale = FVec2(1.0f, 1.0f);
     offset = FVec2(0.0f, 0.0f);
     uvOffset = FVec2(0.0f, 0.0f);
+    maxVertices = bytes / sizeof(Vertex) + 1;
     vertices = new Vertex[maxVertices];
     Shaders::ProgramInfo* tex2D = Shaders::GetProgram(Shaders::PRIM_BUFFER_TEX_2D);
     Shaders::ProgramInfo* texGlint2D = Shaders::GetProgram(Shaders::PRIM_BUFFER_TEX_GLINT_2D);
