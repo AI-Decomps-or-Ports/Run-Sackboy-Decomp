@@ -147,3 +147,113 @@ void World::RenderShadowBuffer() {
     if (!player->data.unknownE0a || unknown2574 >= 1.0f)
         player->RenderShadow();
 }
+
+/** Two stars turn behind Sackboy while the camera looks at the pickup that he has collected. */
+void World::RenderPickupEffect(float deltaTime) {
+    static float angle;
+    if (!AppMain::GetGame()->paused)
+        angle += deltaTime * 2.0f;
+    ParamTable* table = AppMain::GetParamTable();
+    glDepthMask(GL_FALSE);
+    glDisable(GL_DEPTH_TEST);
+    FVec3 ambient(1.0f, 1.0f, 1.0f);
+    FVec3 light(0.0f, 0.0f, 0.0f);
+    table->Set(ParamTable::kLightCol, &light);
+    table->Set(ParamTable::kAmbientCol, &ambient);
+    FVec3 position(player->data.position.x, player->data.position.y + player->sackboy.halfHeight, 0.0f);
+    {
+        Matrix44 rotation = Matrix44::RotationZ(angle);
+        AppMain::SetModelMatrix(rotation * Matrix44::Translation(position), pickupPauseBlend * 0.05f * 3.0f);
+        pickupStarModel->RenderAll(PROGRAM_OF_MESH);
+    }
+    {
+        Matrix44 rotation = Matrix44::RotationZ(angle * -2.0f);
+        AppMain::SetModelMatrix(rotation * Matrix44::Translation(position), pickupPauseBlend * 0.05f * 2.0f);
+        pickupStarModel->RenderAll(PROGRAM_OF_MESH);
+    }
+    AppMain::SetDefaultLights();
+    glDepthMask(GL_TRUE);
+    glEnable(GL_DEPTH_TEST);
+}
+
+/** Shows how to dash away from the Negativitron. */
+void World::RenderNegitivitronTutorial(float deltaTime) {
+    PrimitiveBuffer* buffer = AppMain::GetPrimitiveBuffer();
+    buffer->SetBlendMode(PrimitiveBuffer::BLEND_ALPHA);
+    float width = AppMain::GetLogicalWidth();
+    float height = AppMain::GetLogicalHeight();
+    float panelWidth = (float)Hud::GetImageWidth((Hud::Image)208);
+    float panelHeight = (float)Hud::GetImageHeight((Hud::Image)208);
+    float middleWidth = (float)Hud::GetImageWidth((Hud::Image)209);
+    float middleHeight = (float)Hud::GetImageHeight((Hud::Image)210);
+    float x = width - (panelWidth * 2.0f + middleWidth) * 0.5f - 51.0f;
+    float y = height - (panelHeight * 2.0f + middleHeight) * 0.5f;
+    NegativitronTutorial& tutorial = negativitronTutorial;
+    Hud::AddScaledSprite((Hud::Image)371, buffer, x, y, 1.0f, 1.0f, true,
+                         (int)(tutorial.blend * 255.0f) << 24 | 0xffffff);
+    buffer->Print(AppMain::GetTrueTypeFont((AppMain::FontStyle)21), FVec2(x, y),
+                  AppMain::GetTrueTypeFontSize((AppMain::FontStyle)20), 1.0f,
+                  (int)(tutorial.blend * 255.0f) << 24 | 0xffffff, TEXT_ALIGN_CENTRE | TEXT_ALIGN_MIDDLE,
+                  GetLoc(155, Resource::GetLocale()));
+    if (tutorial.blend < 1.0f) {
+        tutorial.blend += deltaTime * 2.0f;
+        if (tutorial.blend > 1.0f)
+            tutorial.blend = 1.0f;
+    } else {
+        tutorial.time += deltaTime;
+    }
+    tutorial.fingerPosition = FVec2(x + tutorial.swipe, y + (Hud::GetImageHeight((Hud::Image)212) * 0.5f +
+                                                             Hud::GetImageHeight((Hud::Image)212) * 0.5f *
+                                                                 (tutorial.fingerScale - 1.0f)));
+    tutorial.touchPosition = FVec2(tutorial.fingerPosition.x + 0.0f, y + (Hud::GetImageHeight((Hud::Image)212) * 0.5f - 95.0f));
+    switch (tutorial.step) {
+    case 0:
+        tutorial.fingerAlpha = 0;
+        if (tutorial.time > 0.5f) {
+            tutorial.swipe = -120.0f;
+            tutorial.step = 1;
+            tutorial.time = 0.0f;
+        }
+        break;
+    case 1: {
+        float blend = tutorial.time / 0.6f;
+        if (blend >= 1.0f) {
+            blend = 1.0f;
+            tutorial.fingerDown = true;
+            tutorial.touchScale = 1.0f;
+            tutorial.touchAlpha = 255;
+            tutorial.step = 2;
+        }
+        tutorial.fingerScale = 2.0f - blend;
+        tutorial.fingerAlpha = (int)(blend * 255.0f);
+        break;
+    }
+    case 2:
+        tutorial.swipe += 30.0f;
+        tutorial.touchScale = 1.0f;
+        if (tutorial.swipe > 140.0f) {
+            tutorial.swipe = 140.0f;
+            tutorial.step = 3;
+            tutorial.time = 0.0f;
+        }
+        break;
+    case 3: {
+        float blend = 1.0f - tutorial.time / 0.4f;
+        if (blend <= 0.0f) {
+            blend = 0.0f;
+            tutorial.fingerDown = false;
+            tutorial.step = 0;
+            tutorial.time = 0.0f;
+        }
+        tutorial.fingerScale = 2.0f - blend;
+        tutorial.touchScale = (1.0f - blend) * 0.75f * 4.0f + 1.0f;
+        tutorial.fingerAlpha = (int)(blend * 255.0f / 3.0f);
+        tutorial.touchAlpha = (int)(blend * 255.0f);
+        break;
+    }
+    }
+    Hud::AddScaledSprite((Hud::Image)212, buffer, tutorial.fingerPosition.x, tutorial.fingerPosition.y, tutorial.fingerScale,
+                         tutorial.fingerScale, true, tutorial.fingerAlpha << 24 | 0xffffff);
+    Hud::AddScaledSprite((Hud::Image)211, buffer, tutorial.touchPosition.x, tutorial.touchPosition.y, tutorial.touchScale,
+                         tutorial.touchScale, true, tutorial.touchAlpha << 24 | 0xffffff);
+}

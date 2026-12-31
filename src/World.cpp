@@ -725,9 +725,9 @@ bool World::FacebookHasPermissions() { return facebookPermissions; }
 int World::GetCurrentLeaderboardPosition() { return leaderboardPosition; }
 
 void World::ResetNegitivitronTutorial() {
-    negativitronTutorial[0] = 0.0f;
-    negativitronTutorial[1] = 0.0f;
-    negativitronTutorialState = 0;
+    negativitronTutorial.step = 0;
+    negativitronTutorial.time = 0.0f;
+    negativitronTutorial.blend = 0.0f;
 }
 
 /** Gives the bubbles of a sequence that is still being shown. */

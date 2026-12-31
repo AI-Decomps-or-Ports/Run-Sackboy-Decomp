@@ -125,6 +125,22 @@ struct BubbleSequence {
     bool iconGrowing;       /* 0x2644 */
 };
 
+/** The hint on how to get away from the Negativitron: a finger (probably) that swipes to the right, again and again. The
+ *  offsets are those in World. */
+struct NegativitronTutorial {
+    int step;               /* 0x2648: 0 waits, 1 the finger appears, 2 it swipes, 3 it goes away */
+    float time;             /* 0x264c, in seconds, since the step began */
+    bool fingerDown;        /* 0x2650 */
+    FVec2 touchPosition;    /* 0x2654: of the mark that shows where the finger touches, probably */
+    float touchScale;       /* 0x265c */
+    u16 touchAlpha;         /* 0x2660 */
+    FVec2 fingerPosition;   /* 0x2664 */
+    float fingerScale;      /* 0x266c */
+    u16 fingerAlpha;        /* 0x2670 */
+    float swipe;            /* 0x2674: how far the finger is from the middle */
+    float blend;            /* 0x2678: 0 to 1 while the hint appears */
+};
+
 /** The level while it is being played: the prefabs ahead, the player, the camera, the leaderboard boards and the credits. */
 struct World {
     UNKNOWN(0x0, 0x8);
@@ -218,9 +234,7 @@ struct World {
     UNKNOWN(0x260c, 0x2610);
     Prop* creditsScoreboard;     /* 0x2610 */
     BubbleSequence bubbleSequence;  /* 0x2614 */
-    float negativitronTutorial[2];  /* 0x2648 */
-    UNKNOWN(0x2650, 0x2678);
-    int negativitronTutorialState;  /* 0x2678 */
+    NegativitronTutorial negativitronTutorial;  /* 0x2648 */
     UNKNOWN(0x267c, 0x2684);
     void* boardSound;            /* 0x2684, probably */
     Credits credits;             /* 0x2688 */
