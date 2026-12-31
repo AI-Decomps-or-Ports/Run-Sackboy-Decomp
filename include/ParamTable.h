@@ -13,7 +13,7 @@ enum ParameterType {
 
 /** One input of the shaders: where its current value is. */
 struct Parameter {
-    int type;            /* 0x0, a ParameterType */
+    ParameterType type;  /* 0x0 */
     const char* name;    /* 0x4, as in the shader's source */
     const void* value;   /* 0x8 */
 };

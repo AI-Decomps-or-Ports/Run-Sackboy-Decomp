@@ -35,12 +35,6 @@ void SetBloomParams(float bloomScale, float exposureRate, float luminanceRecip, 
 void Init() {}
 void ResizeBuffers(int width, int height) {}
 
-/** Draws one rectangle over the whole target. */
-static inline void DrawQuad(u32 binding) {
-    g_pVBQuad[g_vbQuadAt++]->Enable(0, binding, 0);
-    glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
-}
-
 /** Leaves only the bright parts. */
 void Gate(Texture* source, Texture* target) {
     if (!g_bPostEffectsInitialised)
@@ -55,7 +49,8 @@ void Gate(Texture* source, Texture* target) {
     parameters->Set(ParamTable::kTex, source);
     program->Enable();
     Shaders::SetProgramConstants(info);
-    DrawQuad(g_bindingBloomGate);
+    g_pVBQuad[g_vbQuadAt++]->Enable(0, g_bindingBloomGate, 0);
+    glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
     if (target)
         target->EndFramebuffer();
 }
@@ -72,7 +67,8 @@ void Blur(const FVec2& direction, Texture* source, Texture* target) {
     parameters->Set(ParamTable::kOffset, &direction);
     program->Enable();
     Shaders::SetProgramConstants(info);
-    DrawQuad(g_bindingBloomBlur);
+    g_pVBQuad[g_vbQuadAt++]->Enable(0, g_bindingBloomBlur, 0);
+    glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
     if (target)
         target->EndFramebuffer();
 }
@@ -91,7 +87,8 @@ void Copy(Texture* source, Texture* target) {
     parameters->Set(ParamTable::kTex, source);
     program->Enable();
     Shaders::SetProgramConstants(info);
-    DrawQuad(g_bindingCopy);
+    g_pVBQuad[g_vbQuadAt++]->Enable(0, g_bindingCopy, 0);
+    glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
     if (hasTarget == true)
         target->EndFramebuffer();
 }
@@ -113,7 +110,8 @@ void Comp(Texture* source, Texture* bloom, Texture* target) {
     parameters->Set(ParamTable::kOffset, &offset);
     program->Enable();
     Shaders::SetProgramConstants(info);
-    DrawQuad(g_bindingBloomComp);
+    g_pVBQuad[g_vbQuadAt++]->Enable(0, g_bindingBloomComp, 0);
+    glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
     if (target)
         target->EndFramebuffer();
 }
@@ -126,10 +124,11 @@ void RenderBloom(Texture* source, bool enabled) {
     g_vbQuadAt = 0;
     if (enabled == true) {
         g_pTexLuminance[g_currentLumFrame]->BeginFramebuffer(false);
+        int frame = g_currentLumFrame;
         glReadPixels(0, 0, 8, 8, GL_RGBA, GL_UNSIGNED_BYTE, g_lumSamples);
         glDisable(GL_BLEND);
         glDisable(GL_CULL_FACE);
-        int nextFrame = (g_currentLumFrame + 1) % 3;
+        int nextFrame = (frame + 1) % 3;
         if (Resource::GetDevice() == 16) {
             Copy(source, g_pTexDownSample4);
         } else {
@@ -152,10 +151,14 @@ void RenderBloom(Texture* source, bool enabled) {
         for (int i = 0; i < 64; i++) {
             /* ORIGINAL BEHAVIOR: three bytes for each pixel, although they were read with four. */
             const u8* sample = &g_lumSamples[i * 3];
-            sum += (sample[0] >> 2) + (sample[0] >> 4) + (sample[1] >> 3) + (sample[1] >> 1) + (sample[2] >> 5) +
-                   (sample[2] >> 4);
+            sum += sample[0] >> 2;
+            sum += sample[0] >> 4;
+            sum += sample[1] >> 3;
+            sum += sample[1] >> 1;
+            sum += sample[2] >> 5;
+            sum += sample[2] >> 4;
         }
-        float average = sum / 64;
+        float average = sum >> 6;
         g_luminanceScale += (g_luminanceBase - average / g_luminanceRecip - g_luminanceScale) * g_exposureRate;
         if (g_luminanceScale < g_luminanceMin)
             g_luminanceScale = g_luminanceMin;
