@@ -691,9 +691,10 @@ void Game::UpdateFrame(float time) {
         deltaTime = time;
         timeError += time;
         timeError -= 1.0f / 60.0f;
-        if (!introScreenActive)
+        if (!introScreenActive) {
             runTime += 1.0f / 60.0f;
-        frameCount++;
+            frameCount++;
+        }
         float moved = world->Update(1.0f / 60.0f);
         introStickers->Update(1.0f / 60.0f, gameStart);
         float scroll = 0.0f - moved;
