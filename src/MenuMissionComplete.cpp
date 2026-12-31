@@ -80,9 +80,10 @@ static inline void SetNotifications() {
         if (costumes < COSTUME_COUNT) {
             if (costumes == 2) {
                 Resource::SetupLocalNotification((Resource::NotificationMessageType)2, 172800, costumes - 1, true, GetLoc(0x71, Resource::GetLocale()), 12);
+            } else if (costumes == 1) {
+                Resource::SetupLocalNotification((Resource::NotificationMessageType)2, 172800, costumes - 1, true, GetLoc(0x73, Resource::GetLocale()), 12);
             } else {
-                int bought = costumes - 1;
-                Resource::SetupLocalNotification((Resource::NotificationMessageType)2, 172800, bought, true, GetLoc(costumes == 1 ? 0x73 : 0x72, Resource::GetLocale()), 12);
+                Resource::SetupLocalNotification((Resource::NotificationMessageType)2, 172800, costumes - 1, true, GetLoc(0x72, Resource::GetLocale()), 12);
             }
         }
     }
@@ -92,8 +93,11 @@ int MissionComplete::OnUpdate(float deltaTime) {
     bool tapped = AppMain::TouchTestRect(FVec2(0, 0), FVec2(AppMain::GetLogicalWidth(), AppMain::GetLogicalHeight()), 0, false);
     deltaTime *= 2.0f;
     stateTime += deltaTime;
+    int oldPhase = box.phase;
     bool done = box.Update(deltaTime);
     panel->SetScale(box.scale);
+    /* Only in the frame in which the panel comes to rest. */
+    done = done && oldPhase != PopAnim::DONE;
     u32 alpha = (int)(GetFade(box.scale) * 255.0f);
     panel->colour = (alpha << 24) | 0xffffff;
     for (u32 i = 0; i < starCount; i++) {
@@ -139,9 +143,7 @@ int MissionComplete::OnUpdate(float deltaTime) {
         UpdateLevelUp(deltaTime);
         int step = missions.UpdateMissionComplete(deltaTime, tapped, false);
         if (state == STATE_MISSIONS && !levelUp) {
-            if (step == MissionWidgets::STATE_FINISHED) {
-                SetState(STATE_CLOSE);
-            } else if (step == MissionWidgets::STATE_STARS) {
+            if (step == MissionWidgets::STATE_STARS) {
                 switch (missions.starPhase) {
                     case 1: {
                         /* A star flies from the mission to the level. */
@@ -226,13 +228,18 @@ int MissionComplete::OnUpdate(float deltaTime) {
                         }
                         break;
                 }
+            } else if (step == MissionWidgets::STATE_FINISHED) {
+                SetState(STATE_CLOSE);
             }
         }
         if (state == STATE_LEVEL_LEAVES && done)
             SetState(STATE_REWARD);
         if (state == STATE_REWARD) {
-            if (stateTime > 0.25f)
-                UpdateReward(deltaTime, alpha);
+            if (stateTime > 0.25f) {
+                AnimateReward(deltaTime);
+                rewardText.Update(alpha);
+                UpdateGlow(alpha);
+            }
             bool finished = false;
             if (box.phase == PopAnim::DONE) {
                 finished = UpdateStarMove(deltaTime);
@@ -272,7 +279,9 @@ int MissionComplete::OnUpdate(float deltaTime) {
             }
         }
         if (state == STATE_REWARD_LEAVES) {
-            UpdateReward(deltaTime, alpha);
+            AnimateReward(deltaTime);
+            rewardText.Update(alpha);
+            UpdateGlow(alpha);
             if (rewardStep == 3) {
                 reward.Update(alpha);
             } else {

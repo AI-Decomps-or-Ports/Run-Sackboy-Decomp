@@ -82,7 +82,7 @@ struct MissionComplete : Page {
         glow.widget->SetScale(glow.widget->scale * 4.875f);
     }
     /** The reward pops up and then swings. */
-    void UpdateReward(float deltaTime, u16 alpha) {
+    void AnimateReward(float deltaTime) {
         rewardAnim.Update(deltaTime);
         rewardText.scale = rewardAnim.scale;
         glow.scale = rewardAnim.scale;
@@ -92,8 +92,6 @@ struct MissionComplete : Page {
             rewardText.ticks = (rewardText.ticks + 15) % 360;
             glow.scale = 1.0f - wave;
         }
-        rewardText.Update(alpha);
-        UpdateGlow(alpha);
     }
 };
 
