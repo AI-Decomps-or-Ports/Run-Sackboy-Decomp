@@ -126,6 +126,226 @@ bool World::LoadCredits(const char* path, Credits& credits) {
 
 void World::SetCreditsScoreboard(Prop* scoreboard) { creditsScoreboard = scoreboard; }
 
+/** Loads the level and everything in it that does not belong to a prefab. */
+World::World(Game* owner) {
+    PlayerState* state = AppMain::GetPlayerState();
+    creditsLoaded = false;
+    VeryRandom::Initialise();
+    InitTutorialPrefabWidths();
+    if (owner->creditsActive) {
+        LoadThemes("Config/PrefabQueueCredits");
+        creditsLoaded = LoadCredits("Config/credits", credits);
+        creditsLineCount = *credits.file;
+    } else if (state->progress & PROGRESS_REACHED_THEMES) {
+        LoadThemes("Config/PrefabQueue");
+        g_bHardMode = true;
+    } else {
+        LoadThemes("Config/PrefabQueueEasy");
+    }
+    memset(&missionConfettiActive, 0, (char*)&credits - (char*)&missionConfettiActive);
+    game = owner;
+    owner->world = this;
+    owner->SetCurrentMultiplier();
+    light48 = FVec4(0.55f, 0.55f, 0.65f, 0.0f);
+    light38 = FVec4(1.2f, 1.1f, 1.0f, 0.0f);
+    dimLight48 = light48 * 0.6f;
+    dimLight38 = light38 * 0.6f;
+    theme = 0;
+    unknown16c = 0.0f;
+    nudge = 0.0f;
+    themeBlend = 0.0f;
+    scroll[0] = 0.0f;
+    scroll[1] = 0.0f;
+    scroll[2] = 0.0f;
+    scroll[3] = 0.0f;
+    unknown255c = true;
+
+    char path[256];
+    if (g_prefabQueueData.themes[0].alternative)
+        sprintf(path, "Models/Ground/%sAlt/model", g_prefabQueueData.Text(g_prefabQueueData.themes[0].name));
+    else
+        sprintf(path, "Models/Ground/%s/model", g_prefabQueueData.Text(g_prefabQueueData.themes[0].name));
+    groundModel = Resource::LoadModel(path, false, true, AppMain::GetEnableOffscreenRender(), AsyncFile::PRIORITY_0);
+    bounceBeamModel = Resource::LoadModel("Models/Misc/BounceBeam/model", false, true, AppMain::GetEnableOffscreenRender(),
+                                          AsyncFile::PRIORITY_0);
+    missileNoseModel = Resource::LoadModel("Models/Misc/Missile_Nose/model", false, true, AppMain::GetEnableOffscreenRender(),
+                                           AsyncFile::PRIORITY_0);
+    pickupStarModel = Resource::LoadModel("Models/Misc/PickupStar/model", false, true, AppMain::GetEnableOffscreenRender(),
+                                          AsyncFile::PRIORITY_0);
+    pickupStarModel->SetTextureWrap(false);
+    gardensBoardModel = Resource::LoadModel("Models/Board_Gardens/gameplay/costume0/body/model", false, true,
+                                            AppMain::GetEnableOffscreenRender(), AsyncFile::PRIORITY_0);
+    markerPosition.x = -20.0f;
+    markerMetres = 250;
+    unknown184 = 0;
+    facebookBoardModel = Resource::LoadModel("Models/Board_Facebook/gameplay/costume0/body/model", false, true,
+                                             AppMain::GetEnableOffscreenRender(), AsyncFile::PRIORITY_0);
+    LoadAnimClip(boardData, "Models/Board_Facebook/gameplay/costume0/body/model", AsyncFile::PRIORITY_0);
+    unknown18c = 0.0f;
+    boardY = 0.0f;
+    boardRise = 0.0f;
+    boardScore = 250;
+    boardAvatar = 0;
+    boardTimer = 5.0f;
+    topScore = 0;
+    lastScore = 0;
+    boardMinDistance = 35;
+    boardState = 0;
+    boardAnim.from.clip = 99;
+    boardAnim.to.clip = 99;
+    boardBone = boardData.FindBone(StringCrc32("trSkel_body_board"));
+    boardReady = false;
+    boardTopTried = false;
+    boardShowsTop = false;
+    boardWait = 0.0f;
+    boardLeaveSoundPlayed = false;
+    boardPosition = 0;
+    unknown968 = 0;
+    tutorialActive = true;
+    tutorialPrefabs = true;
+    tutorialStage = 0;
+    tutorialTriggerCount = 0;
+    tutorialPrefabCount = 0;
+    unknown2568 = true;
+    tutorialDashAllowed = false;
+    unknown90d = false;
+    if (state->progress & PROGRESS_TUTORIAL_DONE) {
+        tutorialActive = false;
+        tutorialPrefabs = false;
+    }
+    confettiModel = Resource::LoadModel("Models/confetti/gameplay/costume0/body/model", false, true,
+                                        AppMain::GetEnableOffscreenRender(), AsyncFile::PRIORITY_0);
+    for (u32 i = 0; i < (u32)confettiModel->meshCount; i++)
+        confettiModel->meshes[i].blendMode = 1;
+    unknownModel25e4 = 0;
+    player = new Player(this);
+    parallax = new Parallax(g_prefabQueueData.Text(g_prefabQueueData.themes[theme].name),
+                            g_prefabQueueData.themes[theme].alternative);
+    nextParallax = 0;
+
+    // Two kinds of bubbles that are needed all the time.
+    sprintf(path, "Models/Props/prop%u/model", 0);
+    PropManager::g_propManager.Add(path, true);
+    sprintf(path, "Models/Props/prop%u/model", 9);
+    PropManager::g_propManager.Add(path, true);
+
+    queueTheme = theme;
+    queueGroup = 0;
+    slots[0].theme = theme;
+    slots[0].unknownTheme10 = theme;
+    if (sequence.names.size() != 0) {
+        sprintf(path, "Prefabs/%s/%s.pfb", g_prefabQueueData.Text(g_prefabQueueData.themes[theme].name),
+                sequence.names[sequence.current].c_str());
+        slots[0].prefab = new Prefab(path, 0.0f, false, false, false);
+        slots[0].name = sequence.names[sequence.current].c_str();
+        sequence.Next();
+    } else if (owner->creditsActive) {
+        Prefab* start = new Prefab("Prefabs/Credits/Jumping/credits_01.pfb", 0.0f, g_prefabQueueData.themes[theme].alternative,
+                                   false, false);
+        slots[0].name = "Credits start";
+        slots[0].prefab = start;
+        queueGroup = 1;
+    } else {
+        if (tutorialActive) {
+            Prefab* start = new Prefab("Prefabs/Gardens/Jumping/prefab_start_fast.pfb", 0.0f,
+                                       g_prefabQueueData.themes[theme].alternative, false, false);
+            slots[0].name = "Tutorial start";
+            slots[0].prefab = start;
+        } else {
+            Prefab* start = new Prefab("Prefabs/Gardens/Jumping/prefab_start.pfb", 0.0f,
+                                       g_prefabQueueData.themes[theme].alternative, false, false);
+            slots[0].name = "Default start";
+            slots[0].prefab = start;
+        }
+    }
+    slots[0].x = AppMain::GetGame()->config.startPrefabOffsetX;
+    player->data.position.y = 0.0f;
+    slots[0].width = slots[0].prefab->width;
+    slots[0].prefab->ResetProps();
+    slots[0].newTheme = false;
+    prefabsLoaded = 0;
+    // The tutorial and the credits begin at once, so everything has to be there.
+    if (owner->creditsActive || (tutorialActive & !AppMain::GetCreditsActive()))
+        LoadPrefabSlot(1, false);
+    else
+        LoadPrefabSlot(1, true);
+    sequence.Next();
+    if (owner->creditsActive || (tutorialActive & !AppMain::GetCreditsActive()))
+        LoadPrefabSlot(2, false);
+    else
+        LoadPrefabSlot(2, true);
+    sequence.Next();
+    if (owner->creditsActive || (tutorialActive & !AppMain::GetCreditsActive()))
+        LoadPrefabSlot(3, false);
+    else
+        LoadPrefabSlot(3, true);
+    sequence.Next();
+
+    unknown257c[0] = 3.0f;
+    unknown257c[1] = 10.0f;
+    unknown257c[2] = 17.0f;
+    currentSlot = -1;
+    float distance = game->config.cameraDistRunStart;
+    if (owner->creditsActive)
+        distance = (game->config.cameraDistRunStart + game->config.cameraDistRunMax) * 0.5f;
+    cameraDistance = distance;
+    cameraDistanceTarget = distance;
+    pickupPauseTime = 0.0f;
+
+    markerBuffer = new PrimitiveBuffer(0x400, 3);
+    boardBuffer = new PrimitiveBuffer(0x400, 3);
+    boardBuffer->SetCoordinateSpace(2.0f, 2.0f, true, false);
+    creditsBuffer = new PrimitiveBuffer(0x8000, 3);
+    creditsBuffer->SetCoordinateSpace(2.0f, 2.0f, true, false);
+    buffer2604 = new PrimitiveBuffer(0x8000, 3);
+    buffer2604->SetCoordinateSpace(2.25f, 2.0f, true, false);
+    buffer2608 = new PrimitiveBuffer(0x8000, 3);
+    buffer2608->SetCoordinateSpace(2.25f, 2.0f, true, false);
+    creditsBuffer->SetCoordinateSpaceUV(1.0f, -1.0f, 0.0f, 1.0f);
+    buffer2604->SetCoordinateSpaceUV(1.0f, -1.0f, 0.0f, 1.0f);
+    buffer2608->SetCoordinateSpaceUV(1.0f, -1.0f, 0.0f, 1.0f);
+    boardBuffer->SetCoordinateSpaceUV(1.0f, -1.0f, 0.0f, 1.0f);
+    facebookPermissions = false;
+    unknown95c = 0;
+    unknown960 = 1.0f;
+    unknown2574 = 0.0f;
+    cameraLead = 0.0f;
+    gameStartBlend = 0.0f;
+    unknown8f8 = 0;
+    creditsScroll = 0.0f;
+    creditsTime = 0.0f;
+    creditsEndTime = 100000.0f;
+    creditsEnding = false;
+    unknown8fc = 0.0f;
+    nextScoreSize = 64.0f;
+    unknown4 = 57.6f;
+
+    leaderboards = LeaderboardManager::GetLeaderboardManager();
+    leaderboardEntries = leaderboards->getLeaderboardNumEntries(0);
+    // ORIGINAL BEHAVIOR: one behind the last entry, as in Update.
+    boardScore = leaderboards->getLeaderboardScore(0, leaderboardEntries > 0 ? leaderboardEntries : 0);
+    boardCandidateScore = leaderboards->getLeaderboardScore(0, leaderboardPosition);
+    if (!topScore || !lastScore) {
+        topScore = leaderboards->getLeaderboardScore(0, 0);
+        lastScore = leaderboards->getLeaderboardScore(0, leaderboardPosition);
+    }
+    unknown914 = false;
+    leaderboardPosition = leaderboardEntries - 1;
+    unknown233c = true;
+    unknown92c = true;
+    unknown2548 = 0;
+    unknown94c = 0;
+    unknown950 = false;
+    memset(confettiFrames, -1, sizeof(confettiFrames));
+    unknown267c = 0;
+    unknown2680 = 0;
+    boardSound = 0;
+    if (game->creditsActive)
+        player->UseContinue(true);
+    player->data.unknownE10 = false;
+    bestScore = state->bestStats[STAT_SCORE].i;
+}
+
 /** Rain or snow in the current theme, at a random place above the camera. Half as much on slow devices. */
 void World::AddRain(int count) {
     if (!count)

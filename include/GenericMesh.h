@@ -149,6 +149,16 @@ public:
         }
     }
 
+    /** How all its pictures go on beyond their edges. */
+    void SetTextureWrap(bool wrap) {
+        for (int i = 0; i < textureCount; i++) {
+            if (textures[i]) {
+                textures[i]->SetWrapU(wrap);
+                textures[i]->SetWrapV(wrap);
+            }
+        }
+    }
+
     /** Takes the model out of the list of those that are still loading. */
     void RemoveFromPending() {
         pending = false;
