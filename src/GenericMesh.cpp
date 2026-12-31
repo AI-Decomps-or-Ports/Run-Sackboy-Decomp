@@ -11,7 +11,7 @@ bool g_bEnableShadowMaps;
 void GenericModel::UpdateAsync() {
     GenericModel* following = g_pFirstPending;
     while (GenericModel* model = following) {
-        following = model->next;
+        following = model->nextPending;
         if (AsyncFile::IsReady(model->request)) {
             Pak::File file(AsyncFile::GetData(model->request), AsyncFile::GetSize(model->request));
             if (model->filePosition == -1)
@@ -90,15 +90,15 @@ Texture* CreateSpecularLUT(const FVec4& colour, float power) {
 }
 
 void GenericMesh::Enable(Shaders::ProgramName program, int frame, int nextFrame, int frame2, int nextFrame2) {
-    int frameSize = vertexBuffer->stride * vertexCount;
-    vertexBuffer->Enable(0, bindings[0][program], frameSize * frame);
+    int frameSize = vertices->stride * vertexCount;
+    vertices->Enable(0, bindings[0][program], frameSize * frame);
     if (nextFrame >= 0) {
-        vertexBuffer->Enable(1, bindings[1][program], frameSize * nextFrame);
+        vertices->Enable(1, bindings[1][program], frameSize * nextFrame);
         if (frame2 >= 0) {
-            vertexBuffer->Enable(2, bindings[2][program], frameSize * frame2);
+            vertices->Enable(2, bindings[2][program], frameSize * frame2);
             if (nextFrame2 >= 0)
-                vertexBuffer->Enable(3, bindings[3][program], frameSize * nextFrame2);
+                vertices->Enable(3, bindings[3][program], frameSize * nextFrame2);
         }
     }
-    indexBuffer->Enable();
+    indices->Enable();
 }

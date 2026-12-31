@@ -9,11 +9,11 @@
 #include "types.h"
 
 namespace AsyncFile {
-bool Cancel(int slot);
-bool Release(int slot);
-bool IsReady(int slot);
-u32 GetSize(int slot);
-char* GetData(int slot);
+bool IsReady(int request);
+char* GetData(int request);
+u32 GetSize(int request);
+void Release(int request);
+void Cancel(int request);
 }
 
 /** One part of a model: its vertices, its triangles and the shaders that draw it. */
@@ -21,13 +21,13 @@ class GenericMesh {
 public:
     enum { PROGRAM_COUNT = 37 };
 
-    VertexBuffer* vertexBuffer;      /* 0x0: all frames of the animation, one after another */
-    IndexBuffer* indexBuffer;        /* 0x4 */
+    VertexBuffer* vertices;          /* 0x0: all frames of the animation, one after another */
+    IndexBuffer* indices;            /* 0x4 */
     char* unknown8;                  /* 0x8 */
     int vertexCount;                 /* 0xc: in one frame */
     int indexCount;                  /* 0x10 */
-    UNKNOWN(0x14, 0x18);
-    int unknown18[4];                /* 0x18 */
+    int frameCount;                  /* 0x14 */
+    void* unknown18[4];              /* 0x18, not owned */
     /** The attribute numbers of each shader, for the first frame and for those blended with it. */
     u32 bindings[4][PROGRAM_COUNT];  /* 0x28 */
     /** The shaders to use for one frame, two frames, four frames and with shadows. */
@@ -52,14 +52,15 @@ public:
     static int m_metricsMeshCount;
 
     GenericMesh()
-        : vertexBuffer(NULL), indexBuffer(NULL), unknown8(NULL), vertexCount(0), indexCount(0),
+        : vertices(NULL), indices(NULL), unknown8(NULL), vertexCount(0), indexCount(0),
           program((Shaders::ProgramName)0), blendMode(0), layer(0), texture(NULL) {}
 
     ~GenericMesh() {
-        memset(unknown18, 0, sizeof(unknown18));
-        delete vertexBuffer;
+        for (int i = 0; i < 4; i++)
+            unknown18[i] = NULL;
+        delete vertices;
         delete texture;
-        delete indexBuffer;
+        delete indices;
         delete[] unknown8;
     }
 
@@ -76,9 +77,9 @@ public:
     u16 nextMesh;                    /* 0x8 */
     u16 meshStep;                    /* 0xa */
     int request;                     /* 0xc: number of the AsyncFile request */
-    GenericModel* prev;              /* 0x10: list of the models with pending files */
-    GenericModel* next;              /* 0x14 */
-    int meshCount;                   /* 0x18 */
+    GenericModel* previousPending;   /* 0x10: list of the models that are still loading */
+    GenericModel* nextPending;       /* 0x14 */
+    u32 meshCount;                   /* 0x18 */
     int unknown1c;                   /* 0x1c */
     int textureCount;                /* 0x20 */
     bool noTextures;                 /* 0x24 */
@@ -89,8 +90,8 @@ public:
     int unknown30;                   /* 0x30 */
     GenericMesh* meshes;             /* 0x34 */
     Texture** textures;              /* 0x38 */
-    FVec3 boundsMin, boundsMax;      /* 0x3c */
-    FVec3 unknown54, unknown60;      /* 0x54: a copy of the bounds */
+    FVec3 unknown3c, unknown48;      /* 0x3c: the same as the bounds */
+    FVec3 boundsMin, boundsMax;      /* 0x54 */
 
     static GenericModel* g_pFirstPending;
 
@@ -110,16 +111,31 @@ public:
     bool Init(Pak::File* file);
     static void UpdateAsync();
 
-    /** Takes the model out of the list of those with pending files. */
+    /** Takes the model out of the list of those that are still loading. */
     void RemoveFromPending() {
         pending = false;
         if (g_pFirstPending == this)
-            g_pFirstPending = next;
-        if (prev)
-            prev->next = next;
-        if (next)
-            next->prev = prev;
-        prev = NULL;
-        next = NULL;
+            g_pFirstPending = nextPending;
+        if (previousPending)
+            previousPending->nextPending = nextPending;
+        if (nextPending)
+            nextPending->previousPending = previousPending;
+        previousPending = NULL;
+        nextPending = NULL;
     }
+
+    void RenderMesh(int mesh, Shaders::ProgramName program, const FrustumClip* clip, const Matrix44* world, int frame,
+                    int nextFrame, int frame2, int nextFrame2, u32 meshMask);
+    void RenderModelBlend(Shaders::ProgramName program, u32 flags, const FrustumClip* clip, int fromFrame, int toFrame,
+                          float blend, u32 meshMask);
+    void RenderModelBlend2Way(Shaders::ProgramName program, u32 flags, const FrustumClip* clip, int fromFrame, int toFrame,
+                              float blend, int fromFrame2, int toFrame2, float blend2, float blendBetween, u32 meshMask);
 };
+
+/** Stands for "each mesh is drawn with its own shader". */
+const Shaders::ProgramName PROGRAM_OF_MESH = (Shaders::ProgramName)38;
+
+bool GetEnableShadowMap();
+void EnableShadowMap(bool enable);
+void SetSpecularLutValues(const FVec3& tint, float boost);
+Texture* CreateSpecularLUT(const FVec4& colour, float power);

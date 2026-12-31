@@ -5,6 +5,7 @@
 #include "BufferObject.h"
 #include "GenericMesh.h"
 #include "Shaders.h"
+#include "Vectormath.h"
 
 bool BezierMesh::g_bInitialised;
 u32 BezierMesh::g_binding;
@@ -32,20 +33,26 @@ void BezierMesh::Init() {
     g_pVB->attributeCount = 3;
     g_pVB->stride = sizeof(BezierVertex);
     g_pVB->format = VERTEX_FLOAT4 | VERTEX_FLOAT3 << 4 | VERTEX_UBYTE4N << 8;
-    BezierVertex* vertex = (BezierVertex*)g_pVB->Lock();
+    BezierVertex* vertices = (BezierVertex*)g_pVB->Lock();
     for (int i = 0; i < CURVE_STEPS; i++) {
         float t = i / (CURVE_STEPS - 1.0f);
         float s = 1.0f - t;
-        for (int side = 0; side < 2; side++) {
-            vertex->bezier = FVec4(s * s * s, 3.0f * s * s * t, 3.0f * t * t * s, t * t * t);
-            vertex->hodograph = FVec3(3.0f * s * s, 6.0f * s * t, 3.0f * t * t);
-            int v = (int)(t * 255.0f);
-            vertex->texcoord.x = side ? 255 : 0;
-            vertex->texcoord.y = v > 255 ? 255 : v;
-            vertex->texcoord.z = 0;
-            vertex->texcoord.w = 0;
-            vertex++;
-        }
+        BezierVertex& first = vertices[i * 2];
+        BezierVertex& second = vertices[i * 2 + 1];
+        Vectormath::Aos::Vector4 bezier(s * s * s, 3.0f * s * s * t, 3.0f * t * t * s, t * t * t);
+        int v = (int)(t * 255.0f);
+        bezier.Store(first.bezier);
+        first.hodograph = FVec3(3.0f * s * s, 6.0f * s * t, 3.0f * t * t);
+        first.texcoord.x = 0;
+        first.texcoord.y = v > 255 ? 255 : v;
+        first.texcoord.z = 0;
+        first.texcoord.w = 0;
+        bezier.Store(second.bezier);
+        second.hodograph = FVec3(3.0f * s * s, 6.0f * s * t, 3.0f * t * t);
+        second.texcoord.x = 255;
+        second.texcoord.y = v > 255 ? 255 : v;
+        second.texcoord.z = 0;
+        second.texcoord.w = 0;
     }
     g_pVB->Unlock();
 }
