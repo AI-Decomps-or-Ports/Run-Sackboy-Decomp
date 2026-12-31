@@ -76,6 +76,28 @@ inline float GetPickupTime(int pickup, int level) {
     return 0;
 }
 
+/** The smallest pack with at least this many bubbles; 0 and -1 if there is none. */
+static inline const char* GetBubbleProduct(u32 bubbles, int& outPack) {
+    static const u32 packValues[] = {10000, 30000, 50000, 100000, 250000, 500000};
+    outPack = -1;
+    u32 pack = 0;
+    while (packValues[pack] < bubbles) {
+        pack++;
+        if (pack > 5)
+            return 0;
+    }
+    outPack = pack;
+    switch (pack) {
+        case 0: return kProductBubblePack1String;
+        case 1: return kProductBubblePack2String;
+        case 2: return kProductBubblePack3String;
+        case 3: return kProductBubblePack4String;
+        case 4: return kProductBubblePack5String;
+        case 5: return kProductBubblePack6String;
+    }
+    return 0;
+}
+
 /** Bubbles to skip a mission; each skip makes the next one dearer. */
 inline int CalcSkipCost() {
     if (!g_pGame)

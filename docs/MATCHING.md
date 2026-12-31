@@ -33,3 +33,27 @@ What has been learned about how the original was written and compiled. Add to th
 - **Two copies of a destructor** (`D2` and `D0`) come from one virtual destructor.
 - **Local statics** without an exported name are reached as `GOTOFF`; several in one file are merged into one block, so
   all of the file's statics have to be declared, in the right order, before those functions match.
+- **Loop unswitching has a budget for the whole source file.** The original compiled `AppMain.cpp` and all menu pages as
+  one file, so the later functions there have loops with a constant condition left inside, which the compiler moves out
+  in our smaller files. `-mllvm -loop-unswitch-threshold=0` on such a file gives the original's form.
+- **`if (!call())`** gives `cmp #0; beq`, `if (call() == true)` gives `cmp #1; bne`. `cmp #0` on a flag right after branches
+  join means that the variable is an `int`, not a `bool`.
+- **`!found && count < 4` and `count < 4 && !found`** come out differently (`eor #1; tst #1` against `tst; addeq`): try
+  both orders of `&&`.
+- **`else if` chains** often come out with the blocks in reverse order. `cmp #4; cmpne #3` means two cases of a `switch` that
+  hold the same code twice. The order of `case` blocks decides the order of the literal pool and which tails are merged.
+- **Loops that are unrolled completely** are visible: the temporaries of all rounds share one place on the stack, and
+  addresses such as `this + 0xb14` are worked out anew instead of being kept. Four calls in a row may be a loop.
+- **A pointer kept in a register** over several statements is a local `Widget* w`; a pointer loaded each time is
+  `member->` each time. A member loaded before the value to store is worked out: the store is in a small inline function.
+- **Copies of a `FVec2`** through integer registers come from copying the struct, those through `s` registers from its
+  fields. `FVec2 p = w->GetPosition(); p.y -= 1; w->SetPosition(p)` mixes both.
+- **`x < 0 ? -x : x`** gives `vnegmi`, `fabsf` gives `vabs`. `x > c` jumps with `ble`, `!(x <= c)` with `bls`.
+- **Constants that are off by one bit** were calculated: `6.2831807f / 360.0f`, `12.0f * (1.0f / 60.0f)`.
+- **An array of constants stored one by one on the stack** was filled with calls of an inline function
+  (`{MakeColour(1, 2, 3), ...}`); with plain numbers the compiler copies it from read-only data.
+- **A static variable of an inline function** is reached over the GOT, that of a normal function is merged with the other
+  statics of the file. If a member function's static has a name in the library, mark the function
+  `__attribute__((used)) inline`.
+- **`strlen` and `memcpy(length + 1)`** is the game's own copy function; `strcpy` stays a call.
+- **Loops over arrays** use `u32 i`; with `int` the compiler chooses other index registers.
