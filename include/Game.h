@@ -167,7 +167,8 @@ public:
     bool specialActive[SPECIAL_COUNT];  /* 0x2d: boosts bought for this run */
     bool canHeadStart;           /* 0x34 */
     bool unknown35;              /* 0x35 */
-    UNKNOWN(0x36, 0x38);
+    bool showsGuideArrow;        /* 0x36: with the jetpack, when the bubbles are elsewhere */
+    bool guideArrowUp;           /* 0x37 */
     bool unknown38;              /* 0x38 */
     bool unknown39;              /* 0x39 */
     GameCamera camera;           /* 0x3c: for the results */
@@ -183,18 +184,18 @@ public:
     int frameCount;              /* 0x3c8 */
     int runBubbles;              /* 0x3cc: collected in this run, less what was spent */
     u32 shieldBubbles;           /* 0x3d0 */
-    int unknown3d4;              /* 0x3d4 */
-    int unknown3d8;              /* 0x3d8 */
-    float unknown3dc;            /* 0x3dc */
-    bool unknown3e0;             /* 0x3e0 */
-    float unknown3e4;            /* 0x3e4 */
-    bool unknown3e8;             /* 0x3e8 */
-    bool unknown3e9;             /* 0x3e9 */
+    u32 shieldGlowTicks;         /* 0x3d4: for the moving glow around the button when the shield is ready */
+    float shieldShown;           /* 0x3d8: shield bubbles as the ring around the button shows them; follows the real number */
+    float shieldButtonScale;     /* 0x3dc */
+    bool shieldButtonGrows;      /* 0x3e0 */
+    float shieldGlowScale;       /* 0x3e4 */
+    bool shieldGlowGrows;        /* 0x3e8 */
+    bool shieldInUse;            /* 0x3e9 */
     int score;                   /* 0x3ec */
     int bonusScore;              /* 0x3f0 */
     int continuesUsed;           /* 0x3f4, a continue costs one Save-Me Heart more than this */
     int multiplier;              /* 0x3f8 */
-    UNKNOWN(0x3fc, 0x41c);
+    char runBubblesText[0x20];   /* 0x3fc: runBubbles as a text */
 
     /** The boosts that can be bought in the first seconds of a run. */
     struct StartSpecials {
@@ -246,7 +247,7 @@ public:
     } startSpecials;             /* 0x41c */
     float specialPressTime;      /* 0x4a8: seconds since one of these boosts was pressed */
     bool isTutorialRun;          /* 0x4ac */
-    int unknown4b0;              /* 0x4b0 */
+    u32 gaugeBlinkTicks;         /* 0x4b0: pickups that are nearly over blink */
     /* The pages, each with its real layout in the header of its own. */
     Menu::MissionOverlayStorage missionOverlay;   /* 0x4b4 */
     Menu::PauseStorage pausePage;                 /* 0x103c */

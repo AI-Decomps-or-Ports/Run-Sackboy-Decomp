@@ -8,12 +8,14 @@
 #include "GameConfig.h"
 #include "Hud.h"
 #include "Player.h"
+#include "PrimitiveBuffer.h"
 #include "ToolTipManager.h"
 
 extern bool g_bFlyCam;
 extern FVec3 g_flyCamPos, g_flyCamDir;
 
 void PrintNumber(int number, char* outText);
+int GetCachedLocalesFormatDecMark();
 const char* GetLoc(int stringId, int locale);
 namespace Menu {
 class Page;
@@ -24,6 +26,8 @@ void PushPage(Page* page, int layer, bool immediately);
 void PopPage(int layer, bool immediately);
 }
 namespace AppMain {
+int GetNumDigits(int number);
+void FormatKNumberString(int number, char* outText);
 void PauseAudio();
 void SetInitialStickerOn();
 Analytics* GetAnalytics();
@@ -157,7 +161,7 @@ void Game::Enter() {
     isTutorialRun = !(state->progress & PROGRESS_TUTORIAL_DONE);
     startSpecials.Init();
     missionOverlay.timeLeft = 6.0f;
-    unknown4b0 = 0;
+    gaugeBlinkTicks = 0;
     startSpecials.selected = -1;
     specialPressTime = 0;
     AppMain::GetToolTipManager()->Flush();
@@ -192,13 +196,13 @@ void Game::Reset() {
     unknown2c = false;
     deltaTime = 1.0f / 60.0f;
     AppMain::SetWhiteOut(0.0f);
-    unknown3dc = 1.0f;
-    unknown3e0 = true;
-    unknown3e4 = 0.9f;
-    unknown3e8 = true;
-    unknown3e9 = true;
-    unknown3d4 = 0;
-    unknown3d8 = 0;
+    shieldButtonScale = 1.0f;
+    shieldButtonGrows = true;
+    shieldGlowScale = 0.9f;
+    shieldGlowGrows = true;
+    shieldInUse = true;
+    shieldGlowTicks = 0;
+    shieldShown = 0;
     state->ResetRunStats();
     state->missions.ResetInOneGame();
 int costume = -1; if (state->costumeWorn[0] == state->costumeWorn[1] && state->costumeWorn[0] == state->costumeWorn[2]) costume = state->costumeWorn[0];    SetStat(STAT_WHOLE_COSTUME, costume);
@@ -744,4 +748,297 @@ void Game::UpdateFrame(float time) {
         return;
     UpdateStatsInOneGame();
     UpdateMission(true);
+}
+
+/** One of the arrows beside Sackboy; they run away from him, grow and then fade. */
+static inline void DrawGuideArrow(PrimitiveBuffer* buffer, const FVec2& place, float direction, float time, float opacity) {
+    float scale = time * 0.4f + 0.4f;
+    float alpha = 1.0f;
+    float y = direction * (time * 100.0f + 50.0f) + place.y;
+    if (scale > 1.0f) {
+        alpha = (1.5f - time) * 2.0f;
+        scale = 1.0f;
+    }
+    if (alpha < 0.0f)
+        alpha = 0.0f;
+    Hud::AddScaledSprite((Hud::Image)0x163, buffer, place.x, y, scale, direction * scale, true,
+                         0xffffff | (u32)(alpha * opacity * 255.0f) << 24);
+}
+
+/** Where the next digit of the score is in the strip of digits, from the right to the left. It rolls like in a mileage counter.
+ *  lower is the part of the digit to the right that has gone by. */
+static inline float RollDigit(double score, double& divisor, double& lower, bool& first, float digitHeight) {
+    float value = (float)(score / divisor);
+    value -= floorf(value);
+    divisor *= 10.0;
+    float position;
+    if (first) {
+        position = digitHeight * 10.0f * value;
+        lower = value;
+    } else {
+        float digit = floorf(value * 10.0f);
+        float part = (float)((lower - 0.9f) * 10.0);
+        if (part < 0.0f)
+            part = 0.0f;
+        if (part > 1.0f)
+            part = 1.0f;
+        position = digitHeight * part + digitHeight * digit;
+        if (value < 0.9f)
+            lower = 0.0;
+    }
+    first = false;
+    return position;
+}
+
+/** Draws what lies over the run: the pause button, score, bubbles, multiplier, the shield button and the time left of the
+ *  pickups. */
+void Game::RenderFrame2D(PrimitiveBuffer* buffer) {
+    PlayerState* state = AppMain::GetPlayerState();
+    float width = AppMain::GetLogicalWidth();
+    float height = AppMain::GetLogicalHeight();
+    if (AppMain::IsEnteringTransition() || unknown2c)
+        return;
+    buffer->SetBlendMode(PrimitiveBuffer::BLEND_ALPHA);
+    int deathTicks = world->player->data.deathTicks;
+    float spawnTime = world->player->data.spawnTime;
+    if (Menu::GetPage(0) && Menu::GetPage(0) != (Menu::Page*)&tutorialPage && !creditsActive) {
+        if (Menu::GetPage(0) == (Menu::Page*)&missionOverlay && deathTicks <= 0 && !(spawnTime > 0.0f) &&
+            world->player->data.negativitronState != 1) {
+            Hud::AddScaledSprite((Hud::Image)2, buffer, 64.0f, 64.0f, 1.0f, 1.0f, true, 0xffffffff);
+            if (!isTutorialRun && state->playerLevel != 0)
+                RenderSpecialsSelection2D(buffer);
+            if (!specialActive[SPECIAL_MORE_PRIZES] && (AppMain::GetPlayerState()->purchases & PURCHASE_MORE_GOODIES))
+                SetSpecialActive(SPECIAL_MORE_PRIZES, true);
+        }
+        if (startSpecials.timer == 0)
+            return;
+    }
+    if (paused)
+        return;
+    if (deathTicks <= 0 && !(spawnTime > 0.0f) && world->player->data.negativitronState != 1)
+        Hud::AddScaledSprite((Hud::Image)2, buffer, 64.0f, 64.0f, 1.0f, 1.0f, true, 0xffffffff);
+    if (creditsActive)
+        return;
+
+    /* Arrows that run up or down from Sackboy when the bubbles are elsewhere, while he has the jetpack. */
+    static float s_arrowAlpha;
+    static float s_arrowTime;
+    if (showsGuideArrow && AppMain::GetPlayer()->data.pickupTime[PICKUP_JETPACK] > 0.0f) {
+        s_arrowAlpha += config.guideArrowFade;
+        if (s_arrowAlpha > 1.0f)
+            s_arrowAlpha = 1.0f;
+    } else {
+        s_arrowAlpha -= config.guideArrowFade;
+        if (s_arrowAlpha < 0.0f)
+            s_arrowAlpha = 0.0f;
+    }
+    if (s_arrowAlpha > 0.0f) {
+        FVec2 place(0.0f, 0.0f);
+        Player* player = AppMain::GetPlayer();
+        AppMain::Project(FVec3(player->data.position.x, player->data.position.y, 0.0f), place);
+        s_arrowTime += 0.05f;
+        if (s_arrowTime > 0.4f)
+            s_arrowTime = 0.0f;
+        float direction = guideArrowUp ? -1.0f : 1.0f;
+        DrawGuideArrow(buffer, place, direction, s_arrowTime + 0.0f, s_arrowAlpha);
+        DrawGuideArrow(buffer, place, direction, s_arrowTime + 0.4f, s_arrowAlpha);
+        DrawGuideArrow(buffer, place, direction, s_arrowTime + 0.8f, s_arrowAlpha);
+        DrawGuideArrow(buffer, place, direction, s_arrowTime + 1.2f, s_arrowAlpha);
+    }
+    if (!missionDisplayActive)
+        return;
+
+    /* The score, on a slope of ten degrees. The digits roll like those of a mileage counter. */
+    double score = CalculateScore();
+    Hud::AddScaledSprite((Hud::Image)3, buffer, width - 112.0f, 110.0f, 1.0f, 1.0f, true, 0xffffffff);
+    float digitWidth = Hud::GetImageWidth((Hud::Image)43);
+    float digitHeight = Hud::GetImageHeight((Hud::Image)43) / 11.0f;
+    int digits = AppMain::GetNumDigits((int)score);
+    const char* separator = ",";
+    int format = GetCachedLocalesFormatDecMark();
+    switch (format) {
+        case 0:
+        case 3:
+            break;
+        case 2:
+        case 4:
+            separator = " ";
+            break;
+        default:
+            separator = ".";
+            break;
+    }
+    const float angle = 10.0f * (3.14159f / 180.0f);
+    double divisor = 10.0;
+    double lower = 0.0;
+    bool first = true;
+    float offset = (digits - 1) * 25.5f * 0.5f;
+    if ((format == 5 || format == 3 || format == 4) && digits < 5) {
+        /* In these languages numbers below 10000 have no separator. */
+        for (; digits > 0; digits--) {
+            float position = RollDigit(score, divisor, lower, first, digitHeight);
+            Hud::AddRotatedPartialSprite((Hud::Image)43, buffer, width - (offset * -cosf(angle) + 122.0f),
+                                         offset * sinf(angle) + 110.0f, 1.5f, angle, digitWidth, digitHeight, 0.0f, position, 0xffffffff);
+            offset -= 25.5f;
+        }
+    } else {
+        for (int i = 1; digits > 0; i++, digits--) {
+            float position = RollDigit(score, divisor, lower, first, digitHeight);
+            Hud::AddRotatedPartialSprite((Hud::Image)43, buffer, width - (offset * -cosf(angle) + 122.0f),
+                                         offset * sinf(angle) + 110.0f, 1.5f, angle, digitWidth, digitHeight, 0.0f, position, 0xffffffff);
+            if (digits == 1)
+                break;
+            if (i % 3 == 0) {
+                offset -= 12.75f;
+                float x = width - (offset * -cosf(angle) + 126.0f);
+                float y = offset * sinf(angle) + 128.0f;
+                FreeTypeFont* font = AppMain::GetTrueTypeFont((AppMain::FontStyle)11);
+                buffer->PrintRotate(font, FVec2(x, y), AppMain::GetTrueTypeFontSize((AppMain::FontStyle)2), 1.0f, angle, 0xffffffff, 5,
+                                    separator);
+            }
+            offset -= 25.5f;
+        }
+    }
+
+    AppMain::FormatKNumberString(runBubbles, runBubblesText);
+    float right = width - 60.0f;
+    u32 bubbles = runBubbles;
+    FreeTypeFont* font = AppMain::GetTrueTypeFont((AppMain::FontStyle)0);
+    if (bubbles < 1000)
+        buffer->PrintRotate(font, FVec2(right, 81.0f), AppMain::GetTrueTypeFontSize((AppMain::FontStyle)3), 1.0f, -7.0f, 0xff57321e, 5,
+                            "%s", runBubblesText);
+    else
+        buffer->PrintRotate(font, FVec2(right + 37.0f, 73.0f), AppMain::GetTrueTypeFontSize((AppMain::FontStyle)4), 1.0f, -9.0f,
+                            0xff57321e, 6, "%s", runBubblesText);
+    font = AppMain::GetTrueTypeFont((AppMain::FontStyle)0);
+    buffer->PrintRotate(font, FVec2(width - 118.0f, 63.0f), AppMain::GetTrueTypeFontSize((AppMain::FontStyle)4), 1.0f, -8.0f,
+                        0xffffffff, 5, "x%d", multiplier);
+    RenderPostSpecialsSelection2D(buffer);
+    world->RenderNextLeaderboardScore(width - 120.0f, 160.0f);
+
+    /* The shield button, with a ring that shows how many bubbles are still needed, or how long the shield still lasts. */
+    Player* player = world->player;
+    if ((player->data.runTime < 3.0f || missionDisplayActive) &&
+        (!(specialActive[SPECIAL_MEGA_HEAD_START] | specialActive[SPECIAL_HEAD_START]) || unknown35) && player->anim.to.clip != 35) {
+        float shieldTime = player->data.shieldTime;
+        if (shieldTime > 0.0f) {
+            if (shieldTime > config.shieldTime)
+                shieldTime = config.shieldTime;
+            float part = shieldTime / config.shieldTime;
+            if (!shieldInUse) {
+                shieldButtonScale = 1.0f;
+                shieldButtonGrows = false;
+                shieldInUse = true;
+            } else if (!shieldButtonGrows) {
+                shieldButtonScale -= 1.0f / 30.0f;
+                if (shieldButtonScale < 0.7f)
+                    shieldButtonGrows = true;
+            } else if (shieldButtonScale < 1.0f) {
+                shieldButtonScale += 1.0f / 30.0f;
+            } else {
+                shieldGlowGrows = true;
+                shieldGlowScale = 0.9f;
+            }
+            Hud::AddScaledSprite((Hud::Image)153, buffer, 60.0f, height - 60.0f, shieldButtonScale, shieldButtonScale, true, 0xffffffff);
+            Hud::AddScaledPieChart((Hud::Image)155, buffer, 60.0f, height - 60.0f, shieldButtonScale, shieldButtonScale, 1.0f - part,
+                                   1.0f, true, 0xffb7e200);
+        } else if (shieldShown < shieldBubblesNeeded) {
+            Hud::AddScaledSprite((Hud::Image)154, buffer, 60.0f, height - 60.0f, 1.0f, 1.0f, true, 0xffffffff);
+            if (shieldShown < shieldBubbles)
+                shieldShown += 100.0f / 60.0f;
+            if (shieldShown > shieldBubbles)
+                shieldShown = shieldBubbles;
+            Hud::AddScaledPieChart((Hud::Image)155, buffer, 60.0f, height - 60.0f, -1.0f, 1.0f, 1.0f - shieldShown / shieldBubblesNeeded,
+                                   1.0f, true, 0xffb7e200);
+        } else {
+            if (shieldInUse)
+                AudioFX::Play((AudioFX::ID)118, 1.0f, 1.0f, false, false);
+            if (state->runStats[61] == 0 && shieldInUse) {
+                state->stats[88]++;
+                state->dirty = true;
+            }
+            shieldInUse = false;
+            if (shieldButtonGrows) {
+                shieldButtonScale += 1.0f / 180.0f;
+                if (shieldButtonScale > 1.05f)
+                    shieldButtonGrows = false;
+            } else {
+                shieldButtonScale -= 1.0f / 180.0f;
+                if (shieldButtonScale < 0.95f)
+                    shieldButtonGrows = true;
+            }
+            if (shieldGlowGrows) {
+                shieldGlowScale += 1.0f / 60.0f;
+                if (shieldGlowScale > 1.3f)
+                    shieldGlowGrows = false;
+            } else if (shieldGlowScale > 0.0f) {
+                shieldGlowScale -= 1.0f / 60.0f;
+            }
+            shieldGlowTicks++;
+            if (shieldGlowTicks < 5) {
+                Hud::AddScaledSprite((Hud::Image)157, buffer, 95.0f, height - 112.0f, -1.0f, 1.0f, false, 0xffffffff);
+            } else if (shieldGlowTicks < 10) {
+                Hud::AddScaledSprite((Hud::Image)158, buffer, 95.0f, height - 112.0f, -1.0f, 1.0f, false, 0xffffffff);
+            } else if (shieldGlowTicks < 15) {
+                Hud::AddScaledSprite((Hud::Image)159, buffer, 95.0f, height - 112.0f, -1.0f, 1.0f, false, 0xffffffff);
+            } else if (shieldGlowTicks < 20) {
+                Hud::AddScaledSprite((Hud::Image)160, buffer, 95.0f, height - 112.0f, -1.0f, 1.0f, false, 0xffffffff);
+            } else if (shieldGlowTicks < 25) {
+                Hud::AddScaledSprite((Hud::Image)161, buffer, 95.0f, height - 112.0f, -1.0f, 1.0f, false, 0xffffffff);
+            } else if (shieldGlowTicks < 30) {
+                Hud::AddScaledSprite((Hud::Image)162, buffer, 95.0f, height - 112.0f, -1.0f, 1.0f, false, 0xffffffff);
+            } else {
+                Hud::AddScaledSprite((Hud::Image)157, buffer, 95.0f, height - 112.0f, -1.0f, 1.0f, false, 0xffffffff);
+                shieldGlowTicks = 0;
+            }
+            Hud::AddScaledSprite((Hud::Image)156, buffer, 60.0f, height - 60.0f, shieldGlowScale, shieldGlowScale, true, 0xffffffff);
+            Hud::AddScaledSprite((Hud::Image)153, buffer, 60.0f, height - 60.0f, shieldButtonScale, shieldButtonScale, true, 0xffffffff);
+            Hud::AddScaledPieChart((Hud::Image)155, buffer, 60.0f, height - 60.0f, shieldButtonScale, shieldButtonScale, 0.0f, 1.0f,
+                                   true, 0xffb7e200);
+        }
+    }
+
+    /* A gauge for each pickup that he has. It comes in from below, and blinks in the last two seconds. */
+    if ((float)world->player->data.pickupCount > 0.0f) {
+        static const int s_pickupImages[4] = {125, 131, 131, 137};
+        float x = 231.5f;
+        float y = height - 37.0f;
+        bool blinks = false;
+        for (int i = 0; i < 4; i++) {
+            float timeLeft = world->player->data.pickupTime[i];
+            if (timeLeft > 0.0f) {
+                if (timeLeft < 2.0f) {
+                    if (!blinks)
+                        gaugeBlinkTicks++;
+                    blinks = true;
+                    if (gaugeBlinkTicks >= 6) {
+                        x += 180.0f;
+                        if (gaugeBlinkTicks >= 11)
+                            gaugeBlinkTicks = 0;
+                        continue;
+                    }
+                }
+                int level = state->upgradeLevel[i];
+                float duration = AppMain::GetGame()->config.pickupTime[i][level];
+                float passed = duration - timeLeft;
+                float below = 0.0f;
+                if (passed < 0.25f)
+                    below = passed * -4.0f * 70.0f + 70.0f;
+                float part = timeLeft / duration - 0.1f;
+                float partX = x - 36.0f;
+                while (part > 0.0f) {
+                    u32 colour = 0xffffffff;
+                    if (below == 0.0f && part < 0.1f)
+                        colour = 0xffffff | (u32)(part / 0.1f * 255.0f) << 24;
+                    Hud::AddScaledSprite((Hud::Image)205, buffer, partX, y + below, 1.0f, 1.0f, true, colour);
+                    part -= 1.0f / 11.0f;
+                    partX += 12.0f;
+                }
+                Hud::AddScaledSprite((Hud::Image)204, buffer, x, y + below, 1.0f, 1.0f, true, 0xffffffff);
+                Hud::AddScaledSprite((Hud::Image)(s_pickupImages[i] + level), buffer, x - 64.0f, y + 3.0f + below, 1.0f, 1.0f, true,
+                                     0xffffffff);
+                x += 180.0f;
+            }
+        }
+    }
 }
