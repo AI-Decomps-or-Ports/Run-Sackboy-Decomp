@@ -104,7 +104,7 @@ void MenuOptions::OnRelease(Widget* widget) {
         PlaySound(2);
         AppMain::g_pGame->creditsActive = true;
         if (AppMain::g_pCurrentScreen && AppMain::g_pCurrentScreen == AppMain::g_pGame)
-            AppMain::g_pGame->runAgainMode = true;
+            AppMain::g_pGame->introScreenPage.runAgainMode = true;
         AppMain::RequestScreen(AppMain::g_pGame);
     } else {
         for (u32 i = 0; i < ITEMS; i++) {

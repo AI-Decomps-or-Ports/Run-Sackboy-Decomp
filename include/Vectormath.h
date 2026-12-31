@@ -50,7 +50,37 @@ public:
         r.rows[3] = Vector4(0.0f, 0.0f, 0.0f, 1.0f);
         return r;
     }
+    static Matrix4 Scale(float scale) {
+        Matrix4 r;
+        r.rows[0] = Vector4(scale, 0.0f, 0.0f, 0.0f);
+        r.rows[1] = Vector4(0.0f, scale, 0.0f, 0.0f);
+        r.rows[2] = Vector4(0.0f, 0.0f, scale, 0.0f);
+        r.rows[3] = Vector4(0.0f, 0.0f, 0.0f, 1.0f);
+        return r;
+    }
 };
+
+/** A row vector times a matrix. */
+inline Vector4 operator*(const Vector4& row, const Matrix4& m) {
+    return m.rows[0] * row.GetX() + m.rows[1] * row.GetY() + m.rows[2] * row.GetZ() + m.rows[3] * row.GetW();
+}
+inline Matrix4 operator*(const Matrix4& a, const Matrix4& b) {
+    Vector4 row0 = a.rows[0] * b;
+    Vector4 row1 = a.rows[1] * b;
+    Vector4 row2 = a.rows[2] * b;
+    Vector4 row3 = a.rows[3] * b;
+    Matrix4 r;
+    r.rows[0] = row0;
+    r.rows[1] = row1;
+    r.rows[2] = row2;
+    r.rows[3] = row3;
+    return r;
+}
+
+/** Where a direction points after the matrix has turned it. */
+inline Vector4 TransformDirection(const Matrix4& m, const FVec3& direction) {
+    return m.rows[0] * direction.x + m.rows[1] * direction.y + m.rows[2] * direction.z;
+}
 
 /** Where a point is after the matrix has turned and moved it. */
 inline Vector4 TransformPoint(const Matrix4& m, const FVec3& point) {

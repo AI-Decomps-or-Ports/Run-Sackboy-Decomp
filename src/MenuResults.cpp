@@ -395,7 +395,7 @@ void Results::OnRelease(Widget* widget) {
         } else if (buttons[BUTTON_PLAY] == widget) {
             widget->colour = Colour(COLOUR_BLUE);
             if (AppMain::IsGameScreen())
-                AppMain::g_pGame->runAgainMode = true;
+                AppMain::g_pGame->introScreenPage.runAgainMode = true;
             AppMain::GetPoppit()->SetVisible(false);
             PlaySound(2);
             Flush(false, 0);

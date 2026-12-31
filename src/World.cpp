@@ -4,6 +4,7 @@
 #include <GLES2/gl2ext.h>
 #include <math.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 #include "AppMain.h"
@@ -781,10 +782,249 @@ World::~World() {
     SafeDelete(player);
     SafeDelete(parallax);
     SafeDelete(nextParallax);
-    SafeDelete(startTextBuffer);
+    SafeDelete(markerBuffer);
     SafeDelete(buffer2604);
     SafeDelete(buffer2608);
     SafeDelete(creditsBuffer);
+}
+
+/** Puts somebody on the board. ORIGINAL BEHAVIOR: the picture is that of the one who was on it before. */
+inline void World::ChooseBoard(int index) {
+    snprintf(boardName, 64, "%s", leaderboards->getLeaderboardName(0, index));
+    if (leaderboards->getLeaderboardEntryType(0, boardPosition) == 1)
+        boardAvatar = leaderboards->getLeaderboardAvatar(0, boardPosition);
+    else if (leaderboards->getLeaderboardEntryType(0, boardPosition) == 0)
+        boardAvatar = 0;
+    boardPosition = index;
+    boardMinDistance = 35;
+    boardScore = boardCandidateScore;
+    boardReady = true;
+}
+
+/** Everything moves towards Sackboy, who stays where he is. Returns how far. */
+float World::Update(float deltaTime) {
+    // The number of metres that stands in the level.
+    markerRise = (player->data.position.y + 2.0f - markerPosition.y) * 0.05f;
+    markerPosition.y += markerRise;
+    PlayerState* state = AppMain::GetPlayerState();
+    markerPosition.x = ((float)markerMetres - state->RunStatFloat(STAT_DISTANCE)) * 0.5f;
+    if (markerPosition.x < -30.0f || (markerPosition.x > 20.0f && markerPosition.x < 50.0f && boardState))
+        markerMetres += 250;
+
+    float distance = (player->data.unknownE08 ? 1.0f : themeBlend) * player->data.velocity.x;
+    float playerX = player->data.position.x;
+    int current = GetMostSuitablePrefabByPos(playerX);
+    if (!player->IsStopped()) {
+        if (themeBlend < 1.0f)
+            themeBlend += 0.0075f;
+        if (themeBlend > 1.0f)
+            themeBlend = 1.0f;
+        currentSlot = current;
+        pickupLastPosX -= distance;
+        for (int i = 0, slot = current; i < 4; i++) {
+            float x = slots[slot].x - distance;
+            float width = slots[slot].width;
+            slots[slot].x = x;
+            if (slot == current && playerX - x > width * 0.5f && sequence.names.size() == 0) {
+                if (slots[slot].theme > 0 && slots[slot].theme != theme) {
+                    state->themesReached++;
+                    if (state->themesReached >= 2) {
+                        state->progress |= PROGRESS_REACHED_THEMES;
+                        state->dirty = true;
+                    }
+                }
+                LoadTheme(slots[slot].theme, false);
+            }
+            slot = (slot + 1) % 4;
+        }
+        for (int i = current; i < current + 4; i++) {
+            int slot = i % 4;
+            if (slots[slot].x + slots[slot].width < -8.0f)
+                LoadPrefabSlot(slot, true);
+        }
+        unknown16c -= distance;
+        scroll[0] += distance;
+        if (scroll[0] > 444.4444f)
+            scroll[0] -= 444.4444f;
+        scroll[1] += distance;
+        if (scroll[1] > 166.66666f)
+            scroll[1] -= 166.66666f;
+        scroll[2] += distance;
+        if (scroll[2] > 33.333332f)
+            scroll[2] -= 33.333332f;
+        scroll[3] += distance;
+        if (scroll[3] > 22.222221f)
+            scroll[3] -= 22.222221f;
+        if (unknown16c < -10.8f)
+            unknown16c += 10.8f;
+        if (unknown16c > 10.8f)
+            unknown16c -= 10.8f;
+    }
+
+    // Moves the player on after he has come back, a little in every frame.
+    if (nudge > 0.0f) {
+        nudge -= 0.5f;
+        if (nudge < 0.0f)
+            nudge = 0.0f;
+    }
+    if (nudge < 0.0f) {
+        nudge += 0.5f;
+        if (nudge > 0.0f)
+            nudge = 0.0f;
+    }
+    if (nudge == 0.0f)
+        unknown188 = false;
+
+    player->Update(deltaTime);
+
+    float move = nudge;
+    if (!player->IsStopped()) {
+        if (move > 0.5f)
+            move = 0.5f;
+        if (move < -0.5f)
+            move = -0.5f;
+        if (!game->introScreenActive && !(tutorialActive & !AppMain::GetCreditsActive())) {
+            game->AddDistance(distance + move);
+            game->AddTime(deltaTime);
+        }
+        unknown16c -= move;
+        scroll[0] += move;
+        scroll[1] += move;
+        scroll[2] += move;
+        scroll[3] += move;
+        for (int i = 0, slot = current; i < 4; i++) {
+            slots[slot].x -= move;
+            slots[slot].prefab->x = slots[slot].x;
+            slot = (slot + 1) % 4;
+        }
+    }
+    if (unknown255c)
+        unknown255c = false;
+
+    if (leaderboardEntries != leaderboards->getLeaderboardNumEntries(0)) {
+        leaderboardEntries = leaderboards->getLeaderboardNumEntries(0);
+        // ORIGINAL BEHAVIOR: one behind the last entry, probably meant to be leaderboardPosition.
+        u32 index = leaderboardEntries;
+        leaderboardPosition = index - 1;
+        boardScore = leaderboards->getLeaderboardScore(0, (int)(index - 1) < 0 ? 0 : index);
+        boardCandidateScore = leaderboards->getLeaderboardScore(0, leaderboardPosition);
+        if (!topScore || !lastScore) {
+            topScore = leaderboards->getLeaderboardScore(0, 0);
+            lastScore = leaderboards->getLeaderboardScore(0, leaderboardPosition);
+        }
+    }
+
+    UpdateConfetti(player->IsStopped() ? 0.0f : -distance);
+    UpdateCamera(deltaTime);
+    UpdateBubbleSequence(deltaTime);
+    Prefab::UpdatePropRipple();
+    if (AppMain::GetPlayerState()->season == 1) {
+        if (AppMain::GetGame()->introScreenActive && !(lrand48() & 7))
+            AddIntroSnow(1);
+    } else {
+        AddRain(g_prefabQueueData.themes[theme].rain);
+    }
+
+    if (!AppMain::GetCreditsActive()) {
+        if ((leaderboardPosition > 0 || boardState) && !AppMain::GetTutorialActive() &&
+            AppMain::GetGame()->HasShownMissionDisplay() == true) {
+            // The board that swings in from above when somebody on the leaderboard is about to be beaten.
+            u32 score = game->score;
+            boardWait += deltaTime;
+            u32 metres = (boardScore - score) / game->GetCurrentMultiplier();
+            if (metres < (u32)boardMinDistance && boardState == 0 && boardReady && player->data.deathTicks <= 0) {
+                if ((markerPosition.x < 21.0f && markerPosition.x > -10.0f) || player->data.pickupTime[PICKUP_JETPACK] > 0.0f) {
+                    // Something is in the way.
+                    boardTimer = 3.0f;
+                    boardReady = false;
+                    boardTopTried = false;
+                } else {
+                    boardState = 1;
+                    boardAnim.SetClip(99, true);
+                    boardAnim.SetClip(99, true);
+                    boardTimer = 10.0f;
+                    boardReady = false;
+                    boardTopTried = false;
+                    boardY = game->camera.currentPosition.y + 10.0f;
+                    boardRise = 0.0f;
+                    boardLeaveSoundPlayed = false;
+                }
+            } else if (boardState == 0) {
+                boardTimer -= deltaTime;
+                if (!boardReady && boardTimer < 0.0f) {
+                    // Somebody a little ahead.
+                    if (leaderboardPosition >= 110)
+                        leaderboardPosition = 108;
+                    for (int i = leaderboardPosition; i > 0; i--) {
+                        boardCandidateScore = leaderboards->getLeaderboardScore(0, i);
+                        if (boardCandidateScore >= score) {
+                            u32 ahead = (boardCandidateScore - score) / game->GetCurrentMultiplier();
+                            u32 random = VeryRandom::Get();
+                            if (ahead > (u32)boardMinDistance && (random % 5 < 3 || boardWait > 10.0f)) {
+                                boardWait = 0.0f;
+                                ChooseBoard(i);
+                                boardShowsTop = false;
+                                break;
+                            }
+                        }
+                        if (i <= leaderboardPosition - 10)
+                            break;
+                    }
+                } else if (!boardTopTried) {
+                    if ((leaderboardPosition > unknown2334 - 2 &&
+                         leaderboardPosition < leaderboards->getMyLeaderboardPositon(0) + 2) || leaderboardPosition <= 2) {
+                        // The best one, or else another one.
+                        int index = 0;
+                        u32 candidate = leaderboards->getLeaderboardScore(0, 0);
+                        boardCandidateScore = candidate;
+                        int multiplier = game->GetCurrentMultiplier();
+                        if (score >= boardCandidateScore || (candidate - score) / multiplier >= (u32)boardMinDistance * 3) {
+                            candidate = leaderboards->getLeaderboardScore(0, unknown2334);
+                            boardCandidateScore = candidate;
+                            multiplier = game->GetCurrentMultiplier();
+                            if (score >= boardCandidateScore || (candidate - score) / multiplier >= (u32)boardMinDistance * 3) {
+                                boardTopTried = true;
+                                goto done;
+                            }
+                            index = unknown2334;
+                            boardWait = 0.0f;
+                        }
+                        boardTopTried = true;
+                        ChooseBoard(index);
+                        boardShowsTop = true;
+                    }
+                }
+            } else if (boardState != 3) {
+                boardY = game->camera.currentPosition.y - 3.1f;
+                if ((u32)boardScore < score)
+                    boardState = 3;
+            }
+            done:
+            if (boardState == 3) {
+                boardY = game->camera.currentPosition.y - 3.1f + boardRise;
+                if (!boardLeaveSoundPlayed) {
+                    if (boardAnim.to.ticks >> boardAnim.subFrameShift > 50 || boardAnim.to.clip != 99) {
+                        boardLeaveSoundPlayed = true;
+                        if (boardShowsTop)
+                            boardSound = AudioFX::Play((AudioFX::ID)115, 1.0f, 1.0f, false, true);
+                        else
+                            boardSound = AudioFX::Play((AudioFX::ID)116, 1.0f, 1.0f, false, true);
+                    }
+                }
+                if (boardLeaveSoundPlayed) {
+                    boardRise += deltaTime * 8.0f;
+                    if (boardY > 20.0f)
+                        boardState = 0;
+                }
+            }
+        }
+    }
+
+    int slot = currentSlot;
+    static int lastSlot = -1;
+    if (!(AppMain::GetGame()->introScreenActive || slot == 0 || slot == lastSlot))
+        lastSlot = slot;
+    return distance + move;
 }
 
 /** Moves the camera: over the start position, behind Sackboy, or closer to him for a moment when he picks something up. */
@@ -1252,7 +1492,7 @@ void World::Render(float deltaTime) {
 
     if (!(unknown2574 >= 1.0f)) {
         /* The figure of the theme next to the text at the start; it is louder the nearer it is. */
-        if (startTextPosition.x < 20.0f && startTextPosition.x > -10.0f) {
+        if (markerPosition.x < 20.0f && markerPosition.x > -10.0f) {
             if (player->data.unknownE0a || game->paused) {
                 StopStartTextSound();
             } else {
@@ -1271,14 +1511,14 @@ void World::Render(float deltaTime) {
                 }
                 if (startTextSound) {
                     float gain;
-                    if (startTextPosition.x > 0.0f)
-                        gain = (20.0f - startTextPosition.x) / 20.0f;
+                    if (markerPosition.x > 0.0f)
+                        gain = (20.0f - markerPosition.x) / 20.0f;
                     else
-                        gain = (-10.0f - startTextPosition.x) / -10.0f;
+                        gain = (-10.0f - markerPosition.x) / -10.0f;
                     startTextSound->SetGain(gain);
                 }
             }
-            matrix = Matrix44::Translation(FVec3(startTextPosition.x, startTextPosition.y, 2.0f));
+            matrix = Matrix44::Translation(FVec3(markerPosition.x, markerPosition.y, 2.0f));
             AppMain::SetModelMatrix(matrix, 0.01935f);
             static int ticks;
             int frameCount = gardensBoardModel->meshes->frameCount;
@@ -1821,16 +2061,16 @@ void World::RenderAfterCopy(float deltaTime) {
     }
     player->RenderAlpha(deltaTime);
 
-    AppMain::SetModelMatrix(Matrix44::Translation(FVec3(startTextPosition.x, startTextPosition.y, 2.1f)), 0.1f * 0.1f);
-    PrintNumber(startNumber, startNumberText);
-    startTextBuffer->Print(AppMain::GetTrueTypeFont((AppMain::FontStyle)11), FVec2(-5.0f, 0.0f),
+    AppMain::SetModelMatrix(Matrix44::Translation(FVec3(markerPosition.x, markerPosition.y, 2.1f)), 0.1f * 0.1f);
+    PrintNumber(markerMetres, markerText);
+    markerBuffer->Print(AppMain::GetTrueTypeFont((AppMain::FontStyle)11), FVec2(-5.0f, 0.0f),
                            AppMain::GetTrueTypeFontSize((AppMain::FontStyle)10), 1.0f, 0xffffffff, TEXT_ALIGN_CENTRE, "%s",
-                           startNumberText);
-    startTextBuffer->Print(AppMain::GetTrueTypeFont((AppMain::FontStyle)11), FVec2(-5.0f, -25.0f),
+                           markerText);
+    markerBuffer->Print(AppMain::GetTrueTypeFont((AppMain::FontStyle)11), FVec2(-5.0f, -25.0f),
                            AppMain::GetTrueTypeFontSize((AppMain::FontStyle)0), 1.0f, 0xffffffff, TEXT_ALIGN_CENTRE,
                            GetLoc(463, Resource::GetLocale()));
     glDisable(GL_CULL_FACE);
-    startTextBuffer->Render(true, !(unknown2574 >= 1.0f));
+    markerBuffer->Render(true, !(unknown2574 >= 1.0f));
 
     if (boardState && !player->data.unknownE0a) {
         boardTextHeight = 0.384f;
