@@ -477,6 +477,7 @@ void ShopItems<COUNT, UNKNOWN_CHOICE, PAGES>::InitAllDynamicText() {
         if (upper) {
             if (text[i] == ' ' || text[i] == '-') {
                 upperLine[length] = 0;
+                length = 0;
                 upper = false;
                 continue;
             }
