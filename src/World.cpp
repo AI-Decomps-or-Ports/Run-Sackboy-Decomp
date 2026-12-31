@@ -1172,8 +1172,8 @@ void World::Render(float deltaTime) {
         g_clipMin.x -= 20.0f;
     AppMain::SetModelMatrix(Matrix44::Identity(), 1.0f);
 
-    /* The string between Sackboy and the menu: it ends where the line from the camera through the menu's left edge meets
-       the plane that he runs in. */
+    /* The string between Sackboy and the menu: it ends where the line from the camera through the menu's left edge
+       meets the plane that he runs in. */
     FVec2 menuCentre, menuSize;
     AppMain::GetPoppit()->GetPlace(menuCentre, menuSize);
     FVec3 menuPoint(menuCentre.x - menuSize.x * 0.5f + 1.0f, menuCentre.y, 0.99f);
@@ -1261,11 +1261,14 @@ void World::Render(float deltaTime) {
                 if (!startTextSound) {
                     const char* name = g_prefabQueueData.Text(g_prefabQueueData.themes[theme].name);
                     if (strcmp(name, "Avalonia") == 0)
-                        startTextSound = AudioFX::Play((AudioFX::ID)(VeryRandom::Get() % 4 + 101), 1.0f, 1.0f, false, true);
+                        startTextSound = AudioFX::Play((AudioFX::ID)(VeryRandom::Get() % 4 + 101),
+                                                        1.0f, 1.0f, false, true);
                     else if (strcmp(name, "Canyons") == 0)
-                        startTextSound = AudioFX::Play((AudioFX::ID)(VeryRandom::Get() % 5 + 105), 1.0f, 1.0f, false, true);
+                        startTextSound = AudioFX::Play((AudioFX::ID)(VeryRandom::Get() % 5 + 105),
+                                                        1.0f, 1.0f, false, true);
                     else
-                        startTextSound = AudioFX::Play((AudioFX::ID)(VeryRandom::Get() % 5 + 110), 1.0f, 1.0f, false, true);
+                        startTextSound = AudioFX::Play((AudioFX::ID)(VeryRandom::Get() % 5 + 110),
+                                                        1.0f, 1.0f, false, true);
                     if (startTextSound)
                         startTextSoundId = startTextSound->playId;
                 }
@@ -1354,7 +1357,7 @@ inline void ScrollBackAndForth(float& scroll, bool& back, float limit, float ste
     }
 }
 
-/** The board after the run: the list of the scores to beat, which can be moved with a finger, and the score of this run. */
+/** The board after the run: the list of the scores to beat, which a finger can move, and the score of this run. */
 void World::RenderResults(float deltaTime) {
     float width = AppMain::GetLogicalWidth();
     PlayerState* state = AppMain::GetPlayerState();
@@ -1531,30 +1534,34 @@ void World::RenderResults(float deltaTime) {
         static float angle = -68.0f;
         angle -= 1.0f;
         AppMain::GetPrimitiveBuffer()->PrintCircle(font, FVec2(width - 116.0f, 117.0f),
-                                                   AppMain::GetTrueTypeFontSize((AppMain::FontStyle)4), 1.0f, angle, 66.0f,
-                                                   true, 0xffffffff, GetLoc(10, Resource::GetLocale()));
+                                                   AppMain::GetTrueTypeFontSize((AppMain::FontStyle)4), 1.0f, angle,
+                                                   66.0f, true, 0xffffffff, GetLoc(10, Resource::GetLocale()));
     }
-    Hud::AddScaledSprite((Hud::Image)3, AppMain::GetPrimitiveBuffer(), width - 112.0f, 110.0f, 1.0f, 1.0f, true, 0xffffffff);
+    Hud::AddScaledSprite((Hud::Image)3, AppMain::GetPrimitiveBuffer(), width - 112.0f, 110.0f, 1.0f, 1.0f, true,
+                         0xffffffff);
     float pulse = sinf(resultsScorePhase);
     resultsScorePhase += 0.125f;
     AppMain::FormatKNumberString(state->runStats[STAT_SCORE], nextScoreText);
-    AppMain::GetPrimitiveBuffer()->PrintRotate(AppMain::GetTrueTypeFont((AppMain::FontStyle)11), FVec2(width - 120.0f, 120.0f),
-                                               AppMain::GetTrueTypeFontSize((AppMain::FontStyle)2), Abs(pulse) * 0.2f + 1.0f,
-                                               10.0f, 0xffffffff, TEXT_ALIGN_CENTRE | TEXT_ALIGN_MIDDLE, "%s", nextScoreText);
+    AppMain::GetPrimitiveBuffer()->PrintRotate(
+        AppMain::GetTrueTypeFont((AppMain::FontStyle)11), FVec2(width - 120.0f, 120.0f),
+        AppMain::GetTrueTypeFontSize((AppMain::FontStyle)2), Abs(pulse) * 0.2f + 1.0f, 10.0f, 0xffffffff,
+        TEXT_ALIGN_CENTRE | TEXT_ALIGN_MIDDLE, "%s", nextScoreText);
     AppMain::FormatKNumberString(bubbles, nextScoreText);
     float bubblesX = width - 60.0f;
     if (bubbles < 1000)
-        AppMain::GetPrimitiveBuffer()->PrintRotate(AppMain::GetTrueTypeFont((AppMain::FontStyle)0), FVec2(bubblesX, 81.0f),
-                                                   AppMain::GetTrueTypeFontSize((AppMain::FontStyle)3), 1.0f, -7.0f,
-                                                   0xff57321e, TEXT_ALIGN_CENTRE | TEXT_ALIGN_MIDDLE, "%s", nextScoreText);
+        AppMain::GetPrimitiveBuffer()->PrintRotate(
+            AppMain::GetTrueTypeFont((AppMain::FontStyle)0), FVec2(bubblesX, 81.0f),
+            AppMain::GetTrueTypeFontSize((AppMain::FontStyle)3), 1.0f, -7.0f, 0xff57321e,
+            TEXT_ALIGN_CENTRE | TEXT_ALIGN_MIDDLE, "%s", nextScoreText);
     else
-        AppMain::GetPrimitiveBuffer()->PrintRotate(AppMain::GetTrueTypeFont((AppMain::FontStyle)0),
-                                                   FVec2(bubblesX + 37.0f, 73.0f),
-                                                   AppMain::GetTrueTypeFontSize((AppMain::FontStyle)4), 1.0f, -9.0f,
-                                                   0xff57321e, TEXT_ALIGN_RIGHT | TEXT_ALIGN_MIDDLE, "%s", nextScoreText);
-    AppMain::GetPrimitiveBuffer()->PrintRotate(AppMain::GetTrueTypeFont((AppMain::FontStyle)0), FVec2(width - 118.0f, 63.0f),
-                                               AppMain::GetTrueTypeFontSize((AppMain::FontStyle)4), 1.0f, -8.0f, 0xffffffff,
-                                               TEXT_ALIGN_CENTRE | TEXT_ALIGN_MIDDLE, "x%d", multiplier);
+        AppMain::GetPrimitiveBuffer()->PrintRotate(
+            AppMain::GetTrueTypeFont((AppMain::FontStyle)0), FVec2(bubblesX + 37.0f, 73.0f),
+            AppMain::GetTrueTypeFontSize((AppMain::FontStyle)4), 1.0f, -9.0f, 0xff57321e,
+            TEXT_ALIGN_RIGHT | TEXT_ALIGN_MIDDLE, "%s", nextScoreText);
+    AppMain::GetPrimitiveBuffer()->PrintRotate(
+        AppMain::GetTrueTypeFont((AppMain::FontStyle)0), FVec2(width - 118.0f, 63.0f),
+        AppMain::GetTrueTypeFontSize((AppMain::FontStyle)4), 1.0f, -8.0f, 0xffffffff,
+        TEXT_ALIGN_CENTRE | TEXT_ALIGN_MIDDLE, "x%d", multiplier);
     if (game->specialActive[0]) {
         Hud::AddScaledSprite((Hud::Image)42, AppMain::GetPrimitiveBuffer(), width - 166.0f, 53.0f, 1.0f, 1.0f, true,
                              0xffffffff);

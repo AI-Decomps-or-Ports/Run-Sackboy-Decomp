@@ -1454,8 +1454,8 @@ void Render3D(bool renderScreen) {
     }
 
     if (quality == 0) {
-        /* At the best quality the edge of the screen gets darker: between a circle that touches the middle of each side and
-           one that is larger. Each step does a tenth of all four sides. */
+        /* At the best quality the edge of the screen gets darker: between a circle that touches the middle of each side
+           and one that is larger. Each step does a tenth of all four sides. */
         g_pPrimBuffer->SetTexture(0);
         g_pPrimBuffer->SetBlendMode(PrimitiveBuffer::BLEND_ALPHA);
         float halfWidth = GetLogicalWidth() * 0.5f;

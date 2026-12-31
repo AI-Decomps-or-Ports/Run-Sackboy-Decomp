@@ -263,7 +263,7 @@ public:
         return countB;
     }
 
-    /** Cuts a triangle off at one edge of the clip rectangle. What is left is nothing, one triangle or two; returns how many. */
+    /** Cuts a triangle off at one edge of the clip rectangle. Returns how many are left: 0, 1 or 2. */
     EMIT int ClipTri(float limit, bool isMax, bool vertical, const FVec2& p0, const FVec2& p1, const FVec2& p2,
                      FVec2* outPositions, const FVec2& uv0, const FVec2& uv1, const FVec2& uv2, FVec2* outUvs) {
         float c0, c1, c2;
