@@ -90,8 +90,8 @@ extern float g_particleScrollX, g_whiteOut, g_musicVolume, g_timeSinceAdvert, g_
 extern float g_resolutionScalarRecip, g_fovY, g_cameraWobble, g_frameDeltaTime;
 extern int g_transitionTicks;
 extern FVec3 g_focusPos, g_cameraPos, g_cameraUp, g_eyePos, g_eyeDir, g_lightcol, g_ambientcol;
-extern Matrix44 g_view, g_viewproj, g_lightViewProj, g_shadowViewProj;
-extern Vectormath::Aos::Matrix4 g_proj;
+extern Matrix44 g_view;
+extern Vectormath::Aos::Matrix4 g_viewproj, g_lightViewProj, g_shadowViewProj, g_proj;
 extern FrustumClip g_frustumClip;
 extern GenericModel* g_pLocator;
 
@@ -104,6 +104,12 @@ FreeTypeFont* GetTrueTypeFont(FontStyle style);
 Font* GetFont(FontStyle style);
 int GetTrueTypeFontSize(FontStyle style);
 bool Project(const FVec3& position, FVec2& outScreen);
+bool Unproject(const FVec3& screenPosition, FVec3& outPoint);
+const Matrix44& GetView();
+const FVec3& GetEyePos();
+Menu::Poppit* GetPoppit();
+void SetAmbientColour(const FVec3& colour);
+void SetDiffuseColour(const FVec3& colour);
 ToolTipManager* GetToolTipManager();
 float GetMusicVolume();
 bool OwnsDoubleBubble();

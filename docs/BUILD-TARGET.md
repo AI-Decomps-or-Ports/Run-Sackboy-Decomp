@@ -23,6 +23,10 @@ Worked out from the library itself and confirmed by functions that come out iden
   elements come out in another order on Windows than on Linux. `tools/windows-qsort.c` gives the compiler the Windows order.
   Tested on five versions of the source that were written without it: 7 more functions matched and none stopped matching.
   A third order, as a control, gained 2 and lost 2.
+- **The menu pages were probably compiled as one big source file.** clang 3.5 duplicates loops (loop unswitching) only until
+  a limit for the whole file is used up, and the original's menu pages look as if it was. Here they are separate files, so
+  `tools/build.py` turns that step off for `src/Menu*.cpp`: 2 more functions match, none stops matching. This is an
+  explanation that fits, not a proven one.
 - The standard library is GNU libstdc++ 4.8 (`std::string` with a shared empty string).
 
 The library still has the names of its exported functions and global variables, so those names are the original ones.

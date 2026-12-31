@@ -1,4 +1,6 @@
 #pragma once
+#include <string.h>
+
 #include "types.h"
 
 /** Costumes by number, from the notes in the game's settings. */
@@ -25,16 +27,33 @@ enum CostumeBoost {
     BOOST_MULTIPLIER = 1
 };
 
+/** What one part of a costume does, for building the table. */
 struct CostumePartBoost {
-    u8 kinds[4];         /* 0x0, CostumeBoost */
-    u8 amounts[4];       /* 0x4 */
+    u8 count;            /* 0x0 */
+    u8 kinds[4];         /* 0x1, CostumeBoost */
+    u8 amounts[4];       /* 0x5 */
+
+    CostumePartBoost() { memset(this, 0, sizeof(*this)); }
+    CostumePartBoost(CostumeBoost kind, int amount) {
+        memset(this, 0, sizeof(*this));
+        count = 1;
+        kinds[0] = kind;
+        amounts[0] = amount;
+    }
 };
 
 struct CostumeBoostInfo {
+    struct Boosts {
+        u8 kinds[4];     /* 0x0, CostumeBoost */
+        u8 amounts[4];   /* 0x4 */
+    };
+
     u8 kinds[4];         /* 0x0, CostumeBoost: of the first part */
     u8 amounts[4];       /* 0x4 */
-    CostumePartBoost otherParts[2];  /* 0x8 */
-    CostumePartBoost whole;  /* 0x18: of the three parts together */
+    Boosts otherParts[2];  /* 0x8 */
+    Boosts whole;        /* 0x18: of the three parts together */
+
+    CostumeBoostInfo(CostumePartBoost part1, CostumePartBoost part2, CostumePartBoost part3);
 
     /** How much a costume adds to the score multiplier. */
     int GetMultiplier() const {

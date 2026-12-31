@@ -6,6 +6,7 @@
 #include "BoxIntersection.h"
 #include "types.h"
 
+class AudioSource;
 class GenericModel;
 class LeaderboardManager;
 class Parallax;
@@ -157,7 +158,7 @@ struct NegativitronTutorial {
 /** The level while it is being played: the prefabs ahead, the player, the camera, the leaderboard boards and the credits. */
 struct World {
     float nextScoreSize;         /* 0x0: of the picture of the next player to beat */
-    float unknown4;              /* 0x4 */
+    float resultsPictureSize;    /* 0x4: of the pictures in the list of results */
     AnimBlend boardAnim;         /* 0x8, of the board that shows the next leaderboard score */
     bool missionConfettiActive;  /* 0x34 */
     FVec4 light38;               /* 0x38, probably the colour of the light */
@@ -215,7 +216,7 @@ struct World {
     bool boardLeaveSoundPlayed;  /* 0x8ec */
     u32 boardCandidateScore;     /* 0x8f0 */
     Texture* nextScoreAvatar;    /* 0x8f4 */
-    int unknown8f8;              /* 0x8f8 */
+    float resultsTime;           /* 0x8f8: seconds since the board with the results came */
     float unknown8fc;            /* 0x8fc */
     float creditsScroll;         /* 0x900: seconds of text that have gone by; 20 units each */
     float creditsTime;           /* 0x904: the same, but it goes on when the end is reached */
@@ -225,13 +226,17 @@ struct World {
     UNKNOWN(0x90e, 0x914);
     bool unknown914;             /* 0x914 */
     int leaderboardEntries;      /* 0x918 */
-    UNKNOWN(0x91c, 0x92c);
-    bool unknown92c;             /* 0x92c */
-    UNKNOWN(0x92d, 0x934);
+    UNKNOWN(0x91c, 0x91d);
+    bool resultsTouched;         /* 0x91d: a finger moves the list of results */
+    float resultsLastScroll;     /* 0x920: the last one that was not too far */
+    float resultsScroll;         /* 0x924 */
+    float resultsTouchTime;      /* 0x928: when the list was last touched */
+    bool resultsScrollBack;      /* 0x92c: the list moves by itself, to one end and back */
+    float resultsStartTime;      /* 0x930: when the rows begin to appear */
     char nextScoreText[0x18];    /* 0x934: how much is missing; real length unknown */
     int unknown94c;              /* 0x94c */
     bool unknown950;             /* 0x950 */
-    int bestScore;               /* 0x954: of the player, before this run */
+    int resultsBestScore;        /* 0x954: of the player, before this run */
     bool facebookPermissions;    /* 0x958 */
     int unknown95c;              /* 0x95c */
     float unknown960;            /* 0x960 */
@@ -240,13 +245,17 @@ struct World {
     UNKNOWN(0x96c, 0x2334);
     int unknown2334;             /* 0x2334: a place on the leaderboard */
     int leaderboardPosition;     /* 0x2338: of the next player to beat; below 0 when all are beaten */
-    bool unknown233c;            /* 0x233c */
-    UNKNOWN(0x233d, 0x2354);
-    float boardNameScroll;       /* 0x2354: a long name moves to the left and back */
-    UNKNOWN(0x2358, 0x24e4);
-    bool boardNameScrollsLeft;   /* 0x24e4 */
-    UNKNOWN(0x24e5, 0x2548);
-    int unknown2548;             /* 0x2548 */
+    bool resultsNewBest;         /* 0x233c: the score is higher than any before */
+    float resultsUpArrow;        /* 0x2340: how much the arrow above the list can be seen, 0 to 1 */
+    float resultsDownArrow;      /* 0x2344: the same for the one below it */
+    float resultsArrowPhase;     /* 0x2348 */
+    UNKNOWN(0x234c, 0x2354);
+    /* For each row of the list of results. The first ones also serve the board that shows the next score to beat. */
+    float nameScroll[50];        /* 0x2354: a long name moves to the left and back */
+    float scoreScroll[50];       /* 0x241c */
+    bool nameScrollsLeft[50];    /* 0x24e4 */
+    bool scoreScrollsLeft[50];   /* 0x2516 */
+    float resultsScorePhase;     /* 0x2548 */
     int ticksSinceBubble;        /* 0x254c, from here: how many bubbles were collected without a pause */
     bool bubbleSequencePending;  /* 0x2550: enough of them; it is shown once the player stops collecting */
     u32 bubblesInRow;            /* 0x2554 */
@@ -285,8 +294,8 @@ struct World {
     Prop* creditsScoreboard;     /* 0x2610 */
     BubbleSequence bubbleSequence;  /* 0x2614 */
     NegativitronTutorial negativitronTutorial;  /* 0x2648 */
-    int unknown267c;             /* 0x267c */
-    int unknown2680;             /* 0x2680 */
+    u32 startTextSoundId;        /* 0x267c */
+    AudioSource* startTextSound; /* 0x2680: only ours while its playId is startTextSoundId */
     void* boardSound;            /* 0x2684, probably */
     Credits credits;             /* 0x2688 */
     bool creditsLoaded;          /* 0x2694 */
@@ -369,6 +378,7 @@ struct World {
     bool FacebookHasPermissions();
     int GetCurrentLeaderboardPosition();
 
+    void StopStartTextSound();
     void Render(float deltaTime);
     void RenderAlpha(float deltaTime);
     void RenderAfterCopy(float deltaTime);

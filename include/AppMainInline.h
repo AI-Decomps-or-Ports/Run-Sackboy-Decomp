@@ -18,6 +18,7 @@ namespace Menu { struct Poppit; }
 void AudioResumeMusic();
 
 namespace Resource {
+int GetDevice();
 int GetScreenWidth();
 int GetScreenHeight();
 int GetLocale();
@@ -65,6 +66,21 @@ extern int g_advertPurchaseCheck;
 extern Vectormath::Aos::Matrix4 g_projectviewproj;
 extern Texture* g_pLoadingTex;
 
+/** Whether the device is good enough for the glow and the refraction: these need the picture drawn to a texture first. */
+inline bool GetEnableOffscreenRender() {
+    int device = Resource::GetDevice();
+    if (device < 11)
+        return false;
+    switch (device) {
+        case 13:
+        case 14:
+        case 18:
+            return false;
+        default:
+            return true;
+    }
+}
+
 inline Menu::Poppit* GetPoppit() { return (Menu::Poppit*)g_pPoppit; }
 
 inline Player* GetPlayer() { return g_pGame && g_pGame->world ? g_pGame->world->player : 0; }
@@ -73,6 +89,28 @@ inline Player* GetPlayer() { return g_pGame && g_pGame->world ? g_pGame->world->
 inline float GetPickupTime(int pickup, int level) {
     if (g_pGame)
         return g_pGame->config.pickupTime[pickup][level];
+    return 0;
+}
+
+/** The smallest pack with at least this many bubbles; 0 and -1 if there is none. */
+static inline const char* GetBubbleProduct(u32 bubbles, int& outPack) {
+    static const u32 packValues[] = {10000, 30000, 50000, 100000, 250000, 500000};
+    outPack = -1;
+    u32 pack = 0;
+    while (packValues[pack] < bubbles) {
+        pack++;
+        if (pack > 5)
+            return 0;
+    }
+    outPack = pack;
+    switch (pack) {
+        case 0: return kProductBubblePack1String;
+        case 1: return kProductBubblePack2String;
+        case 2: return kProductBubblePack3String;
+        case 3: return kProductBubblePack4String;
+        case 4: return kProductBubblePack5String;
+        case 5: return kProductBubblePack6String;
+    }
     return 0;
 }
 

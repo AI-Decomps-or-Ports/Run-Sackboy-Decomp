@@ -11,14 +11,6 @@ const float PI_OVER_180 = 3.14159f / 180.0f;
 
 EMIT static Results* CreateResults() { return new Results; }
 
-/** Opens an announcement, unless something is already open above this page. */
-static inline void ShowNag(int kind, int textId, int lowerTextId, int buttonCount, bool hasText, int firstTextId, int firstImage, int titleId) {
-    if (!AppMain::g_pNagPage->active && !GetPage(1)) {
-        AppMain::g_pNagPage->Setup(kind, textId, lowerTextId, buttonCount, hasText, firstTextId, (Hud::Image)firstImage, titleId, (Hud::Image)0, 0);
-        PushPage(AppMain::g_pNagPage, 1, true);
-    }
-}
-
 void Results::RenderFramePostMenu2D(PrimitiveBuffer* buffer) { stash.RenderFramePostMenu2D(buffer); }
 
 void Results::OnBeginEnter() {
@@ -395,7 +387,7 @@ void Results::OnRelease(Widget* widget) {
         } else if (buttons[BUTTON_PLAY] == widget) {
             widget->colour = Colour(COLOUR_BLUE);
             if (AppMain::IsGameScreen())
-                AppMain::g_pGame->runAgainMode = true;
+                AppMain::g_pGame->introScreenPage.runAgainMode = true;
             AppMain::GetPoppit()->SetVisible(false);
             PlaySound(2);
             Flush(false, 0);
@@ -637,21 +629,6 @@ void Results::CheckNagStats() {
         nagPurchased = false;
         nagsChecked = true;
     }
-}
-
-static inline void SetCounter(int counter, int value) {
-    AppMain::g_playerState.stats[counter] = value;
-    AppMain::g_playerState.dirty = true;
-}
-
-/** How often something has to happen until it is announced again: 10, then 25, then 50 times. */
-static inline void RaiseLimit(int counter) {
-    if (AppMain::g_playerState.stats[counter] == 10)
-        SetCounter(counter, 25);
-    else if (AppMain::g_playerState.stats[counter] == 25)
-        SetCounter(counter, 50);
-    else
-        SetCounter(counter, 10);
 }
 
 /** Announcements that come back after a number of runs. */

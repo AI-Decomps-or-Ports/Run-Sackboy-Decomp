@@ -66,29 +66,25 @@ struct PopAnim {
     PopAnim() : scale(0), speed(2.4f), phase(GROW) {}
     /** Returns whether it has finished. */
     bool Update(float deltaTime) {
-        switch (phase) {
-            case GROW:
-                scale += speed * deltaTime;
-                if (!(scale > 1.0f))
-                    break;
+        if (phase == GROW) {
+            scale += speed * deltaTime;
+            if (scale > 1.0f)
                 phase = BOUNCE;
-                /* fallthrough */
-            case BOUNCE:
-                scale += speed * deltaTime;
-                speed -= deltaTime * 18.0f;
-                if (scale < 1.0f) {
-                    scale = 1.0f;
-                    speed = 2.4f;
-                    phase = DONE;
-                }
-                break;
-            case SHRINK:
-                scale -= speed * deltaTime;
-                if (scale <= 0.05f) {
-                    scale = 0.05f;
-                    phase = DONE;
-                }
-                break;
+        }
+        if (phase == BOUNCE) {
+            scale += speed * deltaTime;
+            speed -= deltaTime * 18.0f;
+            if (scale < 1.0f) {
+                scale = 1.0f;
+                speed = 2.4f;
+                phase = DONE;
+            }
+        } else if (phase == SHRINK) {
+            scale -= speed * deltaTime;
+            if (scale <= 0.05f) {
+                scale = 0.05f;
+                phase = DONE;
+            }
         }
         return phase == DONE;
     }
@@ -105,7 +101,12 @@ enum MenuColour {
     COLOUR_HALF = 10,
     COLOUR_OFF = 11,
     COLOUR_AREA_PRESSED = 12,    /* the buttons on the shop's first page */
-    COLOUR_AREA = 13
+    COLOUR_AREA = 13,
+    COLOUR_ROW = 14,             /* what the player has achieved, on the first page */
+    COLOUR_ROW_STAR = 15,
+    COLOUR_ROW_PRESSED = 16,
+    COLOUR_SCORE_BEHIND = 17,    /* behind the player's score after a run */
+    COLOUR_SCORE_AHEAD = 18
 };
 static inline const u32& Colour(MenuColour colour) { return g_menuColours.values[colour]; }
 
@@ -152,8 +153,11 @@ struct AttachedWidget {
     int ticks;                   /* 0x14, for animations */
 
     AttachedWidget() : widget(0), scale(1.0f), ticks(0) {}
+    /** ORIGINAL BEHAVIOR: the page for finished missions keeps an angle in degrees in the same place. */
+    float& Angle() { return (float&)ticks; }
     void Update() {
-        widget->SetScale(scale * parent->scale);
+        float newScale = scale * parent->scale;
+        widget->SetScale(newScale);
         widget->SetPosition(FVec2(parent->GetPosition().x + parent->scale * offset.x, parent->GetPosition().y + parent->scale * offset.y));
     }
     void Update(u16 alpha) {

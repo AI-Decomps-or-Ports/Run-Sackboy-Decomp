@@ -2,6 +2,7 @@
  * menu pages. */
 #include "AppMain.h"
 #include "Font.h"
+#include "FreeTypeFont.h"
 #include "GameConfig.h"
 #include "GenericMesh.h"
 #include "Hud.h"
@@ -13,7 +14,9 @@
 #include "PostEffects.h"
 #include "Prefab.h"
 #include "PrimitiveBuffer.h"
+#include "Tether.h"
 #include "Texture.h"
+#include "ToolTipManager.h"
 
 #include <GLES2/gl2.h>
 #include <string.h>
@@ -27,6 +30,7 @@ void ClearState();
 void Flush(bool immediately, int layer);
 void UpdateLayout();
 int UpdatePage(float deltaTime, u32 layer);
+void RenderPage(PrimitiveBuffer* buffer, u32 layer);
 }
 namespace Resource {
 void Init();
@@ -43,6 +47,7 @@ void ShowSystemGenericIapError();
 int GetScreenWidth();
 int GetScreenHeight();
 int GetDepthTextureIndex();
+void SetPrimaryFramebuffer();
 int IapFindProduct(const char* id);
 const char* IapGetProductPriceString(int product);
 void Close();
@@ -54,16 +59,28 @@ FVec2 TouchGetPosition(int touch);
 FVec2 TouchGetDragDelta(int touch);
 bool TouchIsRear(int touch);
 int GetMaxTouch();
+int OneSecondInTicks();
 }
 
 namespace AppMain {
+bool InitialiseStep(int& step);
+void EndTransition();
+void UpdateTransition();
+void RenderTransition(PrimitiveBuffer* buffer);
+void Render3D(bool renderScreen);
+int GetTransitionTicks();
 extern Vectormath::Aos::Matrix4 g_worldviewproj, g_projectviewproj, g_world;
 extern PrimitiveBuffer* g_pPrimBufferCopy;
-extern Texture *g_pParticleTex, *g_pHudTex0, *g_pRefractTex, *g_pLoadingBackTex;
+extern Texture *g_pParticleTex, *g_pHudTex0, *g_pRefractTex, *g_pLoadingBackTex, *g_pSplashTex;
 extern float g_nearZ, g_farZ;
 extern FVec3 g_lightdir, g_extrudedir;
-extern Matrix44 g_shadowBias;
+extern Vectormath::Aos::Matrix4 g_shadowBias;
 extern u32 g_frameOutCounter;
+extern int g_loadTip;
+
+/* The camera: from the level to the camera, and from there to the screen. The last one is what FrustumClip looks at. */
+Matrix44 g_view, g_clipviewproj;
+Vectormath::Aos::Matrix4 g_viewproj, g_proj, g_projectviewproj;
 
 /* The group of special stickers that the player last found one of, and the one last finished. */
 static int s_latestGroupCollected;
@@ -709,7 +726,7 @@ void SetCameraWobble(float wobble) { g_cameraWobble = wobble; }
 float GetCameraFov() { return g_fovY; }
 const Matrix44& GetView() { return g_view; }
 const Matrix44& GetProj() { return (const Matrix44&)g_proj; }
-const Matrix44& GetViewProj() { return g_viewproj; }
+const Matrix44& GetViewProj() { return *(const Matrix44*)&g_viewproj; }
 const FVec3& GetEyePos() { return g_eyePos; }
 const FVec3& GetEyeDir() { return g_eyeDir; }
 const FrustumClip& GetFrustumClip() { return g_frustumClip; }
@@ -728,8 +745,8 @@ void SetShadowSize(float halfWidth, float halfHeight) {
     g_shadowHalfY = halfHeight;
 }
 
-const Matrix44& GetLightViewProj() { return g_lightViewProj; }
-const Matrix44& GetShadowViewProj() { return g_shadowViewProj; }
+const Matrix44& GetLightViewProj() { return *(const Matrix44*)&g_lightViewProj; }
+const Matrix44& GetShadowViewProj() { return *(const Matrix44*)&g_shadowViewProj; }
 
 void SetCubeMap(const char* path) {
     delete g_pCubeMapTex;
@@ -868,7 +885,7 @@ void EndRun() {
 
 void SetRunAgainMode(bool again) {
     if (g_pCurrentScreen && g_pCurrentScreen == g_pGame)
-        g_pGame->runAgainMode = again;
+        g_pGame->introScreenPage.runAgainMode = again;
 }
 
 void BeginThemeMusic() {
@@ -953,6 +970,30 @@ void SetDefaultLights() {
     g_paramTable.Set(ParamTable::kLightCol, &g_lightcol);
     g_paramTable.Set(ParamTable::kAmbientCol, &g_ambientcol);
     g_paramTable.Set(ParamTable::kReflectAlpha, &g_reflectAlpha);
+}
+
+/** For surfaces that bend the picture behind them: that picture, and how far it moves. */
+void SetReflectParams() {
+    ParamTable* parameters = Shaders::GetProgram(Shaders::PREFAB_VERTEX_SIMPLE)->paramTable;
+    static FVec4 s_recipScreen;
+    Texture* texture;
+    float width, height, aspect, amount;
+    if (GetEnableOffscreenRender()) {
+        texture = g_pFrameBuffer;
+        width = texture->width;
+        height = texture->height;
+        aspect = width / height;
+        amount = 0.01f;
+    } else {
+        texture = g_pRefractTex;
+        width = GetLogicalWidth();
+        height = GetLogicalHeight();
+        aspect = width / height;
+        amount = 0.1f;
+    }
+    s_recipScreen = FVec4(1.0f / width, 1.0f / height, aspect * amount, amount);
+    parameters->Set(ParamTable::kRecipScreen, &s_recipScreen);
+    parameters->Set(ParamTable::kTex1, texture);
 }
 
 float GetFrameDeltaTime() { return g_frameDeltaTime; }
@@ -1181,11 +1222,84 @@ bool Unproject(const FVec3& screenPosition, FVec3& outPoint) {
     return true;
 }
 
+/** Sets where the next model is, for all shaders: its matrix, and the light and the eye as they are for the model. */
+void SetModelMatrix(const Matrix44& matrix, float scale) {
+    using namespace Vectormath::Aos;
+    static Matrix4 s_world;
+    static Matrix4 s_scaledWorld;
+    static Matrix4 s_inverseWorld;
+    static Matrix4 s_shadow;
+    static Vector4 s_lightDir(0.0f, 0.0f, 0.0f, 0.0f);
+    static Vector4 s_extrudeDir(0.0f, 0.0f, 0.0f, 0.0f);
+    static Vector4 s_eyePos(0.0f, 0.0f, 0.0f, 0.0f);
+    static Vector4 s_eyeDir(0.0f, 0.0f, 0.0f, 0.0f);
+    s_world = Matrix4(matrix);
+    s_inverseWorld = OrthoInverse(s_world);
+    if (scale != 1.0f)
+        s_scaledWorld = Matrix4::Scale(scale) * s_world;
+    else
+        s_scaledWorld = s_world;
+    if (g_bShadowPass) {
+        g_worldviewproj = s_scaledWorld * g_lightViewProj;
+    } else {
+        g_worldviewproj = s_scaledWorld * g_viewproj;
+        s_shadow = s_scaledWorld * g_shadowViewProj;
+    }
+    s_lightDir = TransformDirection(s_inverseWorld, g_lightdir);
+    s_extrudeDir = s_lightDir * -10.0f;
+    s_eyePos = TransformPoint(s_inverseWorld, g_eyePos) * (1.0f / scale);
+    /* ORIGINAL BEHAVIOR: turns and moves the direction as if it were a point. */
+    s_eyeDir = TransformPoint(s_inverseWorld, g_eyeDir);
+    g_paramTable.Set(ParamTable::kWorld, &s_world);
+    g_paramTable.Set(ParamTable::kWorldViewProj, &g_worldviewproj);
+    g_paramTable.Set(ParamTable::kShadowViewProj, &s_shadow);
+    g_paramTable.Set(ParamTable::kShadowMap, g_pShadowBuffer);
+    g_paramTable.Set(ParamTable::kEyePos, &s_eyePos);
+    g_paramTable.Set(ParamTable::kEyeDir, &s_eyeDir);
+    g_paramTable.Set(ParamTable::kLightDir, &s_lightDir);
+    g_paramTable.Set(ParamTable::kExtrudeDir, &s_extrudeDir);
+}
+
+/** The same with a camera of its own. ORIGINAL BEHAVIOR: here the shaders get the matrix with the scale, and no direction of
+ *  the eye. */
+void SetModelMatrix(const Matrix44& matrix, const Matrix44& view, const Matrix44& projection, float scale) {
+    using namespace Vectormath::Aos;
+    static Matrix4 s_world;
+    static Matrix4 s_inverseWorld;
+    static Matrix4 s_shadow;
+    static Matrix4 s_viewProj;
+    static Vector4 s_lightDir(0.0f, 0.0f, 0.0f, 0.0f);
+    static Vector4 s_extrudeDir(0.0f, 0.0f, 0.0f, 0.0f);
+    static Vector4 s_eyePos(0.0f, 0.0f, 0.0f, 0.0f);
+    s_viewProj = Matrix4(view * projection);
+    s_world = Matrix4(matrix);
+    s_inverseWorld = OrthoInverse(s_world);
+    if (scale != 1.0f)
+        s_world = Matrix4::Scale(scale) * s_world;
+    if (g_bShadowPass) {
+        g_worldviewproj = s_world * g_lightViewProj;
+    } else {
+        g_worldviewproj = s_world * s_viewProj;
+        s_shadow = s_world * g_shadowViewProj;
+    }
+    s_lightDir = TransformDirection(s_inverseWorld, g_lightdir);
+    s_extrudeDir = s_lightDir * -10.0f;
+    s_eyePos = TransformPoint(s_inverseWorld, g_eyePos) * (1.0f / scale);
+    g_paramTable.Set(ParamTable::kWorld, &s_world);
+    g_paramTable.Set(ParamTable::kViewProj, &s_viewProj);
+    g_paramTable.Set(ParamTable::kWorldViewProj, &g_worldviewproj);
+    g_paramTable.Set(ParamTable::kShadowViewProj, &s_shadow);
+    g_paramTable.Set(ParamTable::kShadowMap, g_pShadowBuffer);
+    g_paramTable.Set(ParamTable::kEyePos, &s_eyePos);
+    g_paramTable.Set(ParamTable::kLightDir, &s_lightDir);
+    g_paramTable.Set(ParamTable::kExtrudeDir, &s_extrudeDir);
+}
+
 /** A small model that shows where a point is. */
 void DrawDebugLocator(const FVec3& position) {
     SetModelMatrix(Matrix44::Translation(position), 0.05f);
     if (g_pLocator)
-        g_pLocator->Render(PROGRAM_OF_MESH, 0, 0, ~0u);
+        g_pLocator->RenderAll(PROGRAM_OF_MESH);
 }
 /** Writes a number with the separators of the language, for example 12.345. */
 void FormatKNumberString(int number, char* outText) {
@@ -1337,7 +1451,7 @@ void SetLightDirection(const FVec3& direction, const FVec3& focus) {
     view.LookAt(focus + g_lightdir * 15.0f, focus, FVec3(0.0f, 1.0f, 0.0f));
     Matrix44 projection =
         Vectormath::Aos::Orthographic(-halfX, halfX, -halfY, halfY, 0.1f, 30.0f).ToMatrix44();
-    g_lightViewProj = view * projection;
+    g_lightViewProj = Vectormath::Aos::Matrix4(view * projection);
     g_shadowViewProj = g_lightViewProj * g_shadowBias;
 }
 
@@ -1366,8 +1480,146 @@ void InitGraphics() {
     g_shadowHalfY = 10.0f;
     SetLightDirection(FVec3(0.25f, 1.0f, 0.5f), FVec3(0.0f, 0.0f, 0.0f));
     PostEffects::Init();
-if (DeviceSupportShadows()) { if (!g_pShadowBuffer) g_pShadowBuffer = new Texture(0x300, 0x300, true, -1, 0, 0, false);}    glBindFramebuffer(GL_FRAMEBUFFER, 0);
+    if (DeviceSupportShadows()) {
+        if (!g_pShadowBuffer)
+            g_pShadowBuffer = new Texture(0x300, 0x300, true, -1, 0, 0, false);
+    }
+    glBindFramebuffer(GL_FRAMEBUFFER, 0);
     g_pFrameBuffer = 0;
+}
+
+inline void CopyRows(Matrix44& to, const Matrix44& from) {
+    for (int i = 0; i < 4; i++)
+        to.Row(i) = from.Row(i);
+}
+
+/** Everything with depth: the camera, the shadows, the screen's models, the dark edge, the string and the particles. */
+void Render3D(bool renderScreen) {
+    float aspect = GetLogicalWidth() / GetLogicalHeight();
+    g_proj = Vectormath::Aos::Perspective(g_fovY * (3.14159f / 180.0f), aspect, g_nearZ, g_farZ);
+    if (g_bReversed)
+        g_proj.rows[0] = -g_proj.rows[0];
+    /* The camera could be tilted here, but the angle is always 0. */
+    Matrix44 roll = Matrix44::RotationZ(0.0f);
+    g_cameraWobble *= -0.8f;
+    g_eyePos = g_cameraPos + FVec3(0.0f, g_cameraWobble, 0.0f);
+    FVec3 direction = g_eyePos - g_focusPos;
+    g_eyeDir = direction / Length(direction);
+    Matrix44 view;
+    view.LookAt(g_eyePos, g_focusPos, g_cameraUp);
+    CopyRows(g_view, view);
+    (Matrix44&)g_viewproj = g_view * (roll * (const Matrix44&)g_proj);
+    Matrix44 clip = g_view * (roll * (const Matrix44&)g_proj);
+    CopyRows(g_clipviewproj, clip);
+    CopyRows((Matrix44&)g_projectviewproj, clip);
+    g_reflectAlpha = 1.0f;
+    g_frustumClip.Init(g_clipviewproj);
+    if (g_pGame) {
+        float ambient = g_pGame->config.ambient;
+        g_ambientcol = FVec3(ambient, ambient, ambient);
+        float diffuse = g_pGame->config.diffuse;
+        g_lightcol = FVec3(diffuse, diffuse, diffuse);
+    }
+    float blend = 0.0f;
+    g_paramTable.Set(ParamTable::kViewProj, &g_viewproj);
+    g_paramTable.Set(ParamTable::kLightCol, &g_lightcol);
+    g_paramTable.Set(ParamTable::kAmbientCol, &g_ambientcol);
+    g_paramTable.Set(ParamTable::kCubeMap, g_pCubeMapTex);
+    /* ORIGINAL BEHAVIOR: the table keeps this address after the function has ended. */
+    g_paramTable.Set(ParamTable::kBlend, &blend);
+    g_paramTable.Set(ParamTable::kReflectAlpha, &g_reflectAlpha);
+
+    /* Shadows need a fast device, and are left out at the lowest quality. */
+    if (DeviceSupportShadows() && g_playerState.quality <= 1) {
+        glDisable(GL_CULL_FACE);
+        g_pShadowBuffer->BeginFramebuffer(true);
+        glDisable(GL_BLEND);
+        glDepthMask(GL_TRUE);
+        glEnable(GL_DEPTH_TEST);
+        glEnable(GL_CULL_FACE);
+        glCullFace(GL_BACK);
+        glDepthFunc(GL_LEQUAL);
+        glColorMask(GL_FALSE, GL_FALSE, GL_FALSE, GL_FALSE);
+        SetShadowPass(true);
+        g_pCurrentScreen->RenderFrameShadowBuffer();
+        SetShadowPass(false);
+        glCullFace(g_bReversed ? GL_FRONT : GL_BACK);
+        glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
+        g_pShadowBuffer->EndFramebuffer();
+    }
+
+    Resource::SetPrimaryFramebuffer();
+    glDepthMask(GL_TRUE);
+    glEnable(GL_DEPTH_TEST);
+    glDisable(GL_BLEND);
+    glStencilMask(0xff);
+    glDepthFunc(GL_LEQUAL);
+    glClearColor(1.0f / 255.0f, 0.0f, 0.0f, 1.0f);
+    glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT | GL_STENCIL_BUFFER_BIT);
+    u8 quality = g_playerState.quality;
+    if (renderScreen == true) {
+        if (DeviceSupportShadows() && quality <= 1)
+            EnableShadowMap(true);
+        g_pCurrentScreen->RenderFrame3D();
+        if (DeviceSupportShadows())
+            EnableShadowMap(false);
+    }
+
+    if (quality == 0) {
+        /* At the best quality the edge of the screen gets darker: between a circle that touches the middle of each side
+           and one that is larger. Each step does a tenth of all four sides. */
+        g_pPrimBuffer->SetTexture(0);
+        g_pPrimBuffer->SetBlendMode(PrimitiveBuffer::BLEND_ALPHA);
+        float halfWidth = GetLogicalWidth() * 0.5f;
+        float halfHeight = GetLogicalHeight() * 0.5f;
+        float part = 0.0f;
+        for (int i = 0; i < 10; i++) {
+            float from = (part - 0.5f) * 2.0f;
+            part += 0.1f;
+            float to = (part - 0.5f) * 2.0f;
+            float inner0 = 1.0f / sqrtf(from * from + 1.0f);
+            float inner1 = 1.0f / sqrtf(to * to + 1.0f);
+            float outer0 = inner0 * 1.7f;
+            float outer1 = inner1 * 1.7f;
+            g_pPrimBuffer->AddQuad(FVec2(halfWidth + halfWidth * (from * outer0), halfHeight + halfHeight * outer0),
+                                   FVec2(halfWidth + halfWidth * (to * outer1), halfHeight + halfHeight * outer1),
+                                   FVec2(halfWidth + halfWidth * (to * inner1), halfHeight + halfHeight * inner1),
+                                   FVec2(halfWidth + halfWidth * (from * inner0), halfHeight + halfHeight * inner0),
+                                   0xff000000, 0xff000000, 0, 0);
+            g_pPrimBuffer->AddQuad(FVec2(halfWidth + halfWidth * (from * outer0), halfHeight - halfHeight * outer0),
+                                   FVec2(halfWidth + halfWidth * (to * outer1), halfHeight - halfHeight * outer1),
+                                   FVec2(halfWidth + halfWidth * (to * inner1), halfHeight - halfHeight * inner1),
+                                   FVec2(halfWidth + halfWidth * (from * inner0), halfHeight - halfHeight * inner0),
+                                   0xff000000, 0xff000000, 0, 0);
+            g_pPrimBuffer->AddQuad(FVec2(halfWidth - halfWidth * outer0, halfHeight - halfHeight * (from * outer0)),
+                                   FVec2(halfWidth - halfWidth * outer1, halfHeight - halfHeight * (to * outer1)),
+                                   FVec2(halfWidth - halfWidth * inner1, halfHeight - halfHeight * (to * inner1)),
+                                   FVec2(halfWidth - halfWidth * inner0, halfHeight - halfHeight * (from * inner0)),
+                                   0xff000000, 0xff000000, 0, 0);
+            g_pPrimBuffer->AddQuad(FVec2(halfWidth + halfWidth * outer0, halfHeight - halfHeight * (from * outer0)),
+                                   FVec2(halfWidth + halfWidth * outer1, halfHeight - halfHeight * (to * outer1)),
+                                   FVec2(halfWidth + halfWidth * inner1, halfHeight - halfHeight * (to * inner1)),
+                                   FVec2(halfWidth + halfWidth * inner0, halfHeight - halfHeight * (from * inner0)),
+                                   0xff000000, 0xff000000, 0, 0);
+        }
+    }
+    if (renderScreen == true)
+        g_pCurrentScreen->RenderFramePostCopy3D();
+
+    if (g_pTether) {
+        SetModelMatrix(Matrix44::Identity(), 1.0f);
+        g_pTether->Update(1.0f / 60.0f);
+        if (g_pPoppit->shown > 0.0f)
+            g_pTether->Render(g_pTetherTex);
+    }
+    glDepthMask(GL_FALSE);
+    glEnable(GL_DEPTH_TEST);
+    SetModelMatrix(Matrix44::Identity(), 1.0f);
+    if (g_pCurrentScreen && g_pCurrentScreen == g_pGame && g_pGame->paused)
+        g_pParticle->Update(0.0f, g_view, 0.0f);
+    else
+        g_pParticle->Update(g_frameDeltaTime, g_view, g_particleScrollX);
+    g_pParticle->Render();
 }
 
 /** What lies over the level: the glow, the white flash, the panel of the shop and the screen's own pictures. */
@@ -1400,6 +1652,144 @@ void Render2D(bool renderScreen) {
     }
     if (renderScreen == true)
         g_pCurrentScreen->RenderFrame2D(g_pPrimBuffer);
+}
+
+template <class T> static inline void SafeDelete(T*& pointer) {
+    if (pointer) {
+        delete pointer;
+        pointer = 0;
+    }
+}
+
+/** Draws everything, and takes care of the start of the app and the loading of the next screen. */
+void RenderFrame() {
+    float width = GetLogicalWidth();
+    float height = GetLogicalHeight();
+    g_ticks++;
+    if (!g_bInitialised || g_ticks <= 1) {
+        g_bInitialised = InitialiseStep(g_initStep);
+        if (g_bInitialised == true && g_ticks != 0) {
+            /* The app starts with a run, not with the main menu. */
+            StartTransition();
+            g_pPendingScreen = g_pGame;
+            BeginUpdateHandler();
+            StartTransition();
+        }
+    } else {
+        bool changing = true;
+        if (g_bLoaded) {
+            bool entering = IsEnteringTransition();
+            changing = IsInTransition();
+            if (entering)
+                changing = true;
+        }
+        if (changing == true && !Menu::GetPage(0)) {
+            if (!IsEnteringTransition())
+                g_bLoaded = g_pCurrentScreen->LoadStep(g_loadStep++);
+            if (g_bLoaded && !IsEnteringTransition()) {
+                if (IsInTransition() == true) {
+                    /* The loading screen stays for at least a second. */
+                    if ((u32)GetTransitionTicks() > Resource::OneSecondInTicks()) {
+                        EndTransition();
+                        if (!g_bHaveEntered) {
+                            g_pCurrentScreen->Enter();
+                            g_bHaveEntered = true;
+                        }
+                    }
+                } else if (!g_bHaveEntered) {
+                    g_pCurrentScreen->Enter();
+                    g_bHaveEntered = true;
+                }
+            }
+        }
+    }
+    bool loading = false;
+    if (g_bLoaded && g_bHaveEntered) {
+        Render3D(true);
+        glDepthMask(GL_FALSE);
+        glDisable(GL_DEPTH_TEST);
+        Render2D(true);
+        g_loadTip = VeryRandom::Get() % 10;
+    } else {
+        glDisable(GL_BLEND);
+        glDisable(GL_CULL_FACE);
+        float light = g_bInitialised ? 1.0f : 0.0f;
+        glClearColor(light, light, light, 1.0f);
+        glStencilMask(0xff);
+        glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT | GL_STENCIL_BUFFER_BIT);
+        glDepthMask(GL_FALSE);
+        glDisable(GL_DEPTH_TEST);
+        Render2D(false);
+        bool noPage = Menu::GetPage(0) == 0;
+        bool haveTexture = g_pLoadingTex != 0;
+        loading = noPage & haveTexture;
+    }
+    Menu::RenderPage(g_pPrimBuffer, 0);
+    Menu::RenderPage(g_pPrimBuffer, 1);
+    if (g_pCurrentScreen)
+        g_pCurrentScreen->RenderFramePostMenu2D(g_pPrimBuffer);
+    g_ToolTipManager.Render(g_pPrimBuffer);
+    if (g_pPoppit && !Menu::GetPage(0))
+        g_pPoppit->SetVisible(false);
+    RenderTransition(g_pPrimBuffer);
+    UpdateTransition();
+    if (g_bHaveEntered)
+        SafeDelete(g_pSplashTex);
+    if (loading == true) {
+        FVec2 centre(width * 0.5f, height * 0.5f);
+        if (g_pSplashTex) {
+            /* The logos of the publisher and of the game, on black. */
+            g_pPrimBuffer->SetTexture(0);
+            g_pPrimBuffer->SetBlendMode(PrimitiveBuffer::BLEND_NONE);
+            g_pPrimBuffer->AddQuad(FVec2(0.0f, 0.0f), FVec2(width, 0.0f), FVec2(width, height), FVec2(0.0f, height), 0, 0, 0, 0);
+            u32 textureWidth = g_pSplashTex->width;
+            u32 textureHeight = g_pSplashTex->height;
+            FVec2 half(textureWidth * 0.5f, textureHeight * 0.5f);
+            g_pPrimBuffer->SetTexture(g_pSplashTex);
+            g_pPrimBuffer->AddQuad(FVec2(centre.x - half.x, centre.y - half.y), FVec2(centre.x + half.x, centre.y - half.y),
+                                   FVec2(centre.x + half.x, centre.y + half.y), FVec2(centre.x - half.x, centre.y + half.y),
+                                   FVec2(0.0f, 0.0f), FVec2(1.0f, 0.0f), FVec2(1.0f, 1.0f), FVec2(0.0f, 1.0f), 0xffffffff,
+                                   0xffffffff, 0xffffffff, 0xffffffff);
+        } else {
+            if (g_bBackPressed)
+                g_bBackPressed = false;
+            g_pPrimBuffer->SetBlendMode(PrimitiveBuffer::BLEND_ALPHA);
+            g_pPrimBuffer->SetTexture(g_pLoadingBackTex);
+            g_pPrimBuffer->AddQuad(FVec2(centre.x - 65.0f, centre.y - 65.0f), FVec2(centre.x + 65.0f, centre.y - 65.0f),
+                                   FVec2(centre.x + 65.0f, centre.y + 65.0f), FVec2(centre.x - 65.0f, centre.y + 65.0f),
+                                   FVec2(0.0f, 0.0f), FVec2(1.0f, 0.0f), FVec2(1.0f, 1.0f), FVec2(0.0f, 1.0f), 0xffffffff,
+                                   0xffffffff, 0xffffffff, 0xffffffff);
+            g_pPrimBuffer->SetClip(0.0f, 0.0f, width, height);
+            RenderLoadingTexture(centre, 32.0f);
+            /* ORIGINAL BEHAVIOR: looks whether font 16 is there, but writes with font 15. */
+            if (g_pTrueTypeFont[16] && g_loadStep >= 5) {
+                const char* tip = GetLoc(g_loadTip + 472, Resource::GetLocale());
+                g_pPrimBuffer->Print(g_pTrueTypeFont[15], FVec2(centre.x + 0.0f, centre.y + 100.0f), g_trueTypeFontSize[15], 1.0f,
+                                     0xff000000, 5, tip);
+            }
+        }
+    }
+    glDepthMask(GL_FALSE);
+    glDisable(GL_DEPTH_TEST);
+    glDisable(GL_BLEND);
+    glDisable(GL_CULL_FACE);
+    if (g_pPrimBuffer)
+        g_pPrimBuffer->Render(false, g_bRender2d);
+    if (g_pParticle) {
+        g_pParticle->Render2D();
+        g_pParticle->Advance();
+    }
+    glDisable(GL_BLEND);
+    glDepthMask(GL_TRUE);
+    glEnable(GL_DEPTH_TEST);
+    glEnable(GL_CULL_FACE);
+    glDepthFunc(GL_LEQUAL);
+    glStencilMask(0xff);
+    if (g_bReversed)
+        glCullFace(GL_FRONT);
+    else
+        glCullFace(GL_BACK);
+    FreeTypeFont::UpdateCache();
 }
 
 /** One frame: the touches, the current screen, the player's account, and the change to another screen. */

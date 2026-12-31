@@ -44,10 +44,10 @@ struct Particle {
     FVec3 velocity;          /* 0x10 */
     u16 frame;               /* 0x1c: the picture that it starts with */
     u16 is2D;                /* 0x1e */
-    float age;               /* 0x20, 0 to 1 probably */
+    float age;               /* 0x20, seconds */
     float rotation;          /* 0x24, degrees */
     float rotationSpeed;     /* 0x28 */
-    float unknown2c;         /* 0x2c */
+    float lifePart;          /* 0x2c: how much of its life is over, 0 to 1 */
     float recipLifetime;     /* 0x30 */
     FVec4 startColour;       /* 0x34 */
     FVec4 colour;            /* 0x44 */
@@ -246,6 +246,14 @@ public:
         areaSize.y = areaMax.y - areaMin.y;
     }
 
+    Manager(int maxParticles, int maxParticles2D)
+        : effectCount(0), firstAdditive(NULL), firstAlpha(NULL), texture(NULL), additiveCount(0), alphaCount(0),
+          additiveCount2D(0), alphaCount2D(0), particles(NULL), firstFree(NULL), currentBuffer(0), vertexCount(0),
+          vertexCount2D(0), areaMin(-10.0f, 0.0f), areaMax(10.0f, 30.0f) {
+        areaSize.x = areaMax.x - areaMin.x;
+        areaSize.y = areaMax.y - areaMin.y;
+        Init(maxParticles, maxParticles2D);
+    }
     void Init(int maxParticles, int maxParticles2D);
     ~Manager();
     u32 CreateEffect(const char* path);
@@ -336,7 +344,7 @@ public:
             particle->age = 0.0f;
             particle->rotation = rotation;
             particle->rotationSpeed = rotationSpeed;
-            particle->unknown2c = 0.0f;
+            particle->lifePart = 0.0f;
             particle->recipLifetime = 1.0f / lifetime;
             particle->startColour = params.colour;
             particle->colour = params.colour;
@@ -395,7 +403,7 @@ public:
             particle->age = 0.0f;
             particle->rotation = rotation;
             particle->rotationSpeed = rotationSpeed;
-            particle->unknown2c = 0.0f;
+            particle->lifePart = 0.0f;
             particle->recipLifetime = 1.0f / lifetime;
             particle->startColour = params.colour;
             particle->colour = params.colour;
