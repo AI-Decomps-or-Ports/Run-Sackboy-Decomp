@@ -15,13 +15,8 @@ namespace AppMain {
 float GetLogicalWidth();
 float GetLogicalHeight();
 }
-namespace VeryRandom { u32 Get(); }
 
 namespace Particle {
-static inline float Random(float min, float max) {
-    return min + (max - min) * ((VeryRandom::Get() & 0x7fff) * (1.0f / 32767.0f));
-}
-
 void Manager::Init(int maxParticles, int maxParticles2D) {
     binding = GetVertexBinding<Vertex3D>(Shaders::GetProgram(Shaders::PARTICLE)->program);
     binding2D = GetVertexBinding<Vertex2D>(Shaders::GetProgram(Shaders::PARTICLE_2D)->program);
@@ -83,10 +78,8 @@ template <class T> static inline void SafeDeleteArray(T*& pointer) {
 }
 
 Manager::~Manager() {
-    for (int i = 0; i < effectCount; i++) {
-        delete effects[i];
-        effects[i] = NULL;
-    }
+    for (int i = 0; i < effectCount; i++)
+        SafeDelete(effects[i]);
     SafeDelete(indexBuffer);
     for (int i = 0; i < 3; i++) {
         SafeDelete(vertexBuffers[i]);
@@ -187,10 +180,12 @@ void Effect::Reset() {
 }
 
 static inline void DrawIndices(int first, int count, GLenum destinationFactor) {
-    glBlendFunc(GL_SRC_ALPHA, destinationFactor);
-    glDrawElements(GL_TRIANGLES, count, GL_UNSIGNED_SHORT, (const void*)(first * sizeof(u16)));
-    GenericMesh::m_metricsIndexCount += count;
-    GenericMesh::m_metricsMeshCount++;
+    if (count > 0) {
+        glBlendFunc(GL_SRC_ALPHA, destinationFactor);
+        glDrawElements(GL_TRIANGLES, count, GL_UNSIGNED_SHORT, (const void*)(first * sizeof(u16)));
+        GenericMesh::m_metricsIndexCount += count;
+        GenericMesh::m_metricsMeshCount++;
+    }
 }
 
 void Manager::Render() {
@@ -204,12 +199,9 @@ void Manager::Render() {
         Shaders::SetProgramConstants(info);
         vertexBuffers[currentBuffer]->Enable(0, binding, 0);
         indexBuffer->Enable();
-        int additiveIndices = additiveCount * 6;
-        int alphaIndices = alphaCount * 6;
-        if (alphaIndices > 0)
-            DrawIndices(additiveIndices, alphaIndices, GL_ONE_MINUS_SRC_ALPHA);
-        if (additiveIndices > 0)
-            DrawIndices(0, additiveIndices, GL_ONE);
+        int additive = additiveCount * 6, alpha = alphaCount * 6;
+        DrawIndices(additive, alpha, GL_ONE_MINUS_SRC_ALPHA);
+        DrawIndices(0, additive, GL_ONE);
         glDisable(GL_BLEND);
         vertexCount = 0;
     }
@@ -233,182 +225,11 @@ void Manager::Render2D() {
         Shaders::SetProgramConstants(info);
         vertexBuffers2D[currentBuffer]->Enable(0, binding2D, 0);
         indexBuffer->Enable();
-        int additiveIndices = additiveCount2D * 6;
-        int alphaIndices = alphaCount2D * 6;
-        if (alphaIndices > 0)
-            DrawIndices(additiveIndices, alphaIndices, GL_ONE_MINUS_SRC_ALPHA);
-        if (additiveIndices > 0)
-            DrawIndices(0, additiveIndices, GL_ONE);
+        int additive = additiveCount2D * 6, alpha = alphaCount2D * 6;
+        DrawIndices(additive, alpha, GL_ONE_MINUS_SRC_ALPHA);
+        DrawIndices(0, additive, GL_ONE);
         glDisable(GL_BLEND);
         vertexCount2D = 0;
-    }
-}
-
-/** Starts some particles. Returns false when no more are free. */
-inline bool Effect::Add(const FVec3& position, const FVec3& velocity, int count) {
-    int frameCount = params.columns * params.rows;
-    if (params.randomFrame == 0)
-        frameCount = 1;
-    for (int i = 0; i < count; i++) {
-        Particle* particle = manager->Allocate();
-        if (!particle)
-            return false;
-        float lifetime = Random(params.lifetimeMin, params.lifetimeMax);
-        FVec3 speed;
-        FVec3 start = position;
-        float speedMax = params.speedMax, speedMin = params.speedMin;
-        float radiusMax = params.radiusMax, radiusMin = params.radiusMin;
-        if (params.shape == 1) {
-            GenerateBoxVectors(speed, start, speedMin, speedMax, radiusMin, radiusMax);
-            start.x += position.x;
-            start.y += position.y;
-            start.z += position.z;
-        } else {
-            FVec3 direction(Random(-1.0f, 1.0f), Random(-1.0f, 1.0f), 0.0f);
-            float length = sqrtf(direction.x * direction.x + direction.y * direction.y + direction.z * direction.z);
-            direction.x /= length;
-            direction.y /= length;
-            direction.z /= length;
-            float distanceSpeed = Random(speedMin, speedMax);
-            float radius = Random(radiusMin, radiusMax);
-            speed.x = direction.x * distanceSpeed;
-            speed.y = direction.y * distanceSpeed;
-            speed.z = direction.z * distanceSpeed;
-            start.x = direction.x * radius;
-            start.y = direction.y * radius;
-            start.z = direction.z * radius;
-            start = FVec3(position.x + start.x, position.y + start.y, position.z + start.z);
-        }
-        float rotation = 0.0f;
-        if (params.randomRotation)
-            rotation = Random(0.0f, 360.0f);
-        float rotationSpeed = 0.0f;
-        if (params.rotationSpeedMin != 0.0f || params.rotationSpeedMax != 0.0f)
-            rotationSpeed = Random(params.rotationSpeedMin, params.rotationSpeedMax);
-        particle->is2D = 0;
-        particle->position = start;
-        particle->size = Random(params.sizeMin, params.sizeMax);
-        particle->velocity.x = params.velocity.x + speed.x + velocity.x;
-        particle->velocity.y = params.velocity.y + speed.y + velocity.y;
-        particle->velocity.z = params.velocity.z + speed.z + velocity.z;
-        particle->age = 0.0f;
-        particle->rotation = rotation;
-        particle->rotationSpeed = rotationSpeed;
-        particle->unknown2c = 0.0f;
-        particle->recipLifetime = 1.0f / lifetime;
-        particle->startColour = params.colour;
-        particle->colour = params.colour;
-        particle->frame = rand() % frameCount;
-        ListAdd(first, particle);
-    }
-    return true;
-}
-
-inline bool Effect::Add2D(const FVec2& position, const FVec2& velocity, int count) {
-    int frameCount = params.columns * params.rows;
-    if (params.randomFrame == 0)
-        frameCount = 1;
-    for (int i = 0; i < count; i++) {
-        Particle* particle = manager->Allocate();
-        if (!particle)
-            return false;
-        float lifetime = Random(params.lifetimeMin, params.lifetimeMax);
-        FVec3 speed;
-        FVec3 start(position.x, position.y, 0.0f);
-        float speedMax = params.speedMax, speedMin = params.speedMin;
-        float radiusMax = params.radiusMax, radiusMin = params.radiusMin;
-        if (params.shape == 1) {
-            GenerateBoxVectors2D(speed, start, speedMin, speedMax, radiusMin, radiusMax);
-            start.x += position.x;
-            start.y += position.y;
-            start.z += 0.0f;
-        } else {
-            FVec3 direction(Random(-1.0f, 1.0f), Random(-1.0f, 1.0f), 0.0f);
-            float length = sqrtf(direction.x * direction.x + direction.y * direction.y + direction.z * direction.z);
-            direction.x /= length;
-            direction.y /= length;
-            direction.z /= length;
-            float distanceSpeed = Random(speedMin, speedMax);
-            float radius = Random(radiusMin, radiusMax);
-            speed.x = direction.x * distanceSpeed;
-            speed.y = direction.y * distanceSpeed;
-            speed.z = direction.z * distanceSpeed;
-            start.x = direction.x * radius;
-            start.y = direction.y * radius;
-            start.z = direction.z * radius;
-            start.x += position.x;
-            start.y += position.y;
-            start.z += 0.0f;
-        }
-        float rotation = 0.0f;
-        if (params.randomRotation)
-            rotation = Random(0.0f, 360.0f);
-        float rotationSpeed = 0.0f;
-        if (params.rotationSpeedMin != 0.0f || params.rotationSpeedMax != 0.0f)
-            rotationSpeed = Random(params.rotationSpeedMin, params.rotationSpeedMax);
-        particle->is2D = 1;
-        particle->position.x = start.x;
-        particle->position.y = start.y;
-        particle->position.z = 0.0f;
-        particle->size = Random(params.sizeMin, params.sizeMax);
-        particle->velocity.x = params.velocity.x + speed.x + velocity.x;
-        particle->velocity.y = params.velocity.y + speed.y + velocity.y;
-        particle->velocity.z = params.velocity.z + speed.z + 0.0f;
-        particle->age = 0.0f;
-        particle->rotation = rotation;
-        particle->rotationSpeed = rotationSpeed;
-        particle->unknown2c = 0.0f;
-        particle->recipLifetime = 1.0f / lifetime;
-        particle->startColour = params.colour;
-        particle->colour = params.colour;
-        particle->frame = rand() % frameCount;
-        ListAdd(first, particle);
-    }
-    return true;
-}
-
-inline void Effect::GenerateBoxVectors2D(FVec3& outSpeed, FVec3& outOffset, float speedMin, float speedMax, float radiusMin,
-                                  float radiusMax) {
-    float x = Random(0.0f, 1.0f);
-    float y = Random(0.0f, 1.0f);
-    outSpeed.x = (speedMax - speedMin) * x + speedMin;
-    outSpeed.y = (speedMax - speedMin) * y + speedMin;
-    outSpeed.z = 0.0f;
-    outOffset.x = (radiusMax - radiusMin) * x + radiusMin;
-    outOffset.y = (radiusMax - radiusMin) * y + radiusMin;
-    outOffset.z = 0.0f;
-    if (VeryRandom::Get() & 1) {
-        outSpeed.x = -outSpeed.x;
-        outOffset.x = -outOffset.x;
-    }
-    if (VeryRandom::Get() & 1) {
-        outSpeed.y = -outSpeed.y;
-        outOffset.y = -outOffset.y;
-    }
-}
-
-inline void Effect::GenerateBoxVectors(FVec3& outSpeed, FVec3& outOffset, float speedMin, float speedMax, float radiusMin,
-                                float radiusMax) {
-    float x = Random(0.0f, 1.0f);
-    float y = Random(0.0f, 1.0f);
-    float z = Random(0.0f, 1.0f);
-    outSpeed.x = (speedMax - speedMin) * x + speedMin;
-    outSpeed.y = (speedMax - speedMin) * y + speedMin;
-    outSpeed.z = (speedMax - speedMin) * z + speedMin;
-    outOffset.x = (radiusMax - radiusMin) * x + radiusMin;
-    outOffset.y = (radiusMax - radiusMin) * y + radiusMin;
-    outOffset.z = (radiusMax - radiusMin) * z + radiusMin;
-    if (VeryRandom::Get() & 1) {
-        outSpeed.x = -outSpeed.x;
-        outOffset.x = -outOffset.x;
-    }
-    if (VeryRandom::Get() & 1) {
-        outSpeed.y = -outSpeed.y;
-        outOffset.y = -outOffset.y;
-    }
-    if (VeryRandom::Get() & 1) {
-        outSpeed.z = -outSpeed.z;
-        outOffset.z = -outOffset.z;
     }
 }
 }

@@ -1,4 +1,7 @@
 #pragma once
+#include <math.h>
+#include <stdlib.h>
+
 #include "SerialiseObject.h"
 #include "VertexFormat.h"
 #include "types.h"
@@ -28,7 +31,10 @@ template <class T> inline void ListRemove(T*& first, T* item) {
     item->prev = NULL;
 }
 
+namespace VeryRandom { u32 Get(); }
+
 namespace Particle {
+class Effect;
 class Manager;
 
 struct Particle {
@@ -114,26 +120,6 @@ public:
     EffectParams(const char* path, Texture* texture);
 };
 
-class Effect {
-public:
-    Particle* first;             /* 0x0 */
-    EffectParams params;         /* 0x4 */
-    Manager* manager;            /* 0xc4 */
-    Effect* next;                /* 0xc8 */
-
-    Effect(Manager* owner, const char* path, Texture* texture)
-        : first(NULL), params(path, texture), manager(owner), next(NULL) {}
-
-    void Update(float deltaTime, const FVec3& right, const FVec3& up, const FVec3& forward, float scrollX);
-    void Reset();
-    bool Add(const FVec3& position, const FVec3& velocity, int count);
-    bool Add2D(const FVec2& position, const FVec2& velocity, int count);
-    void GenerateBoxVectors2D(FVec3& outSpeed, FVec3& outOffset, float speedMin, float speedMax, float radiusMin,
-                              float radiusMax);
-    void GenerateBoxVectors(FVec3& outSpeed, FVec3& outOffset, float speedMin, float speedMax, float radiusMin,
-                            float radiusMax);
-};
-
 class Manager {
 public:
     int effectCount;             /* 0x0 */
@@ -193,6 +179,188 @@ public:
         if (particle)
             ListRemove(firstFree, particle);
         return particle;
+    }
+};
+
+inline float Random(float min, float max) {
+    return min + (max - min) * ((VeryRandom::Get() & 0x7fff) * (1.0f / 32767.0f));
+}
+
+class Effect {
+public:
+    Particle* first;             /* 0x0 */
+    EffectParams params;         /* 0x4 */
+    Manager* manager;            /* 0xc4 */
+    Effect* next;                /* 0xc8 */
+
+    Effect(Manager* owner, const char* path, Texture* texture)
+        : first(NULL), params(path, texture), manager(owner), next(NULL) {}
+
+    void Update(float deltaTime, const FVec3& right, const FVec3& up, const FVec3& forward, float scrollX);
+    void Reset();
+
+    /** Starts some particles. Returns false when no more are free. */
+    bool Add(const FVec3& position, const FVec3& velocity, int count) {
+        int frameCount = params.columns * params.rows;
+        if (params.randomFrame == 0)
+            frameCount = 1;
+        for (int i = 0; i < count; i++) {
+            Particle* particle = manager->Allocate();
+            if (!particle)
+                return false;
+            float lifetime = Random(params.lifetimeMin, params.lifetimeMax);
+            FVec3 speed;
+            FVec3 start = position;
+            float speedMax = params.speedMax, speedMin = params.speedMin;
+            float radiusMax = params.radiusMax, radiusMin = params.radiusMin;
+            if (params.shape == 1) {
+                GenerateBoxVectors(speed, start, speedMin, speedMax, radiusMin, radiusMax);
+                start.x += position.x;
+                start.y += position.y;
+                start.z += position.z;
+            } else {
+                FVec3 direction(Random(-1.0f, 1.0f), Random(-1.0f, 1.0f), 0.0f);
+                float length = sqrtf(direction.x * direction.x + direction.y * direction.y + direction.z * direction.z);
+                direction.x /= length;
+                direction.y /= length;
+                direction.z /= length;
+                float distanceSpeed = Random(speedMin, speedMax);
+                float radius = Random(radiusMin, radiusMax);
+                speed.x = direction.x * distanceSpeed;
+                speed.y = direction.y * distanceSpeed;
+                speed.z = direction.z * distanceSpeed;
+                start.x = direction.x * radius;
+                start.y = direction.y * radius;
+                start.z = direction.z * radius;
+                start = FVec3(position.x + start.x, position.y + start.y, position.z + start.z);
+            }
+            float rotation = 0.0f;
+            if (params.randomRotation)
+                rotation = Random(0.0f, 360.0f);
+            float rotationSpeed = 0.0f;
+            if (params.rotationSpeedMin != 0.0f || params.rotationSpeedMax != 0.0f)
+                rotationSpeed = Random(params.rotationSpeedMin, params.rotationSpeedMax);
+            particle->is2D = 0;
+            particle->position = start;
+            particle->size = Random(params.sizeMin, params.sizeMax);
+            particle->velocity.x = params.velocity.x + speed.x + velocity.x;
+            particle->velocity.y = params.velocity.y + speed.y + velocity.y;
+            particle->velocity.z = params.velocity.z + speed.z + velocity.z;
+            particle->age = 0.0f;
+            particle->rotation = rotation;
+            particle->rotationSpeed = rotationSpeed;
+            particle->unknown2c = 0.0f;
+            particle->recipLifetime = 1.0f / lifetime;
+            particle->startColour = params.colour;
+            particle->colour = params.colour;
+            particle->frame = rand() % frameCount;
+            ListAdd(first, particle);
+        }
+        return true;
+    }
+
+    bool Add2D(const FVec2& position, const FVec2& velocity, int count) {
+        int frameCount = params.columns * params.rows;
+        if (params.randomFrame == 0)
+            frameCount = 1;
+        for (int i = 0; i < count; i++) {
+            Particle* particle = manager->Allocate();
+            if (!particle)
+                return false;
+            float lifetime = Random(params.lifetimeMin, params.lifetimeMax);
+            FVec3 speed;
+            FVec3 start(position.x, position.y, 0.0f);
+            float speedMax = params.speedMax, speedMin = params.speedMin;
+            float radiusMax = params.radiusMax, radiusMin = params.radiusMin;
+            if (params.shape == 1) {
+                GenerateBoxVectors2D(speed, start, speedMin, speedMax, radiusMin, radiusMax);
+                start += FVec3(position.x, position.y, 0.0f);
+            } else {
+                FVec3 direction(Random(-1.0f, 1.0f), Random(-1.0f, 1.0f), 0.0f);
+                float length = sqrtf(direction.x * direction.x + direction.y * direction.y + direction.z * direction.z);
+                direction.x /= length;
+                direction.y /= length;
+                direction.z /= length;
+                float distanceSpeed = Random(speedMin, speedMax);
+                float radius = Random(radiusMin, radiusMax);
+                speed.x = direction.x * distanceSpeed;
+                speed.y = direction.y * distanceSpeed;
+                speed.z = direction.z * distanceSpeed;
+                start.x = direction.x * radius;
+                start.y = direction.y * radius;
+                start.z = direction.z * radius;
+                start += FVec3(position.x, position.y, 0.0f);
+            }
+            float rotation = 0.0f;
+            if (params.randomRotation)
+                rotation = Random(0.0f, 360.0f);
+            float rotationSpeed = 0.0f;
+            if (params.rotationSpeedMin != 0.0f || params.rotationSpeedMax != 0.0f)
+                rotationSpeed = Random(params.rotationSpeedMin, params.rotationSpeedMax);
+            particle->is2D = 1;
+            particle->position.x = start.x;
+            particle->position.y = start.y;
+            particle->position.z = 0.0f;
+            particle->size = Random(params.sizeMin, params.sizeMax);
+            particle->velocity.x = params.velocity.x + speed.x + velocity.x;
+            particle->velocity.y = params.velocity.y + speed.y + velocity.y;
+            particle->velocity.z = params.velocity.z + speed.z + 0.0f;
+            particle->age = 0.0f;
+            particle->rotation = rotation;
+            particle->rotationSpeed = rotationSpeed;
+            particle->unknown2c = 0.0f;
+            particle->recipLifetime = 1.0f / lifetime;
+            particle->startColour = params.colour;
+            particle->colour = params.colour;
+            particle->frame = rand() % frameCount;
+            ListAdd(first, particle);
+        }
+        return true;
+    }
+
+    void GenerateBoxVectors2D(FVec3& outSpeed, FVec3& outOffset, float speedMin, float speedMax, float radiusMin,
+                                      float radiusMax) {
+        float x = Random(0.0f, 1.0f);
+        float y = Random(0.0f, 1.0f);
+        outSpeed.x = (speedMax - speedMin) * x + speedMin;
+        outSpeed.y = (speedMax - speedMin) * y + speedMin;
+        outSpeed.z = 0.0f;
+        outOffset.x = (radiusMax - radiusMin) * x + radiusMin;
+        outOffset.y = (radiusMax - radiusMin) * y + radiusMin;
+        outOffset.z = 0.0f;
+        if (VeryRandom::Get() & 1) {
+            outSpeed.x = -outSpeed.x;
+            outOffset.x = -outOffset.x;
+        }
+        if (VeryRandom::Get() & 1) {
+            outSpeed.y = -outSpeed.y;
+            outOffset.y = -outOffset.y;
+        }
+    }
+
+    void GenerateBoxVectors(FVec3& outSpeed, FVec3& outOffset, float speedMin, float speedMax, float radiusMin,
+                                    float radiusMax) {
+        float x = Random(0.0f, 1.0f);
+        float y = Random(0.0f, 1.0f);
+        float z = Random(0.0f, 1.0f);
+        outSpeed.x = (speedMax - speedMin) * x + speedMin;
+        outSpeed.y = (speedMax - speedMin) * y + speedMin;
+        outSpeed.z = (speedMax - speedMin) * z + speedMin;
+        outOffset.x = (radiusMax - radiusMin) * x + radiusMin;
+        outOffset.y = (radiusMax - radiusMin) * y + radiusMin;
+        outOffset.z = (radiusMax - radiusMin) * z + radiusMin;
+        if (VeryRandom::Get() & 1) {
+            outSpeed.x = -outSpeed.x;
+            outOffset.x = -outOffset.x;
+        }
+        if (VeryRandom::Get() & 1) {
+            outSpeed.y = -outSpeed.y;
+            outOffset.y = -outOffset.y;
+        }
+        if (VeryRandom::Get() & 1) {
+            outSpeed.z = -outSpeed.z;
+            outOffset.z = -outOffset.z;
+        }
     }
 };
 }
