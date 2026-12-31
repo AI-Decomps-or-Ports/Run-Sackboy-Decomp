@@ -1016,7 +1016,7 @@ float World::Update(float deltaTime) {
     }
 
     int slot = currentSlot;
-    static int lastSlot;
+    static int lastSlot = -1;
     if (!(AppMain::GetGame()->introScreenActive || slot == 0 || slot == lastSlot))
         lastSlot = slot;
     return distance + move;
