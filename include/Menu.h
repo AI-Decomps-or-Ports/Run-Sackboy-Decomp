@@ -203,6 +203,10 @@ struct Widget {
         UpdateAnchors();
         UpdateBounds();
     }
+    void SetAnchor(u32 anchor) {
+        anchors |= anchor;
+        UpdateBounds();
+    }
     void SetFont(int style) {
         flags |= WIDGET_DIRTY;
         fontStyle = style;

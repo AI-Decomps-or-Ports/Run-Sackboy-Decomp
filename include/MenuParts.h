@@ -60,7 +60,8 @@ static MenuColours g_menuColours;
 /** Index into MenuColours::values. */
 enum MenuColour {
     COLOUR_BLUE,                 /* a button */
-    COLOUR_PINK                  /* a button that is being pressed */
+    COLOUR_PINK,                 /* a button that is being pressed */
+    COLOUR_OFFER = 6             /* texts of a sale */
 };
 static inline const u32& Colour(MenuColour colour) { return g_menuColours.values[colour]; }
 
