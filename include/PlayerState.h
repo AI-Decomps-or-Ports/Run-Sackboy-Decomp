@@ -36,6 +36,7 @@ enum PurchaseFlag {
     PURCHASE_MORE_GOODIES = 1 << 0,
     PURCHASE_FREE_BOOSTS = 1 << 2,
     PURCHASE_AUTO_SHIELD = 1 << 3,
+    PURCHASE_STICKER_AWARD_SEEN = 1 << 4,  /**< not bought: the sticker book has explained the first prize */
     PURCHASE_SANTA_COSTUME = 1 << 10,
     PURCHASE_OWL_COSTUME = 1 << 11      /**< probably */
 };
@@ -44,6 +45,7 @@ enum PurchaseFlag {
 enum ProgressFlag {
     PROGRESS_DOUBLE_BUBBLE = 1 << 1,   /**< bought */
     PROGRESS_TUTORIAL_DONE = 1 << 2,
+    PROGRESS_STICKERS_SEEN = 1 << 3,     /**< the sticker book has explained itself */
     PROGRESS_COSTUMES_SEEN = 1 << 8,     /**< the shop has explained the costumes */
     PROGRESS_UPGRADES_SEEN = 1 << 9,     /**< the shop has explained the upgrades */
     PROGRESS_GROUP_STARTED = 1 << 29,    /**< set while there is nothing to say about a new group of special stickers, probably */
@@ -55,6 +57,7 @@ enum PlayerFlag {
     FLAG_COLLECTED_10000_BUBBLES = 1 << 3,
     FLAG_COLLECTED_1000000_BUBBLES = 1 << 4,
     FLAG_TEN_COSTUMES = 1 << 5,         /**< probably: ten costumes bought */
+    FLAG_STICKER_AWARD_SHOWN = 1 << 6,  /**< the sticker book has shown the prize of a set */
     FLAG_RAN_100000 = 1 << 7,
     FLAG_POPPED_1000_ENEMIES = 1 << 8,  /**< probably */
     FLAG_POPPED_WITH_SHIELD = 1 << 9,   /**< probably: an enemy with the shield on */
@@ -124,9 +127,12 @@ struct PlayerState {
     UNKNOWN(0x451, 0x484);
     bool costumeBragged[COSTUME_COUNT];  /* 0x484: shared on Facebook */
     UNKNOWN(0x491, 0x4c4);
-    u32 stickers[18];            /* 0x4c4: a bit for each; 80 are used, in sets of four */
-    u32 specialStickers[1];      /* 0x50c: 16 of them, in sets of four; real length unknown */
-    UNKNOWN(0x510, 0x554);
+    u32 stickers[8];             /* 0x4c4: a bit for each; 64 are used, in sets of four */
+    u32 stickersSeen[8];         /* 0x4e4: the sticker book has shown them as new */
+    u32 setsAwarded[2];          /* 0x504: a bit for each set whose prize was taken */
+    u32 specialStickers[8];      /* 0x50c: 16 of them, in sets of four */
+    u32 specialStickersSeen[8];  /* 0x52c */
+    u32 specialSetsSeen[2];      /* 0x54c: the sticker book has scrolled to the finished set */
     bool newSticker;             /* 0x554, probably: the sticker book shows that there is something new */
     bool freebieCollected;       /* 0x555, probably */
     bool analyticsOn;            /* 0x556 */
@@ -164,6 +170,42 @@ struct PlayerState {
         return (specialStickers[word] >> ((set - (word << 3)) * 4)) & 0xf;
     }
     bool HasSpecialStickerSet(int set) const { return GetSpecialStickerSet(set) == 0xf; }
+    bool IsSetAwarded(u32 set) const {
+        u32 word = set >> 5;
+        return (setsAwarded[word] & (1 << (set - (word << 5)))) != 0;
+    }
+    void SetSetAwarded(u32 set) {
+        u32 word = set >> 5;
+        setsAwarded[word] |= 1 << (set - (word << 5));
+        dirty = true;
+    }
+    bool IsSpecialSetSeen(u32 set) const {
+        u32 word = set >> 5;
+        return (specialSetsSeen[word] & (1 << (set - (word << 5)))) != 0;
+    }
+    void SetSpecialSetSeen(u32 set) {
+        u32 word = set >> 5;
+        specialSetsSeen[word] |= 1 << (set - (word << 5));
+        dirty = true;
+    }
+    bool IsStickerSeen(int sticker) const {
+        int word = sticker >> 5;
+        return (stickersSeen[word] & (1 << (sticker - (word << 5)))) != 0;
+    }
+    void SetStickerSeen(int sticker) {
+        int word = sticker >> 5;
+        stickersSeen[word] |= 1 << (sticker - (word << 5));
+        dirty = true;
+    }
+    bool IsSpecialStickerSeen(int sticker) const {
+        int word = sticker >> 5;
+        return (specialStickersSeen[word] & (1 << (sticker - (word << 5)))) != 0;
+    }
+    void SetSpecialStickerSeen(int sticker) {
+        int word = sticker >> 5;
+        specialStickersSeen[word] |= 1 << (sticker - (word << 5));
+        dirty = true;
+    }
     void ClearProgress(u32 flag) {
         if (progress & flag) {
             progress -= flag;

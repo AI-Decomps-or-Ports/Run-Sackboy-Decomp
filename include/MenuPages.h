@@ -12,6 +12,11 @@ MENU_PAGE(MainStorage, 0x35f4);
 MENU_PAGE(Main, 0x35f4);
 typedef Main MainStorage;
 #endif
+#ifdef MENU_REAL_STICKER_BOOK
+/* The same for MenuStickerBook.h. */
+MENU_PAGE(StickerBookStorage, 0xeb0);
+#else
 MENU_PAGE(StickerBook, 0xeb0);
+#endif
 #undef MENU_PAGE
 }
