@@ -1,12 +1,13 @@
 #pragma once
 #include "AppMain.h"
 #include "Analytics.h"
+#include "GameConfig.h"
 #include "Screen.h"
 
 class Texture;
 class AudioSource;
 namespace Menu { struct Poppit; }
-namespace GameConfig { const char* GetAnalyticsReportCode(); }
+
 
 /** The original compiled the menu pages together with AppMain.cpp, so small AppMain functions are inlined in them. These
     are the same functions, for the page files. */
@@ -233,7 +234,7 @@ inline void StopAudio() { AudioManager::g_audioManager.Stop(); }
 /** Leaves for another screen; takes the pointer itself because it is read late. */
 template <class T> inline void RequestScreen(T* const& screen) {
     StartTransition();
-    g_pPendingScreen = screen;
+    g_pPendingScreen = (Screen*)screen;
     g_bScreenChangeRequested = true;
 }
 
