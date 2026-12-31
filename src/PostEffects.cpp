@@ -148,15 +148,16 @@ void RenderBloom(Texture* source, bool enabled) {
         Comp(source, g_pTexBlurVertical, NULL);
         g_currentLumFrame = nextFrame;
         int sum = 0;
+        const u8* sample = g_lumSamples;
         for (int i = 0; i < 64; i++) {
-            /* ORIGINAL BEHAVIOR: three bytes for each pixel, although they were read with four. */
-            const u8* sample = &g_lumSamples[i * 3];
             sum += sample[0] >> 2;
             sum += sample[0] >> 4;
             sum += sample[1] >> 3;
             sum += sample[1] >> 1;
             sum += sample[2] >> 5;
             sum += sample[2] >> 4;
+            /* ORIGINAL BEHAVIOR: three bytes for each pixel, although they were read with four. */
+            sample += 3;
         }
         float average = sum >> 6;
         g_luminanceScale += (g_luminanceBase - average / g_luminanceRecip - g_luminanceScale) * g_exposureRate;
