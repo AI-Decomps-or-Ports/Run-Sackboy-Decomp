@@ -77,7 +77,7 @@ public:
 
     Program() : id(0) {}
     ~Program();
-    int Init(const char* vertexSource, const char* fragmentSource, bool es3);
+    bool Init(const char* vertexSource, const char* fragmentSource, bool es3);
 };
 
 namespace Resource {
@@ -277,14 +277,14 @@ bool OpenPak(const char* mainName, const char* patchName) {
     g_archiveCount++;
 
     g_pArchiveFile[1] = new Pak::File(GetResourcePath(patchName, "obb"), true);
-    if (g_pArchiveFile[1]->IsValid()) {
+    if (!g_pArchiveFile[1]->IsValid()) {
+        delete g_pArchiveFile[1];
+        g_pArchiveFile[1] = 0;
+    } else {
         g_pArchive[1] = new Pak::Archive(g_pArchiveFile[1], 0xbaff1ed, 773);
         CopyText(g_pArchive[1]->path, GetResourcePath(patchName, "obb"));
         if (g_pArchive[1]->count)
             g_archiveCount++;
-    } else {
-        delete g_pArchiveFile[1];
-        g_pArchiveFile[1] = 0;
     }
     return true;
 }
@@ -411,15 +411,15 @@ Program* LoadProgram(const char* vertexName, const char* fragmentName, bool es3)
     char* vertexSource = LoadFile(vertexName, "vsh");
     char* fragmentSource = LoadFile(fragmentName, "fsh");
     Program* program = new Program();
-    if (program->Init(vertexSource, fragmentSource, es3)) {
+    if (!program->Init(vertexSource, fragmentSource, es3)) {
+        delete program;
         delete[] vertexSource;
         delete[] fragmentSource;
-        return program;
+        return 0;
     }
-    delete program;
     delete[] vertexSource;
     delete[] fragmentSource;
-    return 0;
+    return program;
 }
 
 Texture* InitTexture(const void* data, u32 size, const char* name, bool cubeMap, const void* atlas, u32 atlasSize,
