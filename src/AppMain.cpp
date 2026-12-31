@@ -1356,6 +1356,11 @@ void SetLightDirection(const FVec3& direction, const FVec3& focus) {
 }
 
 /** Everything that draws needs: the shaders, the buffers and the projection. */
+static inline void InitShadowBuffer() {
+    if (!g_pShadowBuffer)
+        g_pShadowBuffer = new Texture(0x300, 0x300, true, -1, 0, 0, false);
+}
+
 void InitGraphics() {
     if (!g_bResourceReady)
         return;
@@ -1380,10 +1385,8 @@ void InitGraphics() {
     g_shadowHalfY = 10.0f;
     SetLightDirection(FVec3(0.25f, 1.0f, 0.5f), FVec3(0.0f, 0.0f, 0.0f));
     PostEffects::Init();
-    if (DeviceSupportShadows()) {
-        if (!g_pShadowBuffer)
-            g_pShadowBuffer = new Texture(0x300, 0x300, true, -1, 0, 0, false);
-    }
+    if (DeviceSupportShadows())
+        InitShadowBuffer();
     glBindFramebuffer(GL_FRAMEBUFFER, 0);
     g_pFrameBuffer = 0;
 }
