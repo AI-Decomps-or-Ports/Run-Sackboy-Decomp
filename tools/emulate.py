@@ -280,6 +280,7 @@ class World:
         s.over = {}
         s.used = {}
         s.argv = None
+        s.argb = set()  # which of them are bools
         s.bools = set()
         s.vals = set()
 
@@ -300,6 +301,7 @@ class World:
         c.over = dict(s.used)
         c.bools = set(s.bools)
         c.argv = list(s.argv)
+        c.argb = s.argb
         rnd = random.Random(n)
         for _ in range(rnd.choice((1, 1, 1, 2, 2, 3, 5))):
             where = rnd.random()
@@ -308,6 +310,8 @@ class World:
                 i = rnd.randrange(len(c.argv)) if c.argv else 0
                 if c.argv and not 0x0C000000 <= c.argv[i] < 0x0F000000 and not ARENA <= c.argv[i] < ARENA + 0x20000000:
                     c.argv[i] = c.value(rnd.getrandbits(40), rnd.choice(("int", "float")))
+                    if i in s.argb:
+                        c.argv[i] &= 1
                 continue
             k = rnd.choice(list(D))
             old = D[k]
@@ -1151,7 +1155,10 @@ class Image:
         for y in o.syms:
             if isinstance(y["st_shndx"], int) and y["st_shndx"] in s.sec:
                 a = s.sec[y["st_shndx"]] + y["st_value"]
-                if y["st_info"]["type"] == "STT_FUNC" and y["st_info"]["bind"] == "STB_LOCAL":
+                # a function that the original doesn't have is run, not compared as a call
+                if y["st_info"]["type"] == "STT_FUNC" and (
+                    y["st_info"]["bind"] == "STB_LOCAL" or y.name not in retail.funcs
+                ):
                     s.localtext.append((a, a + y["st_size"]))
         for i, rel in o.relocs.items():
             if i not in s.sec:
@@ -1187,7 +1194,7 @@ class Image:
         n = y.name
         loc = isinstance(y["st_shndx"], int) and y["st_shndx"] in s.sec
         if y["st_info"]["bind"] != "STB_LOCAL":
-            if n in retail.funcs or y["st_info"]["type"] == "STT_FUNC":
+            if n in retail.funcs or y["st_info"]["type"] == "STT_FUNC" and not loc:
                 return stub(n)
             if n in SYMV:
                 return SYMV[n] + BASE
@@ -1387,6 +1394,8 @@ def test(name, im, sec, start, size, runs, seed0, verbose, havoc):
                 argv += [0] * (len(argv) & 1)
                 n = -n
             for k in range(n):
+                if t == "bool":
+                    w.argb.add(len(argv))
                 kd = (
                     "ptr"
                     if t.endswith(("*", "&"))
