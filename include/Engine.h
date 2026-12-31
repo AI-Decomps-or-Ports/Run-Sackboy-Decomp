@@ -6,6 +6,7 @@
 #include "BufferObject.h"
 #include "GenericMesh.h"
 #include "Pak.h"
+#include "Particle.h"
 #include "SerialiseObject.h"
 #include "Shaders.h"
 #include "Texture.h"
@@ -42,13 +43,6 @@ AudioSource* Play(ID sound, float gain, float pitch, bool loop, bool unknown);
 }
 
 void AudioBeginMusic(const char* path, bool loop);
-
-namespace Particle {
-class Manager {
-public:
-    int Add(u32 effect, const FVec3& position, const FVec3& velocity, int count);
-};
-}
 
 /** The game's random number generator, a Mersenne Twister. */
 namespace VeryRandom {

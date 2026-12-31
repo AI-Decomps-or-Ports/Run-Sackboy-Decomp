@@ -144,6 +144,9 @@ public:
     IndexBuffer* indexBuffer;    /* 0x144 */
     VertexBuffer* vertexBuffers[3];      /* 0x148: used in turn */
     VertexBuffer* vertexBuffers2D[3];    /* 0x154 */
+    FVec2 boundsMin;             /* 0x160: particles that leave these bounds come back at the other side, probably */
+    FVec2 boundsMax;             /* 0x168 */
+    FVec2 boundsSize;            /* 0x170 */
 
     void Init(int maxParticles, int maxParticles2D);
     ~Manager();
@@ -158,6 +161,17 @@ public:
     void Render();
     void Advance();
     void Render2D();
+
+    void SetBoundsMin(const FVec2& value) {
+        boundsMin = value;
+        boundsSize.x = boundsMax.x - boundsMin.x;
+        boundsSize.y = boundsMax.y - boundsMin.y;
+    }
+    void SetBoundsMax(const FVec2& value) {
+        boundsMax = value;
+        boundsSize.x = boundsMax.x - boundsMin.x;
+        boundsSize.y = boundsMax.y - boundsMin.y;
+    }
 
     /** Takes a particle from those that are not in use; null if there is none left. */
     Particle* Allocate() {
