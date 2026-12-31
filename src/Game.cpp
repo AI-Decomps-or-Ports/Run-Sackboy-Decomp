@@ -4,6 +4,7 @@
 #include <stdio.h>
 
 #include "AppMain.h"
+#include "IntroStickers.h"
 #include "Player.h"
 #include "ToolTipManager.h"
 
@@ -24,7 +25,6 @@ namespace AudioFX { void Load(ID sound); void Release(ID sound); }
 namespace AppMain { void PauseAudio(); void SetInitialStickerOn(); }
 namespace Resource { bool FacebookHasPublishPermissions(); int GetLocale(); }
 namespace GameConfig { const char* GetAnalyticsReportCode(); }
-class IntroStickers { public: ~IntroStickers(); void Render(); };
 
 enum { SOUND_120 = 0x78 };
 
