@@ -255,17 +255,17 @@ inline ShopCostumes::ShopCostumes() {
             w->SetScale(0.32f);
             item.costImage = w;
             item.nameId = 0x21d;
+        } else if (costume == COSTUME_WOLF) {
+            w = AddImage((Hud::Image)75, FVec2(right, costY), -1, TRANSITION_FADE);
+            w->SetScale(0.32f);
+            item.costImage = w;
+            item.nameId = 0x2a0;
         } else if (costume == COSTUME_SANTA) {
             item.costImage = AddImage((Hud::Image)0, FVec2(right, costY), -1, TRANSITION_FADE);
             item.nameId = 0x265;
         } else if (costume == COSTUME_OWL) {
             item.costImage = AddImage((Hud::Image)76, FVec2(right, costY), -1, TRANSITION_FADE);
             item.nameId = 0x27b;
-        } else if (costume == COSTUME_WOLF) {
-            w = AddImage((Hud::Image)75, FVec2(right, costY), -1, TRANSITION_FADE);
-            w->SetScale(0.32f);
-            item.costImage = w;
-            item.nameId = 0x2a0;
         } else {
             item.costImage = AddImage((Hud::Image)65, FVec2(right, costY), -1, TRANSITION_FADE);
         }
@@ -285,7 +285,10 @@ inline ShopCostumes::ShopCostumes() {
         w->SetAnchor(ANCHOR_RELATIVE_X);
         w->align = ALIGN_RIGHT | ALIGN_CENTRE_Y;
         item.costBox = w;
-        if (costume == COSTUME_AVIATOR || costume == COSTUME_OWL || costume == COSTUME_WOLF) {
+        if (costume == COSTUME_AVIATOR || costume == COSTUME_OWL) {
+            w->colour = TOKEN_COLOUR;
+            item.costText->textColour = TOKEN_COLOUR;
+        } else if (costume == COSTUME_WOLF) {
             w->colour = TOKEN_COLOUR;
             item.costText->textColour = TOKEN_COLOUR;
         }
@@ -319,6 +322,7 @@ inline ShopCostumes::ShopCostumes() {
             w->SetRotation(-10.0f);
             w->textColour = COLOUR_WHITE;
             item.titleText = w;
+            w = AddImage((Hud::Image)122, FVec2(centreX, centreY + 15.0f), -1, TRANSITION_FADE);
         } else {
             w = AddImage((Hud::Image)203, FVec2(0.0f, 0.0f), -1, TRANSITION_FADE);
             w->align = ALIGN_CENTRE;
@@ -331,9 +335,9 @@ inline ShopCostumes::ShopCostumes() {
             w->SetRotation(-10.0f);
             w->textColour = COLOUR_WHITE;
             item.titleText = w;
+            w = AddImage((Hud::Image)122, FVec2(centreX, centreY + 25.0f), -1, TRANSITION_FADE);
         }
 
-        w = AddImage((Hud::Image)122, FVec2(centreX, centreY + 25.0f), -1, TRANSITION_FADE);
         w->align = ALIGN_CENTRE;
         item.ribbon = w;
         MoveToTop(item.titleText);
