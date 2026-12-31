@@ -788,10 +788,10 @@ EMIT inline void MissionWidgets::OnUpdate(float deltaTime) {
                 c.stars[j].offset = star;
                 c.starBacks[j].offset = star;
                 if (j == 0) {
-                    star.x += starWidth;
-                } else {
                     star = star + FVec2(starWidth * 0, starWidth - 2.0f);
                     star.x -= starWidth * 0.5f;
+                } else {
+                    star.x += starWidth;
                 }
             }
         }

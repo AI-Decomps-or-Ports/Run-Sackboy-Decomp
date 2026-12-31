@@ -16,6 +16,7 @@
 #include "Locale.h"
 #include "Pak.h"
 #include "Shaders.h"
+#include "Tether.h"
 #include "Texture.h"
 #include "VoucherServiceURL.h"
 
@@ -314,9 +315,7 @@ float GetTimeElapsed() {
 
 /** Always zero in the Android build. */
 HashPlayerID GetHashPlayerID() {
-    /** The first half is never used. Its meaning is unknown. */
     static struct Id {
-        u32 unknown0[4];
         HashPlayerID hash;
         Id() { memset(&hash, 0, sizeof(hash)); }
     } id;
