@@ -7,13 +7,6 @@ namespace Menu {
 class Page;
 struct Widget;
 #define MENU_PAGE(Name, size) class Name { public: Name(); char unknown_0[size]; }
-#ifdef MENU_REAL_MAIN
-/* MenuMain.h needs FrontEnd.h and defines the real page after it. */
-MENU_PAGE(MainStorage, 0x35f4);
-#else
-MENU_PAGE(Main, 0x35f4);
-typedef Main MainStorage;
-#endif
 /* These stand for Menu::MissionOverlay, Pause, PauseCredits, IntroScreen, Continue and InGameTutorial, whose headers need
  * Game.h. The constructors are those of the pages. */
 MENU_PAGE(PauseCreditsStorage, 0xc0);

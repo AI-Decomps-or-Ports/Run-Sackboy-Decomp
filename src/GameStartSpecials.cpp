@@ -5,6 +5,7 @@
 
 #include "AppMain.h"
 #include "Hud.h"
+#include "AppMainInline.h"
 #include "Menu.h"
 #include "PrimitiveBuffer.h"
 

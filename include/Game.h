@@ -1,4 +1,5 @@
 #pragma once
+#include "AudioFX.h"
 #include "Screen.h"
 #include "SerialiseObject.h"
 #include "GameCamera.h"
@@ -32,7 +33,6 @@ enum CostumePickup {
     PICKUP_ZAPPER = 2,           /* probably */
     PICKUP_JETPACK = 3
 };
-namespace AudioFX { enum ID { ID_0, MENU = 0x1b }; }  /* MENU stands for a group of sounds */
 
 /** Prices, all in bubbles. Read from Config/Commerce.txt and from the game's web server. */
 struct CommerceConfig : public SerialiseObject {

@@ -1,5 +1,6 @@
 #pragma once
 #define MENU_REAL_TUTORIAL
+#include "AppMainInline.h"
 #include "MenuParts.h"
 
 namespace Menu {

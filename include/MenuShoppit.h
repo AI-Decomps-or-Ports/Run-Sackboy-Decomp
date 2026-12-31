@@ -1,4 +1,5 @@
 #pragma once
+#define MENU_REAL_SHOPPIT
 #include "MenuShopCostumes.h"
 
 namespace Menu {

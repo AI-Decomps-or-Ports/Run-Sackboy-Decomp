@@ -1,6 +1,5 @@
 #pragma once
 #include "Poppit.h"
-#include "AppMainInline.h"
 #include "Menu.h"
 #include <stdio.h>
 #include <string.h>
@@ -114,25 +113,6 @@ static inline void SetButtonColour(Page* page, Widget* const& button, u32 textCo
     memcpy(&button->textColour, &textColour, sizeof(textColour));
     button->colour = colour & mask;
 }
-
-}
-
-namespace AppMain {
-/** Draws the spinning loading picture. */
-inline void RenderLoadingTexture(FVec2 position, float size) {
-    if (g_pLoadingTex) {
-        int frame = Menu::g_menuColours.loadingFrame;
-        g_pPrimBuffer->SetTexture(g_pLoadingTex);
-        float u = ((frame >> 1) & 3) * 0.25f;
-        float v = ((frame >> 4) & 7) * 0.125f;
-        g_pPrimBuffer->AddQuadClipFast(FVec2(position.x - size, position.y - size), FVec2(position.x + size, position.y + size),
-                                       FVec2(u, v), FVec2(u + 0.25f, v + 0.125f), 0xffffffff, 0xffffffff, 0xffffffff, 0xffffffff);
-        Menu::g_menuColours.loadingFrame++;
-    }
-}
-}
-
-namespace Menu {
 
 const u32 COLOUR_WHITE = 0xffffffff;
 const u32 COLOUR_BLACK = 0xff000000;

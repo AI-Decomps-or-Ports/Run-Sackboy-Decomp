@@ -1,3 +1,4 @@
+#include "AppMainInline.h"
 #include "MenuMain.h"
 
 enum FESceneFocus { SCENE_FOCUS_MAIN };

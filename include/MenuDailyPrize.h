@@ -1,4 +1,5 @@
 #pragma once
+#include "AppMainInline.h"
 #include "MenuParts.h"
 #include "MenuRewardPage.h"
 
