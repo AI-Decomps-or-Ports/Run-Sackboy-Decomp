@@ -75,11 +75,20 @@ struct __attribute__((packed, aligned(4))) MatrixRow {
     }
 };
 
+/** The rows of a matrix by number. They are floats underneath: with a member of the vector type the compiler would assume
+ *  a better alignment (World::RenderConfetti). */
+struct MatrixRows {
+    float m[4][4];
+
+    MatrixRow& operator[](int i) { return *(MatrixRow*)m[i]; }
+    const MatrixRow& operator[](int i) const { return *(const MatrixRow*)m[i]; }
+};
+
 /** A point is a row vector to the left of a matrix. */
 struct Matrix44 {
     union {
         float m[4][4];
-        MatrixRow row[4];
+        MatrixRows row;
     };
 
     void LookAt(const FVec3& eye, const FVec3& target, const FVec3& up);

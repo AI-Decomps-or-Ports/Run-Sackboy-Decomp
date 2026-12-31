@@ -81,9 +81,15 @@ enum PropType {
     PROP_BUBBLE = 0,
     PROP_BIG_BUBBLE = 180,          /* what the Double Bubble upgrade turns bubbles into */
     PROP_BIG_BUBBLE_2 = 181,        /* probably another size of it */
+    PROP_JETPACK_PICKUP = 5,
     PROP_SPIKES = 20,               /* 20 and 21, probably */
     PROP_SPIKES_2 = 21,
-    PROP_SPECIAL_PICKUP = 329,      /* probably */
+    PROP_HEART = 189,               /* a Save-Me Heart */
+    PROP_GLIDER_PICKUP = 329,
+    PROP_MAGNET_PICKUP = 330,
+    PROP_JAMMED_MISSILE = 401,      /* probably: a missile while the jammer boost is active */
+    PROP_FREEBIE = 460,             /* gives a boost for free, once */
+    PROP_CREDITS_SCOREBOARD = 599,
     PROP_TUTORIAL_TRIGGER = 434,
     PROP_FIRST_COSTUME_PICKUP = 474,
     PROP_LAST_COSTUME_PICKUP = 478
@@ -107,7 +113,15 @@ enum PropFlag {
     PROP_FLAG_ROPE = 1 << 21,          /* probably: the lengths to its parents are stored */
     PROP_FLAG_TUTORIAL = 1 << 27,      /* only there for the tutorial */
     PROP_FLAG_ONLY_GLIDING = 1 << 30,  /* only touched with the glider */
-    PROP_FLAG_RANDOM_PHASE = 1 << 31
+    PROP_FLAG_RANDOM_PHASE = 1 << 31,
+
+    /* What may be put in its place. */
+    PROP_FLAG_MAYBE_GLIDER = 1 << 16,
+    PROP_FLAG_MAYBE_GOODY = 1 << 17,   /* a sticker, a heart or something free */
+    PROP_FLAG_JAMMED = 1 << 20,        /* probably */
+    PROP_FLAG_MAYBE_MAGNET = 1 << 24,
+    PROP_FLAG_PICKUP = 1 << 25,        /* one of the costume pickups */
+    PROP_FLAG_MAYBE_JETPACK = 1 << 29
 };
 
 /** Ids of PrefabPropBehaviourData::kind that are known. */
@@ -197,16 +211,18 @@ public:
     short firstChild;        /* 0x7c, -1 if none */
     short nextSibling;       /* 0x7e, -1 if none */
     short model;             /* 0x80: index in PropManager */
-    UNKNOWN(0x82, 0x84);
-    u8 alpha;                /* 0x84, probably */
+    short unknown82;         /* 0x82 */
+    u8 rippleIndex;          /* 0x84: where the wave that runs through the bubbles gets to it */
     bool visible;            /* 0x85 */
     bool active;             /* 0x86 */
     bool unknown87;          /* 0x87 */
     bool released;           /* 0x88: a sticky prop that Sackboy has left */
     bool unknown89;          /* 0x89 */
     bool unknown8a;          /* 0x8a */
-    bool unknown8b;          /* 0x8b */
+    bool unknown8b;          /* 0x8b: set for bubbles, stickers and pickups */
     bool unknown8c;          /* 0x8c */
+    bool ripples;            /* 0x8d */
+    bool isSticker;          /* 0x8e */
     AudioSource* sound;      /* 0x90: only ours while its playId is soundId */
     u32 soundId;             /* 0x94 */
 
@@ -220,11 +236,29 @@ public:
     }
 
     void InitState(Pak::File* file, PrefabPropBehaviourData* behaviours, PrefabPropActivateData* activates, Prefab* owner);
-    static void InitGeometry(Prop* prop, float x, bool alternative, bool async);
+    void InitGeometry(Prop* props, float prefabX, bool alternative, bool async);
     FVec3 GetPosWorldSpace();
     static int PosToRippleIndex(float x, float y);
     int RayTest(const FVec2& from, const FVec2& to, FVec2& outHit) const;
     void ResolveCollision();
+
+    /** Hides it, and those of its children that are not worth anything (or, with all, every one). */
+    void Hide(Prop* props, bool all) {
+        visible = false;
+        active = false;
+        for (int i = firstChild; i >= 0; i = props[i].nextSibling) {
+            if (all || props[i].unknownC == 0) {
+                props[i].visible = false;
+                props[i].active = false;
+            }
+        }
+    }
+    /** Lets it move with the wave that runs through the bubbles. */
+    void StartRipple() {
+        unknown8b = true;
+        ripples = true;
+        rippleIndex = PosToRippleIndex(baseX, baseY);
+    }
 
     PrefabPropBehaviourData* CurrentBehaviour() const { return active ? behaviour2 : behaviour; }
 };

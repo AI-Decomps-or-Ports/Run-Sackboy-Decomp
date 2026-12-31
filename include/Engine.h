@@ -15,6 +15,7 @@
 #include "types.h"
 
 class Player;
+class Prop;
 class SerialiseObject;
 struct AnimData;
 struct PlayerState;
@@ -103,6 +104,13 @@ void SetCameraFov(float fovY);
 int GetHeartsNeededToContinue();
 void AddToolTip(const char* text, int icon, AudioFX::ID sound);
 void SetAdvertEvent(bool on);
+float GetPickupProbBubble(float x);
+float GetGoodyProbBubble();
+float GetUpgradeProbBubble();
+void SetPickupLastPosX(float x);
+bool PropExistsInQueue(int type, bool visibleOnly);
+void SetInitialStickerPropIndex(int index);
+void SetCreditsScoreboard(Prop* scoreboard);
 void SetLatestSpecialStickerGroupCollected(int group);
 void SetLatestSpecialStickerGroupCompleted(int group);
 Game* GetGame();
