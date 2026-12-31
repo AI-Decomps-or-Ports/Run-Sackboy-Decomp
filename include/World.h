@@ -5,6 +5,7 @@
 #include "AnimBlend.h"
 #include "types.h"
 
+class AudioSource;
 class GenericModel;
 class LeaderboardManager;
 class Parallax;
@@ -248,7 +249,8 @@ struct World {
     Prop* creditsScoreboard;     /* 0x2610 */
     BubbleSequence bubbleSequence;  /* 0x2614 */
     NegativitronTutorial negativitronTutorial;  /* 0x2648 */
-    UNKNOWN(0x267c, 0x2684);
+    u32 startTextSoundId;        /* 0x267c */
+    AudioSource* startTextSound; /* 0x2680: only ours while its playId is startTextSoundId */
     void* boardSound;            /* 0x2684, probably */
     Credits credits;             /* 0x2688 */
     bool creditsLoaded;          /* 0x2694 */
@@ -328,6 +330,7 @@ struct World {
     bool FacebookHasPermissions();
     int GetCurrentLeaderboardPosition();
 
+    void StopStartTextSound();
     void Render(float deltaTime);
     void RenderAlpha(float deltaTime);
     void RenderAfterCopy(float deltaTime);

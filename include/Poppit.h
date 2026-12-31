@@ -35,6 +35,14 @@ struct Poppit {
                 image = 4;
         }
     }
+    /** Where it is while it comes or goes. */
+    void GetPlace(FVec2& outCentre, FVec2& outSize) const {
+        float hidden = 1.0f - shown;
+        FVec2 place = position + (hiddenPosition - position) * hidden;
+        FVec2 extent = size + (hiddenSize - size) * hidden;
+        outCentre = FVec2(place.x + extent.x * 0.5f, place.y + extent.y * 0.5f);
+        outSize = extent;
+    }
     void SetVisible(bool show) {
         if (visible != show) {
             visible = show;

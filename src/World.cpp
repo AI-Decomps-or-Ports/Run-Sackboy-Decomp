@@ -14,7 +14,9 @@
 #include "Player.h"
 #include "PlayerState.h"
 #include "Prefab.h"
+#include "Poppit.h"
 #include "PrimitiveBuffer.h"
+#include "Tether.h"
 
 void PrintNumber(int number, char* text);
 namespace AppMain {
@@ -1145,6 +1147,181 @@ void World::RenderPickupEffect(float deltaTime) {
     AppMain::SetDefaultLights();
     glDepthMask(GL_TRUE);
     glEnable(GL_DEPTH_TEST);
+}
+
+inline void World::StopStartTextSound() {
+    if (startTextSound && startTextSound->playId == startTextSoundId)
+        startTextSound->Stop();
+    startTextSound = 0;
+}
+
+/** Draws the level: first everything solid, then the background, and at last what can be seen through. */
+void World::Render(float deltaTime) {
+    float focusX = AppMain::GetGame()->camera.currentFocus.x;
+    float focusY = AppMain::GetGame()->camera.currentFocus.y;
+    float distance = AppMain::GetGame()->camera.currentPosition.z;
+    float aspect = (float)Resource::GetScreenWidth() / (float)Resource::GetScreenHeight();
+    float halfWidth = distance * g_clipFactorX * (aspect / 1.775f);
+    float halfHeight = distance * g_clipFactorY;
+    g_clipMin = FVec2(focusX - halfWidth - 1.0f, focusY - halfHeight);
+    g_clipMax = FVec2(focusX + halfWidth + 5.0f, focusY + halfHeight);
+    if (AppMain::GetGame()->gameStart)
+        g_clipMin.x -= 20.0f;
+    AppMain::SetModelMatrix(Matrix44::Identity(), 1.0f);
+
+    /* The string between Sackboy and the menu: it ends where the line from the camera through the menu's left edge meets
+       the plane that he runs in. */
+    FVec2 menuCentre, menuSize;
+    AppMain::GetPoppit()->GetPlace(menuCentre, menuSize);
+    FVec3 menuPoint(menuCentre.x - menuSize.x * 0.5f + 1.0f, menuCentre.y, 0.99f);
+    AppMain::Unproject(menuPoint, menuPoint);
+    FVec3 eye = AppMain::GetEyePos();
+    const FVec3& origin = AppMain::GetEyePos();
+    float along = -eye.z / (menuPoint.z - origin.z);
+    FVec3 tetherEnd = eye + (menuPoint - origin) * along;
+    player->UpdateTether(1.0f / 60.0f);
+    AppMain::GetTether()->SetEndPos(tetherEnd);
+
+    if (game->gameStart) {
+        /* It gets darker while Sackboy flies in, and lighter again. */
+        AnimState state = game->world->player->anim.to;
+        float frames = state.ticks * 0.0058f;
+        float part = state.clip == 5 ? frames : 0.0f;
+        if (part > 1.0f)
+            part = 1.0f;
+        float dark = 1.0f - Abs(0.5f - part) * 2.0f;
+        float light = 1.0f - dark * dark;
+        if (light < 0.4f)
+            light = 0.4f;
+        AppMain::SetAmbientColour(FVec3(light * 0.6f, light * 0.6f, light * 0.6f));
+        AppMain::SetDiffuseColour(FVec3(light * 1.2f, light * 1.2f, light * 1.2f));
+    }
+    if (player->data.unknownE0a) {
+        bubbleSequence.active = false;
+        if (game->postRaceScreenActive) {
+            /* A flash hides the change from the level to the board with the results. */
+            unknown2574 += deltaTime * 3.0f;
+            if (unknown2574 > 2.0f)
+                unknown2574 = 2.0f;
+            float away = Abs(1.0f - unknown2574);
+            float width = AppMain::GetLogicalWidth();
+            float height = AppMain::GetLogicalHeight();
+            AppMain::GetPrimitiveBuffer()->SetBlendMode(PrimitiveBuffer::BLEND_ADD);
+            u32 white = (u32)((1.0f - away) * 255.0f);
+            u32 colour = white | white << 8 | white << 16 | 0xff000000;
+            AppMain::GetPrimitiveBuffer()->AddQuad(FVec2(0.0f, 0.0f), FVec2(width, 0.0f), FVec2(width, height),
+                                                   FVec2(0.0f, height), colour, colour, colour, colour);
+        }
+    }
+
+    Matrix44 matrix;
+    char path[0x100];
+    if (unknown2574 < 1.0f) {
+        if (slots[0].x < g_clipMax.x)
+            slots[0].prefab->Render(g_clipMin, g_clipMax);
+        if (slots[1].x < g_clipMax.x)
+            slots[1].prefab->Render(g_clipMin, g_clipMax);
+        if (slots[2].x < g_clipMax.x)
+            slots[2].prefab->Render(g_clipMin, g_clipMax);
+        if (slots[3].x < g_clipMax.x)
+            slots[3].prefab->Render(g_clipMin, g_clipMax);
+    } else {
+        if (!unknownModel25e4) {
+            sprintf(path, "Models/Misc/ScoreBoard_%s/model",
+                    g_prefabQueueData.Text(g_prefabQueueData.themes[slots[currentSlot].unknownTheme10].name));
+            unknownModel25e4 = Resource::LoadModel(path, false, true, AppMain::GetEnableOffscreenRender(),
+                                                   AsyncFile::PRIORITY_0);
+        }
+        matrix = Matrix44::Translation(FVec3(1.0f, 0.0f, -1.0f));
+        AppMain::SetModelMatrix(matrix, 1.0f);
+        unknownModel25e4->RenderSolid(PROGRAM_OF_MESH);
+    }
+    float x = unknown16c - 15.0f;
+    if (AppMain::GetGame()->gameStart)
+        x -= 86.4f;
+    for (; x < g_clipMax.x; x += 10.8f) {
+        matrix = Matrix44::Translation(FVec3(x, 0.0f, 0.0f));
+        AppMain::SetModelMatrix(matrix, 1.0f);
+        groundModel->RenderSolid(PROGRAM_OF_MESH);
+    }
+    AppMain::SetDefaultLights();
+    player->RenderNegativitron();
+
+    if (!(unknown2574 >= 1.0f)) {
+        /* The figure of the theme next to the text at the start; it is louder the nearer it is. */
+        if (startTextPosition.x < 20.0f && startTextPosition.x > -10.0f) {
+            if (player->data.unknownE0a || game->paused) {
+                StopStartTextSound();
+            } else {
+                if (startTextSound && (startTextSound->playId != startTextSoundId || !startTextSound->IsPlaying()))
+                    startTextSound = 0;
+                if (!startTextSound) {
+                    const char* name = g_prefabQueueData.Text(g_prefabQueueData.themes[theme].name);
+                    if (strcmp(name, "Avalonia") == 0)
+                        startTextSound = AudioFX::Play((AudioFX::ID)(VeryRandom::Get() % 4 + 101), 1.0f, 1.0f, false, true);
+                    else if (strcmp(name, "Canyons") == 0)
+                        startTextSound = AudioFX::Play((AudioFX::ID)(VeryRandom::Get() % 5 + 105), 1.0f, 1.0f, false, true);
+                    else
+                        startTextSound = AudioFX::Play((AudioFX::ID)(VeryRandom::Get() % 5 + 110), 1.0f, 1.0f, false, true);
+                    if (startTextSound)
+                        startTextSoundId = startTextSound->playId;
+                }
+                if (startTextSound) {
+                    float gain;
+                    if (startTextPosition.x > 0.0f)
+                        gain = (20.0f - startTextPosition.x) / 20.0f;
+                    else
+                        gain = (-10.0f - startTextPosition.x) / -10.0f;
+                    startTextSound->SetGain(gain);
+                }
+            }
+            matrix = Matrix44::Translation(FVec3(startTextPosition.x, startTextPosition.y, 2.0f));
+            AppMain::SetModelMatrix(matrix, 0.01935f);
+            static int ticks;
+            int frameCount = gardensBoardModel->meshes->frameCount;
+            if (!game->paused)
+                ticks = (ticks + 1) % (frameCount * 4);
+            gardensBoardModel->RenderModelBlend(PROGRAM_OF_MESH, 1, 0, ticks >> 2, (1 + (ticks >> 2)) % frameCount,
+                                                (float)(ticks & 3) * 0.25f, 0xffffffff);
+        } else {
+            StopStartTextSound();
+            if (unknown184 != theme) {
+                SafeDelete(gardensBoardModel);
+                sprintf(path, "Models/Board_%s/gameplay/costume0/body/model",
+                        g_prefabQueueData.Text(g_prefabQueueData.themes[theme].name));
+                gardensBoardModel = Resource::LoadModel(path, false, true, AppMain::GetEnableOffscreenRender(),
+                                                        AsyncFile::PRIORITY_0);
+                unknown184 = theme;
+            }
+        }
+        matrix = Matrix44::Translation(FVec3(3.0f, boardY, 1.85f));
+        AppMain::SetModelMatrix(matrix, 0.01935f);
+        if (!player->data.unknownE0a) {
+            if (!game->paused && boardAnim.to.clip == 99 && boardAnim.finished) {
+                if (boardState != 3)
+                    boardState = 2;
+                boardAnim.SetClip(100, false);
+            }
+            if (boardState) {
+                if (!game->paused)
+                    boardAnim.Advance(boardData, deltaTime);
+                boardAnim.Render(facebookBoardModel, boardData, 255, 0xffffffff);
+                Matrix44 current = boardAnim.GetCurrentMatrix(boardData, boardBone);
+                boardMatrix.Row(0) = current.Row(0);
+                boardMatrix.Row(1) = current.Row(1);
+                boardMatrix.Row(2) = current.Row(2);
+                boardMatrix.Row(3) = current.Row(3);
+                FVec3 position = boardMatrix.GetRow3(3) * 0.05f * boardTextHeight;
+                boardMatrix.m[3][0] = position.x;
+                boardMatrix.m[3][1] = position.y;
+                boardMatrix.m[3][2] = position.z;
+            }
+        }
+    }
+    parallax->Render(AppMain::GetView(), AppMain::GetEyePos(), scroll[0], scroll[1], scroll[2], scroll[3]);
+    RenderAlpha(deltaTime);
+    RenderBubbleSequence();
+    RenderConfetti();
 }
 
 /** Shows how to dash away from the Negativitron. */
