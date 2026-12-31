@@ -9,7 +9,7 @@
 
 void Player::RestartNegativitron() {
     data.negativitronSpeed = negativitron.negSpeed;
-    data.negativitronX = negativitron.startPosition;
+    data.negativitronPosition.x = negativitron.startPosition;
     data.negativitronAudioTime = 0.0f;
     data.negativitronGooTime = negativitron.gooTime;
     data.unknown17f0 = 0.0f;
@@ -85,8 +85,8 @@ void Player::RenderNegativitron() {
                 AppMain::GetGame()->world->AddSpark(5, hand);
         }
     } else {
-        matrix = Matrix44::Translation(FVec3(data.negativitronX * AppMain::GetLogicalWidth() / 1136.0f,
-                                             data.negativitronY + sackboy.halfHeight, negativitron.zDepth));
+        matrix = Matrix44::Translation(FVec3(data.negativitronPosition.x * AppMain::GetLogicalWidth() / 1136.0f,
+                                             data.negativitronPosition.y + sackboy.halfHeight, negativitron.zDepth));
         AppMain::SetModelMatrix(Matrix44::RotationZ(data.unknown17f0 * (3.14159f / 180.0f)) * matrix, 0.05f);
     }
     negativitronAnim.Render(data.negativitronModel, data.negativitronData, 1, 0xffffffff);
@@ -101,8 +101,8 @@ void Player::RenderAlphaNegativitron() {
         matrix = Matrix44::Identity();
         AppMain::SetModelMatrix(matrix, 0.05f);
     } else {
-        matrix = Matrix44::Translation(FVec3(data.negativitronX * AppMain::GetLogicalWidth() / 1136.0f,
-                                             data.negativitronY + sackboy.halfHeight, negativitron.zDepth));
+        matrix = Matrix44::Translation(FVec3(data.negativitronPosition.x * AppMain::GetLogicalWidth() / 1136.0f,
+                                             data.negativitronPosition.y + sackboy.halfHeight, negativitron.zDepth));
         AppMain::SetModelMatrix(Matrix44::RotationZ(data.unknown17f0 * (3.14159f / 180.0f)) * matrix, 0.05f);
     }
     negativitronAnim.Render(data.negativitronModel, data.negativitronData, 6, 0xffffffff);

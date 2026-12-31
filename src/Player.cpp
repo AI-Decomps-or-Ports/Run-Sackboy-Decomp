@@ -8,8 +8,10 @@
 #include "Analytics.h"
 #include "AppMain.h"
 #include "Engine.h"
+#include "GameConfig.h"
 #include "PlayerState.h"
 #include "Prefab.h"
+#include "Ribbon.h"
 #include "Stickers.h"
 #include "World.h"
 
@@ -143,7 +145,7 @@ void Player::CollectFreebie() {
     data.tetherPropState = -2;
     data.tetherTexture = 0;
     data.tetherProp = 313;
-    data.tetherLength = 0.0f;
+    data.tetherTime = 0.0f;
     PlayerState* state = AppMain::GetPlayerState();
     state->AddStat(51, 1);
     state->freebieCollected = true;
@@ -153,8 +155,8 @@ void Player::CollectFreebie() {
 void Player::UpdateAutoShieldFairy(float deltaTime) {
     switch (data.autoShieldState) {
     case FAIRY_COMING:
-        if (data.fairyOffsetX < -0.1f)
-            data.fairyOffsetX += deltaTime * 2.0f;
+        if (data.fairyOffset.x < -0.1f)
+            data.fairyOffset.x += deltaTime * 2.0f;
         else
             data.autoShieldState = FAIRY_HERE;
         break;
@@ -163,16 +165,16 @@ void Player::UpdateAutoShieldFairy(float deltaTime) {
         data.autoShieldState = FAIRY_LEAVING;
         break;
     case FAIRY_LEAVING:
-        if (data.fairyOffsetX > -3.0f)
-            data.fairyOffsetX -= deltaTime * 2.0f;
+        if (data.fairyOffset.x > -3.0f)
+            data.fairyOffset.x -= deltaTime * 2.0f;
         else
             AppMain::GetGame()->SetSpecialActive(1, false);
         break;
     }
     data.fairyPhase += deltaTime * 2.0f;
-    data.fairyOffsetY = sinf(data.fairyPhase) * 0.2f + 1.25f;
+    data.fairyOffset.y = sinf(data.fairyPhase) * 0.2f + 1.25f;
     
-    data.fairyPosition = FVec2(data.position.x, data.position.y) + FVec2(data.fairyOffsetX, data.fairyOffsetY);
+    data.fairyPosition = FVec2(data.position.x, data.position.y) + FVec2(data.fairyOffset.x, data.fairyOffset.y);
 
 }
 
@@ -323,7 +325,7 @@ void Player::CollectSticker(int sticker) {
     }
     data.tetherProp = 312;
     data.tetherPropState = sticker;
-    data.tetherLength = 0.0f;
+    data.tetherTime = 0.0f;
     data.tetherTexture = Resource::LoadTexture(_GetStickerInfo(sticker, 0)->picture, false, true);
     PlayerState* state = AppMain::GetPlayerState();
     int word = sticker >> 5;
@@ -579,7 +581,7 @@ void Player::CollectSpecialSticker(int sticker) {
     }
     data.tetherProp = 312;
     data.tetherPropState = sticker;
-    data.tetherLength = 0.0f;
+    data.tetherTime = 0.0f;
     data.tetherTexture = Resource::LoadTexture(_GetSpecialStickerInfo(sticker, 0)->picture, false, true);
     PlayerState* state = AppMain::GetPlayerState();
     int word = sticker >> 5;
@@ -619,4 +621,182 @@ void Player::CollectSpecialSticker(int sticker) {
         AppMain::SetAdvertEvent(true);
     }
     state->CheckStickerCounts();
+}
+
+/** Takes the shield textures, bones, models and sounds together. The menu makes a Sackboy without a world, who gets only
+ *  what he needs there. */
+Player::Player(World* newWorld) {
+    memset(&data, 0, sizeof(data));
+    m_costumeDataAsync[0].Set(0, AnimData(), 0, -1, -1);
+    m_costumeDataAsync[1].Set(0, AnimData(), 0, -1, -1);
+    m_costumeDataAsync[2].Set(0, AnimData(), 0, -1, -1);
+    data.position = FVec2(0.0f, 0.0f);
+    data.world = newWorld;
+    data.unknownE14 = 0.0f;
+    data.runTime = AppMain::GetGame()->config.headstartPositionX + 3.0f;
+    data.usedContinue = false;
+    data.leaving = false;
+    sackboy.SerialiseIn("Config/Vehicles/Sackboy.txt");
+    jetpack.SerialiseIn("Config/Vehicles/Jetpack.txt");
+    GameConfig::ProcessSerialiseObject(&sackboy, CONFIG_KEY_SACKBOY);
+    GameConfig::ProcessSerialiseObject(&jetpack, CONFIG_KEY_JETPACK);
+    data.speedMax = sackboy.speedMaxX;
+    data.warmUp = 1.0f;
+    data.unknownE00 = true;
+    shieldFxTexture = Resource::LoadTexture("Textures/shield_fx", false, false);
+    shieldUvTexture = Resource::LoadTexture("Textures/shield_uv", false, false);
+    shieldFxTexture->SetWrapU(true);
+    shieldFxTexture->SetWrapV(true);
+    shieldUvTexture->SetWrapU(true);
+    shieldUvTexture->SetWrapV(true);
+    pickupSound = 0;
+    data.unknownE10 = false;
+    RefreshCostume(false);
+    if (newWorld) {
+        PlayerState* state = AppMain::GetPlayerState();
+        int gliderLevel = state->upgradeLevel[PICKUP_GLIDER];
+        int magnetLevel = state->upgradeLevel[PICKUP_MAGNET];
+        int jetpackLevel = state->upgradeLevel[PICKUP_JETPACK];
+        int shieldLevel = state->upgradeLevel[4];
+        char path[256];
+        sprintf(path, "Models/Misc/Jetpack_%d/model", jetpackLevel + 1);
+        data.jetpackModel = Resource::LoadModel(path, false, true, AppMain::GetEnableOffscreenRender(), AsyncFile::PRIORITY_0);
+        sprintf(path, "Models/Misc/Glider_%d/model", gliderLevel + 1);
+        data.gliderModel = Resource::LoadModel(path, false, true, AppMain::GetEnableOffscreenRender(), AsyncFile::PRIORITY_0);
+        sprintf(path, "Models/Misc/Magnet_%d/model", magnetLevel + 1);
+        data.magnetModel = Resource::LoadModel(path, false, true, AppMain::GetEnableOffscreenRender(), AsyncFile::PRIORITY_0);
+        sprintf(path, "Models/Misc/MagnetRing_%d/model", magnetLevel + 1);
+        data.magnetRingModel = Resource::LoadModel(path, false, true, AppMain::GetEnableOffscreenRender(), AsyncFile::PRIORITY_0);
+        data.magnetRingLayer2Model = Resource::LoadModel("Models/Misc/MagnetRing_Layer2/model", false, true,
+                                                         AppMain::GetEnableOffscreenRender(), AsyncFile::PRIORITY_0);
+        sprintf(path, "Models/Misc/Shield_%d/model", shieldLevel + 1);
+        data.shieldModel = Resource::LoadModel(path, false, true, AppMain::GetEnableOffscreenRender(), AsyncFile::PRIORITY_0);
+        data.shieldHighlightModel = Resource::LoadModel("Models/Misc/Shield_Highlight/model", false, true,
+                                                        AppMain::GetEnableOffscreenRender(), AsyncFile::PRIORITY_0);
+        data.stickersModel = Resource::LoadModel("Models/Stickers/gameplay/costume0/body/model", false, true,
+                                                 AppMain::GetEnableOffscreenRender(), AsyncFile::PRIORITY_0);
+        LoadAnimClip(data.bodyData, "Models/Stickers/gameplay/costume0/body/model", AsyncFile::PRIORITY_0);
+        data.cameraBone = data.bodyData.FindBone(StringCrc32("trSkel_body_camera"));
+        data.aimBone = data.bodyData.FindBone(StringCrc32("trSkel_body_aim"));
+        anim40.from.clip = 84;
+        anim40.to.clip = 84;
+        data.spawnModel = Resource::LoadModel("Models/Spawn/gameplay/costume0/body/model", false, true,
+                                              AppMain::GetEnableOffscreenRender(), AsyncFile::PRIORITY_0);
+        LoadAnimClip(data.spawnData, "Models/Spawn/gameplay/costume0/body/model", AsyncFile::PRIORITY_0);
+        spawnAnim.from.clip = 37;
+        spawnAnim.to.clip = 37;
+        spawnAnim.reversed = true;
+        InitialiseNegativitron();
+        data.tether = new Tether(true);
+        data.tether->gravity = -0.00001f;
+        data.tether->unknown8 = 0.1f;
+        data.tether->unknownc = 0.1f;
+        data.tether->damping = 0.98f;
+        data.tetherEnd = FVec2(0.0f, 0.0f);
+        data.tetherTime = 4.25f;
+        data.tetherProp = 311;
+        data.tetherPropState = -1;
+
+        data.fairyFlyTextures[0] = Resource::LoadTexture("Textures/fairy/fairy_fly_frame1", false, false);
+        data.fairyFlyTextures[1] = Resource::LoadTexture("Textures/fairy/fairy_fly_frame2", false, false);
+        data.fairyWandTextures[0] = Resource::LoadTexture("Textures/fairy/fairy_wand_frame1", false, false);
+        data.fairyWandTextures[1] = Resource::LoadTexture("Textures/fairy/fairy_wand_frame2_6", false, false);
+        data.fairyWandTextures[2] = Resource::LoadTexture("Textures/fairy/fairy_wand_frame3", false, false);
+        data.fairyWandTextures[3] = Resource::LoadTexture("Textures/fairy/fairy_wand_frame4", false, false);
+        data.fairyWandTextures[4] = Resource::LoadTexture("Textures/fairy/fairy_wand_frame5", false, false);
+        data.fairyWandTextures[5] = Resource::LoadTexture("Textures/fairy/fairy_wand_frame2_6", false, false);
+        data.fairyWandTextures[6] = Resource::LoadTexture("Textures/fairy/fairy_wand_frame7", false, false);
+        data.fairyWandTextures[7] = Resource::LoadTexture("Textures/fairy/fairy_wand_frame8", false, false);
+        data.fairyWandTextures[8] = Resource::LoadTexture("Textures/fairy/fairy_wand_frame9", false, false);
+        data.starTexture = Resource::LoadTexture("Textures/fairy/star", false, false);
+        data.twinkleTexture = Resource::LoadTexture("Textures/fairy/twinkle", false, false);
+        data.unknownFc8 = 0.0f;
+        data.fairyOffset = FVec2(-3.0f, 0.0f);
+        data.fairyPhase = 0.0f;
+        data.fairyWand = FVec2(-3.0f, 0.0f);
+        for (int i = 0; i < 9; i++) {
+            data.starPositions[i] = FVec2((float)i * -(2.0f / 9.0f) - 0.25f, VeryRandom::GetRange(-0.15f, 0.15f));
+            data.starTimes[i] = 0.0f;
+            data.starFlags[i] = false;
+            data.starLifetimes[i] = VeryRandom::GetRange(2.0f, 7.0f);
+        }
+        for (int i = 0; i < 5; i++) {
+            data.twinklePositions[i] =
+                data.fairyWand + FVec2(VeryRandom::GetRange(-0.4f, 0.1f), VeryRandom::GetRange(-0.1f, 0.4f));
+            data.twinkle1104[i] = VeryRandom::GetRange(0.0f, 1.0f);
+            data.twinkle1118[i] = VeryRandom::GetRange(0.0f, 1.0f);
+            data.twinkle112c[i] = VeryRandom::GetRange(0.0f, 4.0f);
+        }
+
+        data.soundDd8 = 0;
+        data.soundDdc = 0;
+        data.unknownDe0 = 1.0f;
+        data.soundDe4 = 0;
+        data.soundDe8 = 0;
+        data.soundDec = 0;
+        sprintf(path, "Textures/contrail%d", gliderLevel + 1);
+        data.contrailTexture = Resource::LoadTexture(path, false, false);
+        data.ribbons[0] = new Ribbon(32, data.contrailTexture);
+        data.ribbons[1] = new Ribbon(32, data.contrailTexture);
+    }
+    anim.from.clip = ANIM_CLIP_RUN;
+    anim.to.clip = ANIM_CLIP_RUN;
+    data.pickupCount = 0;
+    data.shieldTime = 0.0f;
+    data.unknownFbc = 0;
+    data.unknownFc0 = 0;
+    data.unknownE48 = 0;
+    for (int i = 0; i < 4; i++)
+        data.pickupTime[i] = 0.0f;
+}
+
+template <class T> static inline void SafeDelete(T*& pointer) {
+    if (pointer) {
+        delete pointer;
+        pointer = 0;
+    }
+}
+
+static inline void SafeStop(AudioSource*& sound) {
+    if (sound) {
+        sound->Stop();
+        sound = 0;
+    }
+}
+
+Player::~Player() {
+    if (data.world) {
+        SafeDelete(data.magnetRingModel);
+        SafeDelete(data.magnetRingLayer2Model);
+        SafeDelete(data.shieldModel);
+        SafeDelete(data.shieldHighlightModel);
+        SafeDelete(data.negativitronModel);
+        SafeDelete(data.spawnModel);
+        SafeDelete(data.stickersModel);
+        SafeDelete(data.tether);
+        SafeDelete(data.tetherTexture);
+        for (int i = 0; i < 2; i++)
+            SafeDelete(data.fairyFlyTextures[i]);
+        for (int i = 0; i < 9; i++)
+            SafeDelete(data.fairyWandTextures[i]);
+        SafeDelete(data.starTexture);
+        SafeDelete(data.twinkleTexture);
+        SafeDelete(data.gliderModel);
+        SafeDelete(data.jetpackModel);
+        SafeDelete(data.magnetModel);
+        SafeDelete(data.ribbons[0]);
+        SafeDelete(data.ribbons[1]);
+        SafeDelete(data.contrailTexture);
+        SafeStop(data.soundDd8);
+        SafeStop(data.soundDdc);
+        SafeStop(data.soundDe4);
+        SafeStop(data.soundDe8);
+        SafeStop(data.soundDec);
+        SafeStop(data.negativitronLoop);
+    }
+    SafeDelete(shieldFxTexture);
+    SafeDelete(shieldUvTexture);
+    CancelCostumePartAsync(COSTUME_HEAD);
+    CancelCostumePartAsync(COSTUME_BODY);
+    CancelCostumePartAsync(COSTUME_LEGS);
 }

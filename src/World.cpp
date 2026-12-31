@@ -10,6 +10,7 @@
 #include "Player.h"
 #include "PlayerState.h"
 #include "Prefab.h"
+#include "PrimitiveBuffer.h"
 
 PrefabQueue* World::g_pPrefabQueue;
 PrefabQueueData World::g_prefabQueueData;
@@ -734,4 +735,32 @@ void World::CleanUpBubbleSequence() {
 void World::CheckParallaxTextures() {
     if (parallax)
         parallax->CheckInitTextures();
+}
+
+template <class T> static inline void SafeDelete(T*& pointer) {
+    if (pointer) {
+        delete pointer;
+        pointer = 0;
+    }
+}
+
+World::~World() {
+    for (int i = 0; i < 4; i++)
+        SafeDelete(slots[i].prefab);
+    SafeDelete(groundModel);
+    SafeDelete(bounceBeamModel);
+    SafeDelete(pickupStarModel);
+    SafeDelete(missileNoseModel);
+    SafeDelete(gardensBoardModel);
+    SafeDelete(facebookBoardModel);
+    SafeDelete(buffer25fc);
+    SafeDelete(confettiModel);
+    SafeDelete(unknownModel25e4);
+    SafeDelete(player);
+    SafeDelete(parallax);
+    SafeDelete(nextParallax);
+    SafeDelete(buffer25f8);
+    SafeDelete(buffer2604);
+    SafeDelete(buffer2608);
+    SafeDelete(buffer2600);
 }

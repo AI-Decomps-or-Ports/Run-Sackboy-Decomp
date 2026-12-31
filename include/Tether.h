@@ -26,7 +26,11 @@ public:
 /** The string between Sackboy and the menu. */
 class Tether {
 public:
-    UNKNOWN(0x0, 0x14);
+    UNKNOWN(0x0, 0x4);
+    float gravity;       /* 0x4, probably */
+    float unknown8;      /* 0x8 */
+    float unknownc;      /* 0xc */
+    float damping;       /* 0x10, probably */
     FVec4 rgba;          /* 0x14 */
     FVec3 start;         /* 0x24 */
     UNKNOWN(0x30, 0x6c);
@@ -38,6 +42,7 @@ public:
     FVec3 holdDirection;   /* 0x1b0, probably */
     BezierMesh* mesh;    /* 0x1bc */
 
+    Tether(bool unknown);
     ~Tether();
     void Update(float speed);
     void SetRgba(const FVec4& value);

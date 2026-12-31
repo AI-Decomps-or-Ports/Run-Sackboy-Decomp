@@ -83,9 +83,8 @@ public:
     /** Everything that the constructor clears at once. The offsets are from the start of Player. */
     struct Data {
         Tether* tether;              /* 0xc4 */
-        int unknownC8;               /* 0xc8 */
-        int unknownCc;               /* 0xcc */
-        float tetherLength;          /* 0xd0, probably */
+        FVec2 tetherEnd;             /* 0xc8 */
+        float tetherTime;            /* 0xd0: seconds that the prop on the string has been shown; from 3.75 it goes away */
         int tetherProp;              /* 0xd4: type of the prop that hangs on the string */
         int tetherPropState;         /* 0xd8: -1 none, -2 to be loaded, probably */
         Texture* tetherTexture;      /* 0xdc */
@@ -107,7 +106,13 @@ public:
         int aimBone;                 /* 0xdd0: "trSkel_body_aim" */
 
         World* world;                /* 0xdd4 */
-        UNKNOWN(0xdd8, 0xe00);
+        AudioSource* soundDd8;       /* 0xdd8 */
+        AudioSource* soundDdc;       /* 0xddc */
+        float unknownDe0;            /* 0xde0, starts at 1 */
+        AudioSource* soundDe4;       /* 0xde4 */
+        AudioSource* soundDe8;       /* 0xde8 */
+        AudioSource* soundDec;       /* 0xdec */
+        UNKNOWN(0xdf0, 0xe00);
         bool unknownE00;             /* 0xe00 */
         UNKNOWN(0xe01, 0xe03);
         bool unknownE03[2];          /* 0xe03 */
@@ -141,7 +146,7 @@ public:
         int dashTicks;               /* 0xe3c, probably: frames that the dash still lasts */
         int deathTicks;              /* 0xe40, probably: above 0 while dying */
         int deathType;               /* 0xe44, DeathType */
-        UNKNOWN(0xe48, 0xe4c);
+        int unknownE48;              /* 0xe48 */
         bool electrocuted;           /* 0xe4c: which way he is dying */
         bool exploded;               /* 0xe4d */
         bool spiked;                 /* 0xe4e */
@@ -159,22 +164,35 @@ public:
         float pickupTime[4];         /* 0xe94: seconds left of the glider, the magnet, the zapper (probably) and the jetpack */
         UNKNOWN(0xea4, 0xfb4);
         float shieldTime;            /* 0xfb4: seconds left */
-        UNKNOWN(0xfb8, 0xfc4);
+        UNKNOWN(0xfb8, 0xfbc);
+        int unknownFbc;              /* 0xfbc */
+        int unknownFc0;              /* 0xfc0 */
         int autoShieldState;         /* 0xfc4, FairyState */
-        UNKNOWN(0xfc8, 0xfcc);
-        float fairyOffsetX;          /* 0xfcc: from Sackboy; she flies in from the left, and out again */
-        float fairyOffsetY;          /* 0xfd0 */
+        float unknownFc8;            /* 0xfc8 */
+        FVec2 fairyOffset;           /* 0xfcc: from Sackboy; she flies in from the left, and out again */
         float fairyPhase;            /* 0xfd4: of her bobbing up and down */
-        UNKNOWN(0xfd8, 0xfe0);
+        FVec2 fairyWand;             /* 0xfd8, probably: where the twinkles come from */
         FVec2 fairyPosition;         /* 0xfe0 */
-        UNKNOWN(0xfe8, 0x1144);
+        Texture* fairyFlyTextures[2];    /* 0xfe8 */
+        Texture* fairyWandTextures[9];   /* 0xff0 */
+        FVec2 starPositions[9];      /* 0x1014: the shield of stars that she makes, probably */
+        Texture* starTexture;        /* 0x105c */
+        float starTimes[9];          /* 0x1060 */
+        float starLifetimes[9];      /* 0x1084: 2 to 7 seconds, probably */
+        UNKNOWN(0x10a8, 0x10cc);
+        bool starFlags[9];           /* 0x10cc */
+        Texture* twinkleTexture;     /* 0x10d8 */
+        FVec2 twinklePositions[5];   /* 0x10dc */
+        float twinkle1104[5];        /* 0x1104: 0 to 1 at random */
+        float twinkle1118[5];        /* 0x1118: the same */
+        float twinkle112c[5];        /* 0x112c: 0 to 4 at random */
+        UNKNOWN(0x1140, 0x1144);
         FVec2 position;              /* 0x1144 */
         FVec2 velocity;              /* 0x114c, per frame */
         GenericModel* negativitronModel;  /* 0x1154 */
         float negativitronSpeed;     /* 0x1158 */
         UNKNOWN(0x115c, 0x1160);
-        float negativitronX;         /* 0x1160: from Sackboy */
-        float negativitronY;         /* 0x1164 */
+        FVec2 negativitronPosition;  /* 0x1160: x is from Sackboy */
         float negativitronAudioTime; /* 0x1168: seconds since it last could roar */
         float negativitronGooTime;   /* 0x116c: seconds in goo before he speeds up */
         UNKNOWN(0x1170, 0x1174);
