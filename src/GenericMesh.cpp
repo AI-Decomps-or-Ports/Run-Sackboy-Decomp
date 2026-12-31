@@ -134,12 +134,10 @@ template <class V1, class V2, class V3> void GenericMesh::InitMeshBindingsBlend2
 struct MeshFileHeader {
     char name[0x40];         /* 0x0 */
     int vertexFormat;        /* 0x40 */
-    FVec3 diffuse;           /* 0x44 */
-    FVec3 specular;          /* 0x50 */
+    FileVec3 diffuse;        /* 0x44 */
+    FileVec3 specular;       /* 0x50 */
     float specularPower;     /* 0x5c */
-    FVec3 centre;            /* 0x60 */
-    FVec3 halfSize;          /* 0x6c */
-    float radius;            /* 0x78 */
+    FileMeshBounds bounds;   /* 0x60 */
     u32 textureIndices;      /* 0x7c: a byte each */
     int vertexCount;         /* 0x80 */
     int frameCount;          /* 0x84 */
@@ -152,8 +150,6 @@ struct MeshFileHeader {
     u32 indicesSize;         /* 0xa0 */
     UNKNOWN(0xa4, 0xa8);
     u32 flags;               /* 0xa8 */
-
-    MeshFileHeader() {}
 };
 
 /** Reads a mesh from a model file. The name of a mesh also says how to draw it. */
@@ -161,6 +157,7 @@ int GenericMesh::InitBinaryMesh(Pak::File* file, bool plainTexture, bool bumpMap
     MeshFileHeader header;
     file->Read(&header, sizeof(header));
     u32 end = file->Tell();
+    int format = header.vertexFormat;
     indexCount = header.indexCount;
     vertexCount = header.vertexCount;
     frameCount = header.frameCount;
@@ -168,27 +165,20 @@ int GenericMesh::InitBinaryMesh(Pak::File* file, bool plainTexture, bool bumpMap
     textureIndices[1] = header.textureIndices >> 8 & 255;
     textureIndices[2] = header.textureIndices >> 16 & 255;
     textureIndices[3] = header.textureIndices >> 24;
-    diffuse.x = header.diffuse.x;
-    diffuse.y = header.diffuse.y;
-    diffuse.z = header.diffuse.z;
-    diffuse.w = 1.0f;
-    specular.x = header.specular.x;
-    specular.y = header.specular.y;
-    specular.z = header.specular.z;
-    specular.w = 1.0f;
+    diffuse = FVec4(header.diffuse.x, header.diffuse.y, header.diffuse.z, 1.0f);
+    specular = FVec4(header.specular.x, header.specular.y, header.specular.z, 1.0f);
     specularPower = header.specularPower;
     name = header.name;
-    radius = header.radius;
-    centre = header.centre;
-    halfSize = header.halfSize;
+    radius = header.bounds.radius;
+    box = *(const MeshBox*)&header.bounds;
     flags = header.flags;
 
     file->Seek(header.indicesOffset, false);
     indices = new IndexBuffer(header.indicesSize, false, NULL);
-    file->Read(indices->Lock(), header.indicesSize);
+    void* copy = indices->Lock();
+    file->Read(copy, header.indicesSize);
     indices->Unlock();
 
-    int format = header.vertexFormat;
     int vertexSize = 24;
     if (format == FORMAT_PNT)
         vertexSize = 32;
@@ -202,12 +192,13 @@ int GenericMesh::InitBinaryMesh(Pak::File* file, bool plainTexture, bool bumpMap
     if (header.flags & 0x100) {
         file->Seek(header.boundsOffset, false);
         /* ORIGINAL BEHAVIOR: boundsSize is in bytes, so this is 28 times as much memory as needed. */
-        frameBounds = new MeshBounds[header.boundsSize];
+        frameBounds = (MeshBounds*)new FileMeshBounds[header.boundsSize];
         file->Read(frameBounds, header.boundsSize);
     }
     vertices = new VertexBuffer(frameCount * vertexSize * vertexCount, false, NULL);
     file->Seek(header.verticesOffset, false);
-    file->Read(vertices->Lock(), frameCount * vertexSize * vertexCount);
+    copy = vertices->Lock();
+    file->Read(copy, frameCount * vertexSize * vertexCount);
     vertices->Unlock();
     file->Seek(end, false);
 
