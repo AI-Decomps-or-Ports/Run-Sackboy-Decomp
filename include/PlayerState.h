@@ -130,7 +130,8 @@ struct PlayerState {
     int playerLevel;             /* 0x5b4 */
     int levelStars;              /* 0x5b8: stars earned on this level, 0 to 5 */
     u8 missionsDone;             /* 0x5bc: a bit for each of the three missions, as the menu last saw them */
-    UNKNOWN(0x5bd, 0xdc0);
+    UNKNOWN(0x5bd, 0x5c0);
+    char vouchers[64][0x20];     /* 0x5c0: codes for the PlayStation Store, XXXX-XXXX-XXXX; real number unknown */
     u8 upgradeLevel[5];          /* 0xdc0: by CostumePickup, then the shield, probably */
     UNKNOWN(0xdc5, 0xe10);
     u32 randomId;                /* 0xe10 */

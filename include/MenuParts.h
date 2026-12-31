@@ -42,7 +42,10 @@ namespace Menu {
 /** Colours (ABGR) and other values that the pages use. In the original these are separate static variables of AppMain.cpp,
     filled at start-up, which the compiler put into one block; the names are not in the library. */
 struct MenuColours {
-    u32 values[38];              /* 0x0, see MenuColour */
+    u32 values[19];              /* 0x0, see MenuColour */
+    int latestGroupCollected;    /* 0x4c: group of the special sticker that was found last */
+    int latestGroupCompleted;    /* 0x50 */
+    u32 values54[17];            /* 0x54 */
     int loadingFrame;            /* 0x98, of the spinning loading picture */
     FVec4 tether;                /* 0x9c */
     UNKNOWN(0xac, 0xf0);
