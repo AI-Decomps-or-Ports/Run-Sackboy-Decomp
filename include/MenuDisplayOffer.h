@@ -152,11 +152,10 @@ int DisplayOffer<DIGITS>::AdjustValueWidgets(Widget** digits, u32 value) {
     char string[12] = {0};
     PrintNumber(value, string);
     u32 length = strlen(string);
-    const char* c = string;
-    for (u32 i = 0; i < length; i++, c++, digits++) {
-        u32 digit = *c - '0';
+    for (u32 i = 0; i < length; i++) {
+        u32 digit = string[i] - '0';
         if (digit <= 9) {
-            Widget* w = *digits;
+            Widget* w = digits[i];
             w->SetVisible(true);
             w->SetImage((Hud::Image)(digit + 0x4d));
         }

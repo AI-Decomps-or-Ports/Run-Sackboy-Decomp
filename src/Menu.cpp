@@ -532,8 +532,6 @@ void Page::MoveToTop(Widget* widget) {
             last->next = widget->next;
         if (last->next)
             last = last->next;
-        else 
-            continue;
     }
     widget->next = 0;
     last->next = widget;

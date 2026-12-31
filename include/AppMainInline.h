@@ -46,6 +46,8 @@ extern Texture* g_pLoadingTex;
 
 inline Menu::Poppit* GetPoppit() { return (Menu::Poppit*)g_pPoppit; }
 
+inline Player* GetPlayer() { return g_pGame && g_pGame->world ? g_pGame->world->player : 0; }
+
 /* Tell the main menu what Sackboy has to show. */
 inline void TriggerCostumeNewBody() {
     if (g_pFrontEnd)
