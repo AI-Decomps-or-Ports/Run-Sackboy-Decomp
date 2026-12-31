@@ -71,6 +71,8 @@ Pak::File* OpenFile(const char* path);
 bool FacebookHasConnection();
 }
 
+/* MenuInGameTutorial.h has the real page. */
+#ifndef MENU_REAL_TUTORIAL
 namespace Menu {
 enum InGameTutorialState { TUTORIAL_STATE_0 };
 /** The messages of the tutorial. */
@@ -90,6 +92,7 @@ public:
     void SetState(InGameTutorialState state);
 };
 }
+#endif
 
 /** Parts of the camera and light, set for every frame. */
 namespace AppMain {

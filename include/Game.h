@@ -172,9 +172,9 @@ public:
     IntroStickers* introStickers;  /* 0x3b4 */
     UNKNOWN(0x3b8, 0x3bc);
     float deltaTime;             /* 0x3bc */
-    int unknown3c0;              /* 0x3c0 */
+    float timeError;             /* 0x3c0: how far the real time is ahead of the game's frames of 1/60 second */
     float runTime;               /* 0x3c4: probably seconds since the run began */
-    float unknown3c8;            /* 0x3c8 */
+    int frameCount;              /* 0x3c8 */
     int runBubbles;              /* 0x3cc: collected in this run, less what was spent */
     u32 shieldBubbles;           /* 0x3d0 */
     int unknown3d4;              /* 0x3d4 */
@@ -184,7 +184,7 @@ public:
     float unknown3e4;            /* 0x3e4 */
     bool unknown3e8;             /* 0x3e8 */
     bool unknown3e9;             /* 0x3e9 */
-    int unknown3ec;              /* 0x3ec */
+    int score;                   /* 0x3ec */
     int bonusScore;              /* 0x3f0 */
     int continuesUsed;           /* 0x3f4, a continue costs one Save-Me Heart more than this */
     int multiplier;              /* 0x3f8 */
@@ -246,7 +246,7 @@ public:
     bool runAgainMode;           /* 0x425c, inside the intro screen page */
     UNKNOWN(0x425d, 0x5e04);
     char continuePage[0x2b7c];   /* 0x5e04 */
-    StatValue bestStat24;        /* 0x8980: the best value of statistic 24 before this run */
+    StatValue bestScore;         /* 0x8980: from the runs before this one */
     UNKNOWN(0x8984, 0x8985);
     bool unknown8985;            /* 0x8985: from Enter to EndRun */
     UNKNOWN(0x8986, 0x8f44);
@@ -274,6 +274,7 @@ public:
     void EndRun();
     void SetPaused(bool pause, bool unknown);
     bool IsCounting();
+    bool HasHeadStart();
     void SetIntroScreenActive(bool active);
     void SetPostRaceScreenActive(bool active);
     void SetGameStart(bool start);

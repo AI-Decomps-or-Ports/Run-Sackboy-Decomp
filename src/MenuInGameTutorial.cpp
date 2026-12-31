@@ -1,16 +1,7 @@
 #include "MenuInGameTutorial.h"
+#include "Player.h"
 #include <math.h>
 
-/** Player.h can't be used with the menu headers yet; these are the two members that the tutorial looks at. */
-class Player {
-public:
-    UNKNOWN(0x0, 0xe0a);
-    bool unknownE0a;             /* 0xe0a: nothing can hurt him while set */
-    UNKNOWN(0xe0b, 0xe40);
-    int deathTicks;              /* 0xe40, probably: above 0 while dying */
-};
-
-namespace VeryRandom { u32 Get(); }
 namespace AppMain { void SetTutorialActive(bool active); }
 
 namespace Menu {
@@ -68,7 +59,7 @@ int InGameTutorial::OnUpdate(float deltaTime) {
         AppMain::g_playerState.AddStat(21, deltaTime);
 
     World* world = AppMain::g_pGame->world;
-    if (world->player->deathTicks <= 0 && !world->player->unknownE0a) {
+    if (world->player->data.deathTicks <= 0 && !world->player->data.unknownE0a) {
         u32 earned = state == TUTORIAL_TRUNDLE ? trundleCount : world->tutorialTriggerCount;
         if (earned > count) {
             count = earned;

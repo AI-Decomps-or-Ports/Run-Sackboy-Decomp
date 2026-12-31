@@ -84,7 +84,7 @@ public:
     FVec2 clipMax;               /* 0x5c */
     u32 currentBuffer;           /* 0x64 */
     Vertex* vertices;            /* 0x68 */
-    VertexBuffer* buffers[1];    /* 0x6c, bufferCount of them; real length unknown */
+    VertexBuffer* buffers[3];    /* 0x6c: bufferCount of them are used */
 
     PrimitiveBuffer(u32 bytes, u32 buffersToMake);
     ~PrimitiveBuffer();
@@ -155,6 +155,12 @@ public:
                  u32 colour3) {
         AddTriangle(p0, p1, p2, uv0, uv1, uv2, colour0, colour1, colour2);
         AddTriangle(p2, p3, p0, uv2, uv3, uv0, colour2, colour3, colour0);
+    }
+
+    void AddQuad(const FVec2& p0, const FVec2& p1, const FVec2& p2, const FVec2& p3, u32 colour0, u32 colour1,
+                 u32 colour2, u32 colour3) {
+        AddTriangle(p0, p1, p2, colour0, colour1, colour2);
+        AddTriangle(p2, p3, p0, colour2, colour3, colour0);
     }
 
     /** An upright rectangle, cut off at the clip rectangle. */

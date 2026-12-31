@@ -1,6 +1,7 @@
 #pragma once
 #include <arm_neon.h>
 #include <math.h>
+#include <string.h>
 
 typedef unsigned char u8;
 typedef unsigned short u16;

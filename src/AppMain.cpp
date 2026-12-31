@@ -1,31 +1,36 @@
 /* AppMain: everything that belongs to the app as a whole, in the order of the original file. That file also contained the
  * menu pages. */
 #include "AppMain.h"
+#include "Font.h"
+#include "GameConfig.h"
+#include "GenericMesh.h"
+#include "Hud.h"
+#include "Matrix44.h"
 #include "ParamTable.h"
+#include "Particle.h"
 #include "Player.h"
+#include "Poppit.h"
+#include "PostEffects.h"
+#include "Prefab.h"
+#include "PrimitiveBuffer.h"
 #include "Texture.h"
 
 #include <GLES2/gl2.h>
 #include <string.h>
 
-class PrimitiveBuffer {
-public:
-    void SetTexture(const Texture* texture);
-    void AddQuadClipFast(FVec2 a, FVec2 b, FVec2 c, FVec2 d, u32 colourA, u32 colourB, u32 colourC, u32 colourD);
-};
-
+int GetCachedLocalesFormatDecMark();
 void LoadLocaleStrings(const char* path);
-namespace GameConfig { void Init(); }
-namespace Hud { void AddAtlas(Texture* texture); void DeleteAtlas(Texture* texture); }
 namespace Menu {
 class Page;
 Page* GetPage(u32 layer);
 void ClearState();
 void Flush(bool immediately, int layer);
 void UpdateLayout();
+int UpdatePage(float deltaTime, u32 layer);
 }
 namespace Resource {
 void Init();
+void SetSearchPath(const char* path);
 void UpdateLocale();
 void FacebookResetScore();
 const char* GetUniqueDeviceID();
@@ -38,6 +43,10 @@ void ShowSystemGenericIapError();
 int GetScreenWidth();
 int GetScreenHeight();
 int GetDepthTextureIndex();
+int IapFindProduct(const char* id);
+const char* IapGetProductPriceString(int product);
+void Close();
+float GetTimeElapsed();
 Texture* LoadAtlas(const char* path);
 Texture* LoadCubeMap(const char* path);
 bool TouchGetActive(int touch);
@@ -48,6 +57,13 @@ int GetMaxTouch();
 }
 
 namespace AppMain {
+extern Vectormath::Aos::Matrix4 g_worldviewproj, g_projectviewproj, g_world;
+extern PrimitiveBuffer* g_pPrimBufferCopy;
+extern Texture *g_pParticleTex, *g_pHudTex0, *g_pRefractTex, *g_pLoadingBackTex;
+extern float g_nearZ, g_farZ;
+extern FVec3 g_lightdir, g_extrudedir;
+extern Matrix44 g_shadowBias;
+extern u32 g_frameOutCounter;
 
 /* The group of special stickers that the player last found one of, and the one last finished. */
 static int s_latestGroupCollected;
@@ -105,11 +121,11 @@ void SetSFXEnabled(bool enabled) { g_sfxOn = enabled; }
 
 /** Starts a new save game and goes into the tutorial. */
 void Reset() {
-    PlayerState::Settings settings = g_playerState.settings;
+    Resource::HashPlayerID owner = g_playerState.owner;
     Resource::FacebookResetScore();
     World::g_bHardMode = false;
     g_playerState.Reset();
-    g_playerState.settings = settings;
+    g_playerState.owner = owner;
     g_playerState.SaveState();
     StartTransition();
     g_pPendingScreen = g_pGame;
@@ -158,10 +174,9 @@ u32 GetPromoHeartsPackValue(u32 pack) {
     static const u32 packValues[] = {10, 30, 50, 100, 250, 500};
     if (pack >= 6)
         return 0;
-    u32 value = packValues[pack];
     if (g_pGame->commerce.promoHeartsMultiplier <= 1.0f)
-        return value;
-    return value * g_pGame->commerce.promoHeartsMultiplier;
+        return packValues[pack];
+    return packValues[pack] * g_pGame->commerce.promoHeartsMultiplier;
 }
 
 CommerceConfig* GetCommerceConfig() { return &g_pGame->commerce; }
@@ -381,6 +396,47 @@ void RestoreProduct(const char* product) {
     }
 }
 
+/** Gives the player what they have paid for. */
+void ExplicitAwardPurchase(const char* product) {
+    if (!strcmp(product, kProductBubblePack1String)) {
+        g_playerState.AwardBubbles(10000);
+    } else if (!strcmp(product, kProductBubblePack2String)) {
+        g_playerState.AwardBubbles(30000);
+    } else if (!strcmp(product, kProductBubblePack3String)) {
+        g_playerState.AwardBubbles(50000);
+    } else if (!strcmp(product, kProductBubblePack4String)) {
+        g_playerState.AwardBubbles(100000);
+    } else if (!strcmp(product, kProductBubblePack5String)) {
+        g_playerState.AwardBubbles(250000);
+    } else if (!strcmp(product, kProductBubblePack6String)) {
+        g_playerState.AwardBubbles(500000);
+    } else if (!strcmp(product, kProductHeartPack1String)) {
+        g_playerState.AwardHearts(GetPromoHeartsPackValue(0));
+    } else if (!strcmp(product, kProductHeartPack2String)) {
+        g_playerState.AwardHearts(GetPromoHeartsPackValue(1));
+    } else if (!strcmp(product, kProductHeartPack3String)) {
+        g_playerState.AwardHearts(GetPromoHeartsPackValue(2));
+    } else if (!strcmp(product, kProductHeartPack4String)) {
+        g_playerState.AwardHearts(GetPromoHeartsPackValue(3));
+    } else if (!strcmp(product, kProductHeartPack5String)) {
+        g_playerState.AwardHearts(GetPromoHeartsPackValue(4));
+    } else if (!strcmp(product, kProductHeartPack6String)) {
+        g_playerState.AwardHearts(GetPromoHeartsPackValue(5));
+    } else if (!strcmp(product, kProductBumperpack)) {
+        g_playerState.AwardHearts(15);
+        g_playerState.AwardBubbles(30000);
+        g_playerState.AddStickers(4);
+        g_playerState.AwardChests(0, 10);
+    } else if (!strcmp(product, kProductMegaPack)) {
+        g_playerState.AwardHearts(25);
+        g_playerState.AwardBubbles(195000);
+        g_playerState.AddStickers(4);
+        g_playerState.AwardChests(1, 10);
+    } else {
+        RestoreProduct(product);
+    }
+}
+
 void EnableIAPChecking() { m_EnableIAPChecking = true; }
 void DisableIAPChecking() { m_EnableIAPChecking = false; }
 
@@ -456,7 +512,7 @@ bool HasBackBeenPressed() {
 
 void EnableBackQuit(bool enable) { g_bBackCanQuit = enable; }
 FrontEnd* GetFrontEnd() { return g_pFrontEnd; }
-StickerBook* GetPoppit() { return g_pPoppit; }
+Menu::Poppit* GetPoppit() { return g_pPoppit; }
 Tether* GetTether() { return g_pTether; }
 Texture* GetTetherTex() { return g_pTetherTex; }
 Menu::NagPage* GetActiveNag() { return g_pNagPage; }
@@ -652,7 +708,7 @@ void SetCameraFov(float fovY) { g_fovY = fovY; }
 void SetCameraWobble(float wobble) { g_cameraWobble = wobble; }
 float GetCameraFov() { return g_fovY; }
 const Matrix44& GetView() { return g_view; }
-const Matrix44& GetProj() { return g_proj; }
+const Matrix44& GetProj() { return (const Matrix44&)g_proj; }
 const Matrix44& GetViewProj() { return g_viewproj; }
 const FVec3& GetEyePos() { return g_eyePos; }
 const FVec3& GetEyeDir() { return g_eyeDir; }
@@ -1005,8 +1061,420 @@ void AbortAll() {
 }
 
 void SetAbortFlag() { g_bAbortFlag = true; }
-bool IsEnteringTransition() { return g_bEnterTransition; }
-bool IsInTransition() { return g_bInTransition; }
-float GetTransitionTicks() { return g_transitionTicks; }
+
+
+/** For the boost "more prizes": shows the hidden sticker at the start of the level, with all its parts. */
+void SetInitialStickerOn() {
+    if (!g_pGame)
+        return;
+    Prefab* prefab = g_pGame->world->GetCurrentSlot().prefab;
+    Prop* prop = &prefab->props[m_stickerBoostPropIndex];
+    if (prop) {
+        prop->visible = true;
+        prop->active = true;
+        for (int child = prop->firstChild; child >= 0; child = prefab->props[child].nextSibling)
+            prefab->props[child].visible = true;
+    }
+}
+
+/** Uses the pictures for Christmas or Valentine if the web server says so. True if that is new. */
+bool CheckSeason() {
+    bool changed = false;
+    int season = g_playerState.season;
+    if (GameConfig::Get()) {
+        RemoteConfig::KeyValue* value = GameConfig::Get()->FindProperty(0x15);
+        if (value) {
+            season = value->number > 0 ? value->number : 0;
+            if (season > 3)
+                season = 0;
+        }
+        if (season != g_playerState.season) {
+            g_playerState.season = season;
+            g_playerState.dirty = true;
+            changed = true;
+        }
+    }
+    switch (season) {
+        case 0: Resource::SetSearchPath(0); break;
+        case 1: Resource::SetSearchPath("Season/Xmas/"); break;
+        case 2: Resource::SetSearchPath("Season/Valentine/"); break;
+    }
+    return changed;
+}
+
+/** Lets snow fall between two distances. */
+void AddSnow(int count, float zMin, float zMax) {
+    if (count == 0)
+        return;
+    if (Resource::GetDevice() <= 9) {
+        count >>= 1;
+        if (count < 1)
+            count = 1;
+    }
+    if (g_pCurrentScreen && g_pCurrentScreen == g_pGame && g_pGame->paused)
+        return;
+    Particle::Manager* particles = g_pParticle;
+    for (int i = 0; i < count; i++) {
+        FVec3 position(VeryRandom::GetRange(particles->areaMin.x, particles->areaMax.x),
+                       VeryRandom::GetRange(particles->areaMin.y, particles->areaMax.y), VeryRandom::GetRange(zMin, zMax));
+        g_pParticle->Add(27, position, FVec3(0.0f, 0.0f, 0.0f), 1);
+    }
+}
+
+/** After trying to buy a boost at the start of the run. */
+void SetPurchasedSpecialResult(bool succeeded) {
+    Game* game = g_pGame;
+    if (!game)
+        return;
+    Game::StartSpecials& specials = game->startSpecials;
+    if (succeeded == true) {
+        specials.timer = specials.slotState[specials.selected] < 2 ? 255 : 256;
+        game->SetShieldPressableThroughSpecial(specials.slots[specials.selected].special);
+        game->missionDisplayActive = true;
+    } else {
+        specials.Restart();
+        game->missionDisplayActive = false;
+    }
+}
+
+/** Leaves the current screen and begins to load the requested one. */
+void BeginUpdateHandler() {
+    g_bScreenChangeRequested = false;
+    if (g_pCurrentScreen) {
+        g_whiteOut = 0.0f;
+        g_pCurrentScreen->Exit();
+    }
+    if (g_pPendingScreen == g_pGame)
+        g_pCurrentScreen = g_pPendingScreen;
+    if (g_pPendingScreen == g_pFrontEnd)
+        g_pCurrentScreen = g_pPendingScreen;
+    if (g_pPendingScreen == (Screen*)g_pStickerBook)
+        g_pCurrentScreen = g_pPendingScreen;
+    g_bHaveEntered = false;
+    g_bLoaded = false;
+    g_loadStep = 0;
+    if (g_pCurrentScreen)
+        g_pCurrentScreen->BeginLoad();
+}
+
+/** Where a point of the level is on the screen. False if that is behind the camera. */
+bool Project(const FVec3& point, FVec2& outPosition) {
+    Vectormath::Aos::Vector4 result = Vectormath::Aos::TransformPoint(g_projectviewproj, point);
+    if (!(result.GetZ() > 0.0f && result.GetW() > 0.0f))
+        return false;
+    outPosition.x = (result.GetX() / result.GetW() * 0.5f + 0.5f) * GetLogicalWidth();
+    outPosition.y = (result.GetY() / result.GetW() * -0.5f + 0.5f) * GetLogicalHeight();
+    return true;
+}
+
+/** The point of the level behind a place on the screen; screenPosition.z is the depth from 0 to 1. */
+bool Unproject(const FVec3& screenPosition, FVec3& outPoint) {
+    Vectormath::Aos::Matrix4 inverse(Vectormath::Aos::inverse(g_worldviewproj));
+    float width = GetLogicalWidth();
+    float height = GetLogicalHeight();
+    Vectormath::Aos::Vector4 result = Vectormath::Aos::TransformPoint(
+        inverse, FVec3(screenPosition.x / width * 2.0f - 1.0f, -(screenPosition.y / height * 2.0f - 1.0f), screenPosition.z * 2.0f - 1.0f));
+    float scale = 1.0f / result.GetW();
+    outPoint.x = scale * result.GetX();
+    outPoint.y = scale * result.GetY();
+    outPoint.z = scale * result.GetZ();
+    return true;
+}
+
+/** A small model that shows where a point is. */
+void DrawDebugLocator(const FVec3& position) {
+    SetModelMatrix(Matrix44::Translation(position), 0.05f);
+    if (g_pLocator)
+        g_pLocator->Render(PROGRAM_OF_MESH, 0, 0, ~0u);
+}
+/** Writes a number with the separators of the language, for example 12.345. */
+void FormatKNumberString(int number, char* outText) {
+    int digits = 1;
+    for (int rest = number; rest >= 10; rest /= 10)
+        digits++;
+    if (digits > 16)
+        return;
+    char plain[16];
+    sprintf(plain, "%d", number);
+    int format = GetCachedLocalesFormatDecMark();
+    char separator = ',';
+    if (format == 1)
+        separator = '.';
+    else if (format == 2 || format == 4)
+        separator = ' ';
+    /* Builds the text from its end. */
+    char reversed[20];
+    int length = 0;
+    int group = 0;
+    for (int i = digits - 1; i >= 0; i--) {
+        reversed[length++] = plain[i];
+        group++;
+        if (group >= 3 && i > 0 && ((format == 4 && digits > 4) || format != 4 || group > 3)) {
+            reversed[length++] = separator;
+            group = 0;
+        }
+    }
+    reversed[length] = 0;
+    int written = 0;
+    while (length > 0)
+        outText[written++] = reversed[--length];
+    outText[written] = 0;
+}
+
+/** Asks whether the player wants to buy the smallest pack of bubbles that is enough. */
+const char* GetCantAffordNeedBubblesString(u32 needed, const char*& outProduct, int& outBubbles) {
+    static char s_text[0x100];
+    static const u32 packValues[] = {10000, 30000, 50000, 100000, 250000, 500000};
+    char neededText[16];
+    FormatKNumberString(needed, neededText);
+    int pack = -1;
+    for (int i = 0; i < 6; i++)
+        if (packValues[i] >= needed) {
+            pack = i;
+            break;
+        }
+    const char* product = 0;
+    switch (pack) {
+        case 0: product = kProductBubblePack1String; break;
+        case 1: product = kProductBubblePack2String; break;
+        case 2: product = kProductBubblePack3String; break;
+        case 3: product = kProductBubblePack4String; break;
+        case 4: product = kProductBubblePack5String; break;
+        case 5: product = kProductBubblePack6String; break;
+    }
+    outProduct = product;
+    int index = Resource::IapFindProduct(product);
+    if (index >= 0) {
+        const char* price = Resource::IapGetProductPriceString(index);
+        outBubbles = pack >= 0 ? packValues[pack] : 0;
+        char packText[16];
+        FormatKNumberString(outBubbles, packText);
+        if (needed == 1)
+            sprintf(s_text, GetLoc(127, Resource::GetLocale()), packText, price);
+        else
+            sprintf(s_text, GetLoc(126, Resource::GetLocale()), neededText, packText, price);
+    } else {
+        if (needed == 1)
+            strcpy(s_text, GetLoc(129, Resource::GetLocale()));
+        else
+            sprintf(s_text, GetLoc(128, Resource::GetLocale()), neededText);
+    }
+    return s_text;
+}
+
+/** The messages that the device shows some days after the last run. */
+void SetupNotifications() {
+    u32 stars = g_playerState.levelStars;
+    if (stars >= 4) {
+        Resource::SetupLocalNotification(Resource::NOTIFICATION_0, 172800, 5 - stars, true, GetLoc(111, Resource::GetLocale()), -1);
+        Resource::SetupLocalNotification((Resource::NotificationMessageType)2, 0, -1, false, "", -1);
+    } else {
+        int costumes = 0;
+        for (int i = 1; i < COSTUME_COUNT; i++)
+            if ((g_playerState.costumeOwned[i] & 7) == 7)
+                costumes++;
+        costumes++;
+        if (costumes < 13) {
+            if (costumes == 2)
+                Resource::SetupLocalNotification((Resource::NotificationMessageType)2, 172800, 1, true, GetLoc(113, Resource::GetLocale()), 12);
+            else
+                Resource::SetupLocalNotification((Resource::NotificationMessageType)2, 172800, costumes - 1, true,
+                                                 GetLoc(costumes == 1 ? 115 : 114, Resource::GetLocale()), 12);
+        }
+        Resource::SetupLocalNotification(Resource::NOTIFICATION_0, 0, -1, false, "", -1);
+    }
+    int stickers = g_playerState.stats[STAT_STICKERS];
+    if (stickers >= 2) {
+        if (stickers < 80)
+            Resource::SetupLocalNotification(Resource::NOTIFICATION_STICKERS, 345600, stickers, true, GetLoc(112, Resource::GetLocale()), 80);
+        else
+            Resource::SetupLocalNotification(Resource::NOTIFICATION_STICKERS, 345600, -1, false, "", -1);
+    }
+    Resource::SetupLocalNotification((Resource::NotificationMessageType)3, 432000, g_playerState.playerLevel + 2, true, GetLoc(116, Resource::GetLocale()), -1);
+}
+
+#define DELETE(pointer) \
+    if (pointer) {      \
+        delete pointer; \
+        pointer = 0;    \
+    }
+
+/** Ends everything, when the app is closed. */
+void Release() {
+    if (g_pCurrentScreen)
+        g_pCurrentScreen->Exit();
+    Shaders::ReleasePrograms();
+    AudioManager::g_audioManager.Release();
+    DELETE(g_pPrimBuffer)
+    DELETE(g_pPrimBufferCopy)
+    for (int i = 0; i < 29; i++)
+        DELETE(g_pFont[i])
+    DELETE(g_pParticle)
+    DELETE(g_pParticleTex)
+    Hud::DeleteAtlas(g_pHudTex0);
+    DELETE(g_pHudTex0)
+    DELETE(g_pFeTex)
+    DELETE(g_pRefractTex)
+    DELETE(g_pLoadingTex)
+    DELETE(g_pLoadingBackTex)
+    DELETE(g_pFrontEnd)
+    DELETE(g_pTether)
+    DELETE(g_pTetherTex)
+    DELETE(g_pPoppit)
+    Analytics* analytics = &g_analytics;
+    Resource::Close();
+    analytics->EndSession();
+}
+
+/** Sets the sun: the light on the models, and the camera that draws the shadows around the focus. */
+void SetLightDirection(const FVec3& direction, const FVec3& focus) {
+    g_lightdir = direction / Length(direction);
+    FVec3 extrude = direction * -10.0f;
+    g_extrudedir = extrude / Length(extrude);
+    float halfX = g_shadowHalfX;
+    float halfY = g_shadowHalfY;
+    Matrix44 view;
+    view.LookAt(focus + g_lightdir * 15.0f, focus, FVec3(0.0f, 1.0f, 0.0f));
+    Matrix44 projection =
+        Vectormath::Aos::Orthographic(-halfX, halfX, -halfY, halfY, 0.1f, 30.0f).ToMatrix44();
+    g_lightViewProj = view * projection;
+    g_shadowViewProj = g_lightViewProj * g_shadowBias;
+}
+
+/** Everything that draws needs: the shaders, the buffers and the projection. */
+void InitGraphics() {
+    if (!g_bResourceReady)
+        return;
+    Shaders::CreatePrograms(g_paramTable);
+    DELETE(g_pPrimBuffer)
+    DELETE(g_pPrimBufferCopy)
+    g_pPrimBuffer = new PrimitiveBuffer(0x100000, 3);
+    g_pPrimBufferCopy = new PrimitiveBuffer(0x10000, 3);
+    g_world = Vectormath::Aos::Matrix4::Identity();
+    int screenWidth = Resource::GetScreenWidth();
+    int screenHeight = Resource::GetScreenHeight();
+    float width = screenWidth * g_resolutionScalar;
+    float height = g_resolutionScalar * screenHeight;
+    g_pPrimBuffer->SetCoordinateSpace(width, height, true, false);
+    g_pPrimBufferCopy->SetCoordinateSpace(1.0f, 1.0f, true, false);
+    g_pPrimBuffer->SetCoordinateSpaceUV(1.0f, -1.0f, 0.0f, 1.0f);
+    g_pPrimBufferCopy->SetCoordinateSpaceUV(1.0f, -1.0f, 0.0f, 1.0f);
+    g_proj = Vectormath::Aos::Perspective(g_fovY * (3.14159f / 180.0f), width / height, g_nearZ, g_farZ);
+    if (g_bReversed)
+        g_proj.rows[0] = -g_proj.rows[0];
+    g_shadowHalfX = 15.0f;
+    g_shadowHalfY = 10.0f;
+    SetLightDirection(FVec3(0.25f, 1.0f, 0.5f), FVec3(0.0f, 0.0f, 0.0f));
+    PostEffects::Init();
+if (DeviceSupportShadows()) { if (!g_pShadowBuffer) g_pShadowBuffer = new Texture(0x300, 0x300, true, -1, 0, 0, false);}    glBindFramebuffer(GL_FRAMEBUFFER, 0);
+    g_pFrameBuffer = 0;
+}
+
+/** What lies over the level: the glow, the white flash, the panel of the shop and the screen's own pictures. */
+void Render2D(bool renderScreen) {
+    if (!g_pPrimBuffer)
+        return;
+    float width = GetLogicalWidth();
+    float height = GetLogicalHeight();
+    g_pPrimBuffer->SetCoordinateSpace(width, height, true, false);
+    g_pPrimBuffer->SetCoordinateSpaceUV(1.0f, -1.0f, 0.0f, 1.0f);
+    if (GetEnableOffscreenRender())
+        PostEffects::RenderBloom(g_pCopyBuffer, false);
+    if (g_whiteOut > 0.0f && g_pPrimBuffer) {
+        float width = GetLogicalWidth();
+        float height = GetLogicalHeight();
+        float whiteOut = g_whiteOut;
+        g_pPrimBuffer->SetTexture(0);
+        g_pPrimBuffer->SetBlendMode(PrimitiveBuffer::BLEND_ADD);
+        u32 light = (u32)(whiteOut * 255.0f);
+        if (light > 255)
+            light = 255;
+        u32 colour = light | light << 8 | light << 16 | 0xff000000;
+        g_pPrimBuffer->AddQuad(FVec2(0.0f, 0.0f), FVec2(width, 0.0f), FVec2(width, height), FVec2(0.0f, height), colour,
+                               colour, colour, colour);
+    }
+    Menu::Poppit* poppit = GetPoppit();
+    if (poppit) {
+        poppit->Update(1.0f / 60.0f);
+        poppit->Render(g_pPrimBuffer);
+    }
+    if (renderScreen == true)
+        g_pCurrentScreen->RenderFrame2D(g_pPrimBuffer);
+}
+
+/** One frame: the touches, the current screen, the player's account, and the change to another screen. */
+void UpdateFrame() {
+    if (g_bAbortFlag) {
+        g_bAbortFlag = false;
+        Menu::ClearState();
+        Menu::Flush(true, 0);
+        Menu::Flush(true, 1);
+        SetUpdateHandler(HANDLER_FRONT_END);
+    }
+    g_bWasTouching = g_bIsTouching;
+    g_bIsTouching = TouchTestRect(FVec2(0.0f, 0.0f), FVec2(GetLogicalWidth(), GetLogicalHeight()), 0, false);
+    g_frameDeltaTime = Resource::GetTimeElapsed();
+    if (g_bLoaded && g_bHaveEntered) {
+        /* Ten slow frames in a row (below 55 a second) turn the performance warning on. */
+        if (g_frameDeltaTime > 1.0f / 55.0f) {
+            g_frameOutCounter++;
+            if (g_frameOutCounter >= 10) {
+                g_bPerformanceWarningTripped = true;
+                g_bPerformanceWarning = true;
+            }
+        } else {
+            g_frameOutCounter = 0;
+            g_bPerformanceWarning = false;
+        }
+        g_pCurrentScreen->UpdateFrame(g_frameDeltaTime);
+        if (g_bAttemptPause && !(g_pGame->world->player->data.spawnTime > 0.0f)) {
+            SetPaused(true);
+            g_bAttemptPause = false;
+        }
+        if (!g_playerState.owner.IsSet()) {
+            if (Resource::GetHashPlayerID().IsSet()) {
+                /* The first player to sign in gets the save game that was made without an account. */
+                if (!g_playerState.LoadState()) {
+                    g_playerState.owner = Resource::GetHashPlayerID();
+                    g_playerState.dirty = true;
+                    g_playerState.SaveState();
+                    PlayerState empty;
+                    empty.Reset();
+                    empty.SaveState();
+                }
+            }
+        } else {
+            Resource::HashPlayerID player = Resource::GetHashPlayerID();
+            if (g_playerState.owner != player) {
+                /* Another player signed in: their own save game, and back to the menu. */
+                g_playerState.SaveState();
+                g_playerState.LoadState();
+                Menu::ClearState();
+                Menu::Flush(true, 0);
+                Menu::Flush(true, 1);
+                SetUpdateHandler(HANDLER_FRONT_END);
+                g_bAttemptPause = false;
+            }
+        }
+        bool covered = IsInTransition();
+        if (g_bScreenChangeRequested && covered == true)
+            BeginUpdateHandler();
+    }
+    if (!Menu::UpdatePage(1.0f / 60.0f, 1))
+        Menu::UpdatePage(1.0f / 60.0f, 0);
+    GenericModel::UpdateAsync();
+    Texture::UpdateAsync();
+    Prefab::UpdateAsync();
+    GameConfig::Get();
+    /* Asks the store for its products every ten seconds until they are there. */
+    if (m_EnableIAPChecking) {
+        static u32 s_framesSinceRequest = 600;
+        if (++s_framesSinceRequest > 600) {
+            ImplicitRequestProductData();
+            s_framesSinceRequest = 0;
+        }
+    }
+    m_EnableIAPChecking = true;
+}
 
 }  // namespace AppMain

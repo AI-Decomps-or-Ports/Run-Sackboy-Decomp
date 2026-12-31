@@ -1,13 +1,7 @@
 #include "MenuConfirmPurchase.h"
+#include "Player.h"
 #include "Tether.h"
 #include <math.h>
-
-/** The one function needed here; Player.h does not go together with the drawing classes yet. */
-class Player {
-public:
-    bool AsyncLoadIsDone();
-};
-
 
 namespace Menu {
 
