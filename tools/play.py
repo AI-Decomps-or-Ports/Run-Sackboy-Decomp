@@ -19,6 +19,7 @@ usage: tools/play.py folder [--frames 600] [--touch script | --touch player [--s
 Build first with scripts/link.sh."""
 import argparse
 import calendar
+import ctypes
 import itertools
 import json
 import math
@@ -34,6 +35,7 @@ import time
 import zlib
 
 from elftools.elf.elffile import ELFFile
+from unicorn.unicorn_py3.unicorn import uclib
 from unicorn import UC_ARCH_ARM, UC_HOOK_CODE, UC_MODE_ARM, Uc, UcError, arm_const as arm
 
 import build
@@ -47,7 +49,22 @@ STACK, STACK_SIZE = 0x68000000, 0x200000
 REGISTERS = [arm.UC_ARM_REG_R0, arm.UC_ARM_REG_R1, arm.UC_ARM_REG_R2, arm.UC_ARM_REG_R3]
 PC, LR, SP = arm.UC_ARM_REG_PC, arm.UC_ARM_REG_LR, arm.UC_ARM_REG_SP
 SAVED = [arm.UC_ARM_REG_R4 + i for i in range(8)] + [SP, LR] + [arm.UC_ARM_REG_D8 + i for i in range(8)]
-PACKAGE = "com.playstation.runsackboyrun"
+
+
+def quick_registers(uc):
+    """Reads and writes registers with less work than unicorn's own functions; every call of the game needs several."""
+    box = ctypes.c_uint64()
+    place, handle = ctypes.byref(box), uc._uch
+
+    def read(register):
+        box.value = 0
+        uclib.uc_reg_read(handle, register, place)
+        return box.value
+
+    def write(register, value):
+        box.value = value & 0xFFFFFFFFFFFFFFFF
+        uclib.uc_reg_write(handle, register, place)
+    uc.reg_read, uc.reg_write = read, write
 
 
 class Stop(Exception):
@@ -126,6 +143,7 @@ class Phone:
                 self.put(place, value)
         uc.reg_write(arm.UC_ARM_REG_C1_C0_2, uc.reg_read(arm.UC_ARM_REG_C1_C0_2) | 0xF << 20)
         uc.reg_write(arm.UC_ARM_REG_FPEXC, 1 << 30)
+        quick_registers(uc)
         uc.hook_add(UC_HOOK_CODE, self.enter, begin=IMPORTS, end=IMPORTS + 0xFFFF)
         self.reached, hooks = set(), {}
         if self.options.reached:
