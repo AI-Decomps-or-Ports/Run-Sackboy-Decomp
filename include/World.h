@@ -1,4 +1,6 @@
 #pragma once
+#include <vector>
+
 #include "AnimBlend.h"
 #include "types.h"
 
@@ -142,7 +144,11 @@ struct World {
     bool facebookPermissions;    /* 0x958 */
     UNKNOWN(0x959, 0x2338);
     int leaderboardPosition;     /* 0x2338 */
-    UNKNOWN(0x233c, 0x255c);
+    UNKNOWN(0x233c, 0x254c);
+    int ticksSinceBubble;        /* 0x254c, from here: how many bubbles were collected without a pause */
+    bool bubbleSequencePending;  /* 0x2550: enough of them; it is shown once the player stops collecting */
+    u32 bubblesInRow;            /* 0x2554 */
+    float bubbleSoundGain;       /* 0x2558 */
     bool unknown255c;            /* 0x255c, set until the first update */
     bool tutorialActive;         /* 0x255d */
     bool tutorialPrefabs;        /* 0x255e: tutorial prefabs are still being loaded */
@@ -197,9 +203,7 @@ struct World {
     LeaderboardManager* leaderboards;  /* 0x26a4 */
     UNKNOWN(0x26a8, 0x26d4);
     int testPrefab;              /* 0x26d4: next one of testPrefabs */
-    const char** testPrefabs;    /* 0x26d8: a fixed list to play instead of the queue; a std::vector in the original */
-    const char** testPrefabsEnd; /* 0x26dc */
-    UNKNOWN(0x26e0, 0x26e4);
+    std::vector<const char*> testPrefabs;  /* 0x26d8: a fixed list to play instead of the queue, probably for testing */
 
     static PrefabQueue* g_pPrefabQueue;
     static PrefabQueueData g_prefabQueueData;
@@ -243,12 +247,16 @@ struct World {
     void UpdateCamera(float deltaTime);
     void UpdateCameraPickupPause(float deltaTime);
     void UpdateBubbleSequence(float deltaTime);
-    void UpdateProps(float, float, float, float, float, u32& ioBubbles, u32& ioScore);
+    void UpdateProps(float deltaTime, float a, float b, float c, float d, u32& outBubbles, u32& outScore);
     float CollideVertical(float x, float top, float bottom, int& outSurface, float& outSlope);
     float CollideHorizontal(float fromX, float toX, float y, int& outSurface);
     float CollideProps(const FVec2& from, const FVec2& to, Prop*& outProp, BoxIntersection* outIntersection, bool unknown,
                        u32 flags);
     void StopPropAudio();
+    void NextTestPrefab() {
+        if (testPrefabs.size() != 0)
+            testPrefab = (testPrefab + 1) % (int)testPrefabs.size();
+    }
     void StartBubbleSequence(int bubbles);
     void CleanUpBubbleSequence();
     void CheckParallaxTextures();

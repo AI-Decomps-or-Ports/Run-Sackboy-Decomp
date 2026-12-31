@@ -285,6 +285,32 @@ struct Prefab {
     /** The prefabs that are still loading. */
     static Prefab* g_pFirstPending;
 
+    /** Loads it now, or starts loading it in the background. */
+    Prefab(const char* path, float startX, bool useAlternative, bool async, bool backup) {
+        memset(this, 0, sizeof(Prefab));
+        diffuse.x = 1.2f;
+        diffuse.y = 1.2f;
+        diffuse.z = 1.2f;
+        ambient.x = 0.6f;
+        ambient.y = 0.6f;
+        ambient.z = 0.6f;
+        pending = false;
+        keepBackup = backup;
+        if (async == true) {
+            alternative = useAlternative;
+            pending = true;
+            request = Resource::RequestFile(path, 0, AsyncFile::PRIORITY_1);
+            nextPending = g_pFirstPending;
+            g_pFirstPending = this;
+            if (nextPending)
+                nextPending->previousPending = this;
+        } else {
+            Pak::File* file = Resource::OpenFile(path);
+            Init(file, startX, useAlternative, false, backup);
+            file->Close();
+            delete file;
+        }
+    }
     ~Prefab();
     void Init(Pak::File* file, float x, bool alternative, bool async, bool keepBackup);
     static void UpdateAsync();

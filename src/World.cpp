@@ -1,5 +1,6 @@
 #include "World.h"
 
+#include <GLES2/gl2.h>
 #include <math.h>
 #include <stdio.h>
 #include <string.h>
@@ -208,6 +209,108 @@ void World::UseContinue(bool unused) {
     cameraDistance = 1.0f;
 }
 
+/** Moves the level so that the player is on a prefab again, a little after its start. */
+void World::ResetWorldAfterDeath() {
+    float x = AppMain::GetGame()->resetPrefabOffset;
+    float playerX = player->data.position.x;
+    int best = GetMostSuitablePrefabByPos(playerX);
+    if (AppMain::GetTutorialActive() == true) {
+        AppMain::GetGame()->GetTutorialMenu()->ResetTutorialValues();
+        tutorialStage = AppMain::GetGame()->GetTutorialMenu()->state;
+        unknown2568 = true;
+        AppMain::GetGame()->GetTutorialMenu()->SetState((Menu::InGameTutorialState)tutorialStage);
+        for (int i = best; i < best + 4; i++) {
+            PrefabSlot& slot = slots[i % 4];
+            if (slot.x + slot.width > playerX) {
+                slot.x = x;
+                slot.width = slot.prefab->width;
+                slot.prefab->RestorePropsFromBackup();
+                x += slot.width;
+            }
+        }
+    } else {
+        for (int i = best; i < best + 4; i++) {
+            PrefabSlot& slot = slots[i % 4];
+            if (slot.x + slot.width > playerX) {
+                slot.x = x;
+                slot.width = slot.prefab->width;
+                x += slot.width;
+            }
+        }
+    }
+    AppMain::WhiteOut();
+}
+
+/** The slot that a place is in; otherwise the next one after it, or -1. */
+int World::GetMostSuitablePrefabByPos(float x) {
+    int inside = -1;
+    int next = -1;
+    float nextX = 999999.0f;
+    for (int i = 0; i < 4; i++) {
+        if (x - slots[i].x > 0.0f && slots[i].x + slots[i].width - x > 0.0f) {
+            inside = i;
+        } else if (slots[i].x > x && slots[i].x < nextX) {
+            nextX = slots[i].x;
+            next = i;
+        }
+    }
+    return inside != -1 ? inside : next;
+}
+
+/** Starts a new run without loading everything again; the tutorial if it is on. */
+void World::ResetWorldFromOptions() {
+    float x = AppMain::GetGame()->startPrefabOffsetX;
+    bool tutorial = AppMain::GetTutorialActive();
+    if (tutorial == true) {
+        tutorialStage = 0;
+        AppMain::GetGame()->GetTutorialMenu()->state = 0;
+        AppMain::GetGame()->GetTutorialMenu()->OnBeginEnter();
+        AppMain::GetGame()->GetTutorialMenu()->ResetTutorialValues();
+        Prefab* start = new Prefab("Prefabs/Gardens/Jumping/prefab_start_fast.pfb", 0.0f,
+                                   g_prefabQueueData.themes[theme].alternative, false, false);
+        slots[0].name = "Tutorial start";
+        slots[0].prefab = start;
+        unknown2568 = true;
+        AppMain::GetGame()->GetTutorialMenu()->SetState((Menu::InGameTutorialState)tutorialStage);
+        slots[3].x = 0.0f;
+        slots[3].width = 0.0f;
+        slots[0].x = AppMain::GetGame()->startPrefabOffsetX;
+        player->data.position.y = 0.0f;
+        slots[0].width = slots[0].prefab->width;
+        slots[0].prefab->ResetProps();
+        slots[0].newTheme = false;
+        prefabsLoaded = 0;
+        LoadPrefabSlot(1, false);
+        NextTestPrefab();
+        LoadPrefabSlot(2, false);
+        NextTestPrefab();
+        LoadPrefabSlot(3, false);
+        NextTestPrefab();
+    } else {
+        Prefab* start = new Prefab("Prefabs/Gardens/Jumping/prefab_start.pfb", 0.0f,
+                                   g_prefabQueueData.themes[theme].alternative, false, false);
+        slots[0].name = "Default start";
+        slots[0].prefab = start;
+        float playerX = player->data.position.x;
+        prefabsLoaded = 0;
+        LoadPrefabSlot(1, true);
+        NextTestPrefab();
+        LoadPrefabSlot(2, true);
+        NextTestPrefab();
+        LoadPrefabSlot(3, true);
+        NextTestPrefab();
+        for (int i = 0; i < 4; i++) {
+            if (slots[i].x + slots[i].width > playerX) {
+                slots[i].x = x;
+                slots[i].width = slots[i].prefab->width;
+                x += slots[i].width;
+            }
+        }
+    }
+    AppMain::GetGame()->tutorialRun = tutorial;
+    AppMain::GetGame()->canHeadStart = !tutorial;
+}
+
 /** ORIGINAL BEHAVIOR: also marks the tutorial prefabs as (not) still to be loaded. */
 void World::SetTutorialActive(bool active) {
     tutorialActive = active;
@@ -232,12 +335,82 @@ void World::InitHeadStart(int themes) {
     player->data.warmUp = player->sackboy.warmUpScalar;
 }
 
+/** Changes to another theme: its ground, background and music. After a head start the background is not loaded yet. */
+void World::LoadTheme(int newTheme, bool headStart) {
+    if (theme == newTheme)
+        return;
+    if (groundModel) {
+        delete groundModel;
+        groundModel = 0;
+    }
+    if (parallax) {
+        delete parallax;
+        parallax = 0;
+    }
+    if (!headStart) {
+        parallax = nextParallax;
+        nextParallax = 0;
+    }
+    theme = newTheme;
+    game->AddStat(58, 1);
+    game->AddStat(59, 1);
+    game->AddStat(60, 1);
+    const char* name = g_prefabQueueData.Text(g_prefabQueueData.themes[theme].name);
+    int kind = 1;
+    if (strcmp(name, "Avalonia"))
+        kind = strcmp(name, "Canyons") ? 0 : 2;
+    game->SetStat(-4, kind);
+    game->SetStat(-5, g_prefabQueueData.themes[theme].alternative ? kind + 3 : kind);
+    scroll[0] = 0.0f;
+    scroll[1] = 0.0f;
+    scroll[2] = 0.0f;
+    scroll[3] = 0.0f;
+    char path[128];
+    if (g_prefabQueueData.themes[theme].alternative)
+        sprintf(path, "Models/Ground/%sAlt/model", g_prefabQueueData.Text(g_prefabQueueData.themes[theme].name));
+    else
+        sprintf(path, "Models/Ground/%s/model", g_prefabQueueData.Text(g_prefabQueueData.themes[theme].name));
+    groundModel = Resource::LoadModel(path, false, true, AppMain::GetEnableOffscreenRender(), AsyncFile::PRIORITY_2);
+    if (!parallax)
+        parallax = new Parallax(g_prefabQueueData.Text(g_prefabQueueData.themes[theme].name),
+                                g_prefabQueueData.themes[theme].alternative);
+    if (!AppMain::GetGame()->introScreenActive)
+        BeginThemeMusic();
+    player->ResetNegativitron(true);
+    AudioFX::Play((AudioFX::ID)44, 1.0f, 1.0f, false, true);
+}
+
 /** For the Double Bubble upgrade. */
 void World::UpgradeAllBubbles() {
     slots[0].prefab->UpgradeAllBubbles();
     slots[1].prefab->UpgradeAllBubbles();
     slots[2].prefab->UpgradeAllBubbles();
     slots[3].prefab->UpgradeAllBubbles();
+}
+
+/** The player has found a jetpack: loads the prefabs ahead again, as ones that are for flying. */
+void World::InitJetpack() {
+    slots[currentSlot].prefab->CreateJetpackProps(true);
+    int ahead = 0;
+    for (int i = 0; i < 4; i++)
+        if (slots[i].x > slots[currentSlot].x)
+            ahead++;
+    for (int i = 0; i < ahead; i++) {
+        if (queueGroup <= 0) {
+            queueTheme--;
+            if (queueTheme < 0)
+                queueTheme = 0;
+            queueGroup = g_prefabQueueData.themes[queueTheme].groupCount;
+        }
+        queueGroup--;
+        prefabsLoaded--;
+    }
+    int slot = (currentSlot + 1) % 4;
+    LoadPrefabSlot(slot, true);
+    slot = (slot + 1) % 4;
+    LoadPrefabSlot(slot, true);
+    slot = (slot + 1) % 4;
+    LoadPrefabSlot(slot, true);
 }
 
 /** Shoots confetti at a place, unless four are already in the air. */
@@ -264,6 +437,22 @@ void World::UpdateConfetti(float distance) {
                 confettiFrames[i] = -1;
         }
     }
+}
+
+void World::RenderConfetti() {
+    glDisable(GL_CULL_FACE);
+    int frameCount = confettiModel->meshes->frameCount;
+    for (int i = 0; i < 4; i++) {
+        if (confettiFrames[i] >= 0) {
+            int frame = confettiFrames[i] >> 2;
+            if (frame < frameCount && frame + 1 < frameCount) {
+                AppMain::SetModelMatrix(Matrix44::Translation(confettiPositions[i]), 1.0f / 16.0f);
+                confettiModel->RenderModelBlend(Shaders::PROGRAM_MODEL_BLEND, 0xff, 0, frame, frame + 1,
+                                                (float)(confettiFrames[i] & 3) * 0.25f, 0xffffffff);
+            }
+        }
+    }
+    glEnable(GL_CULL_FACE);
 }
 
 /** Whether one of the loaded prefabs has a prop of a type. */
@@ -365,6 +554,48 @@ float World::CollideProps(const FVec2& from, const FVec2& to, Prop*& outProp, Bo
     return -10000.0f;
 }
 
+/** Moves the props, and counts the bubbles that the player collects. The sound gets louder with each one in a row. */
+void World::UpdateProps(float deltaTime, float a, float b, float c, float d, u32& outBubbles, u32& outScore) {
+    Game* currentGame = AppMain::GetGame();
+    ticksSinceBubble++;
+    player->data.unknownE0f = false;
+    for (int i = 0; i < 4; i++) {
+        FVec2 velocity(player->data.velocity.x * 0.5f, player->data.velocity.y * 0.5f);
+        slots[i].prefab->UpdateProps(deltaTime, velocity, a, b, c, d, outBubbles, outScore);
+        if (outBubbles) {
+            if (ticksSinceBubble < currentGame->bubbleSequenceTicks) {
+                if (bubbleSoundGain > 3.0f) {
+                    bubbleSoundGain += VeryRandom::GetRange(-0.2f, 0.2f);
+                    VeryRandom::Get();
+                } else {
+                    bubbleSoundGain += 0.1f;
+                }
+                bubblesInRow += outBubbles;
+            } else {
+                bubbleSoundGain = 1.0f;
+                bubblesInRow = outBubbles;
+            }
+            AudioFX::Play((AudioFX::ID)29, bubbleSoundGain * 0.5f, 1.0f, false, false);
+            AudioFX::Play((AudioFX::ID)(31 + (VeryRandom::Get() & 3)), 1.0f, 0.6f, false, false);
+            if ((bubblesInRow & 3) == 3)
+                AudioFX::Play((AudioFX::ID)30, VeryRandom::GetRange(0.6f, 1.6f), 1.0f, false, false);
+            ticksSinceBubble = 0;
+            game->AddBubbles(outBubbles);
+            if (bubblesInRow >= (u32)currentGame->bubbleSequenceCount ||
+                ((AppMain::GetPlayerState()->boostPurchases & PURCHASE_DOUBLE_BUBBLE) &&
+                 bubblesInRow * 2 >= (u32)currentGame->bubbleSequenceCount))
+                bubbleSequencePending = true;
+        } else if (ticksSinceBubble >= currentGame->bubbleSequenceTicks) {
+            if (bubbleSequencePending) {
+                VeryRandom::Get();
+                AudioFX::Play((AudioFX::ID)35, 1.5f, 1.0f, false, false);
+                bubbleSequencePending = false;
+                StartBubbleSequence(bubblesInRow);
+            }
+        }
+    }
+}
+
 void World::StopPropAudio() {
     slots[0].prefab->StopAudio();
     slots[1].prefab->StopAudio();
@@ -385,6 +616,54 @@ void World::StartBubbleSequence(int bubbles) {
     bubbleSequenceActive = true;
     bubbleSequenceHalfTime = AppMain::GetGame()->bubbleSequenceTimeSecs * 0.5f;
     game->SetStat(-10, shieldBubbles);
+}
+
+/** Shows the bubbles of the last sequence, adds them to those for the shield, and shows when that is ready. */
+void World::UpdateBubbleSequence(float deltaTime) {
+    if (bubbleSequenceActive && AppMain::GetGameRunning() == true) {
+        bubbleSequenceTime += deltaTime;
+        if (bubbleSequenceGrowing && bubbleSequenceBlend < bubbleSequenceHalfTime) {
+            bubbleSequenceBlend += deltaTime * 2.0f;
+        } else {
+            bubbleSequenceGrowing = false;
+            bubbleSequenceShrinkTime += deltaTime;
+            bubbleSequenceBlend += deltaTime * -2.0f;
+        }
+        if (!bubbleSequenceAdded && bubbleSequenceShrinkTime > 0.5f && player->data.shieldTime == 0.0f) {
+            bubbleSequenceAdded = true;
+            game->AddShieldBubbles(shieldBubbles);
+        }
+        if (!bubbleSequenceGrowing) {
+            if (bubbleSequenceBlend < 0.5f) {
+                if (!shieldFullGrowing && game->shieldBubblesNeeded > game->shieldBubbles && player->data.shieldTime == 0.0f) {
+                    shieldFullActive = true;
+                    shieldFullGrowing = true;
+                    shieldFullBlend = 0.0f;
+                }
+            }
+            if (bubbleSequenceBlend < 0.0f) {
+                if (player->data.shieldTime == 0.0f)
+                    bubbleSequenceActive = false;
+            }
+        }
+    } else {
+        bubbleSequenceBlend = 0.0f;
+    }
+    if (shieldFullActive) {
+        if (shieldFullGrowing) {
+            shieldFullBlend += deltaTime * 2.0f;
+            if (shieldFullBlend > 1.0f) {
+                shieldFullBlend = 1.0f;
+                shieldFullGrowing = false;
+            }
+        } else {
+            shieldFullBlend -= deltaTime * 2.0f;
+            if (shieldFullBlend < 0.0f) {
+                shieldFullBlend = 0.0f;
+                shieldFullActive = false;
+            }
+        }
+    }
 }
 
 void World::SetLeaderboardNeedsUpdating() { leaderboards->updateLeaderboards(); }

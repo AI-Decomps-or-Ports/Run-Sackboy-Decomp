@@ -33,7 +33,18 @@ inline float Max(float a, float b) {
     return b;
 }
 inline float Min(float a, float b) { return a < b ? a : b; }
-struct Matrix44 { float m[4][4]; };
+struct Matrix44 {
+    float m[4][4];
+
+    static Matrix44 Translation(const FVec3& position) {
+        Matrix44 r;
+        r.m[0][0] = 1.0f; r.m[0][1] = 0.0f; r.m[0][2] = 0.0f; r.m[0][3] = 0.0f;
+        r.m[1][0] = 0.0f; r.m[1][1] = 1.0f; r.m[1][2] = 0.0f; r.m[1][3] = 0.0f;
+        r.m[2][0] = 0.0f; r.m[2][1] = 0.0f; r.m[2][2] = 1.0f; r.m[2][3] = 0.0f;
+        r.m[3][0] = position.x; r.m[3][1] = position.y; r.m[3][2] = position.z; r.m[3][3] = 1.0f;
+        return r;
+    }
+};
 
 /** Bytes of a class that no matched function has explained yet. */
 #define UNKNOWN(from, to) char unknown_##from[to - from]

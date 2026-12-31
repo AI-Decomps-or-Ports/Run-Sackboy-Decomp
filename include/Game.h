@@ -38,7 +38,9 @@ struct Game {
     UNKNOWN(0x1e8, 0x224);
     float resetPrefabOffset;     /* 0x224: distance to the prefab when using a continue */
     float bubbleSequenceTimeSecs;  /* 0x228 */
-    UNKNOWN(0x22c, 0x288);
+    int bubbleSequenceCount;     /* 0x22c: bubbles in a row before it is shown */
+    int bubbleSequenceTicks;     /* 0x230: frames without a bubble that end it */
+    UNKNOWN(0x234, 0x288);
     int allowSaveMeHeartAdverts; /* 0x288, from the game configuration */
     char commerceConfig[0x20];   /* 0x28c, a CommerceConfig; real size unknown */
     int specialPrice[1];         /* 0x2ac, real length unknown */
@@ -50,6 +52,8 @@ struct Game {
     UNKNOWN(0x3d4, 0x3f4);
     int continuesUsed;           /* 0x3f4, a continue costs one Save-Me Heart more than this */
     int multiplier;              /* 0x3f8 */
+    UNKNOWN(0x3fc, 0x4ac);
+    bool tutorialRun;            /* 0x4ac */
 
     Menu::InGameTutorial* GetTutorialMenu();
     int GetCurrentMultiplier();

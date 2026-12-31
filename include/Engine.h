@@ -21,6 +21,11 @@ void Release(int request);
 void Cancel(int request);
 }
 
+namespace Resource {
+int RequestFile(const char* path, const char* extension, AsyncFile::Priority priority);
+Pak::File* OpenFile(const char* path);
+}
+
 /** Data that the graphics chip keeps. */
 class BufferObject {
 public:
@@ -192,7 +197,7 @@ enum InGameTutorialState { TUTORIAL_STATE_0 };
 /** The messages of the tutorial. */
 class InGameTutorial {
 public:
-    UNKNOWN(0x0, 0x21c);
+    UNKNOWN(0x4, 0x21c);
     int state;           /* 0x21c */
     UNKNOWN(0x220, 0x250);
     int unknown250;      /* 0x250 */
@@ -201,12 +206,18 @@ public:
     UNKNOWN(0x27c, 0x288);
     int unknown288;      /* 0x288 */
 
+    virtual ~InGameTutorial();
+    virtual void OnBeginEnter();
     void ResetTutorialValues();
     void SetState(InGameTutorialState state);
 };
 }
 
+/** Parts of the camera and light, set for every frame. */
 namespace AppMain {
+void WhiteOut();
+void SetShadowSize(float halfX, float halfY);
+void SetLightDirection(const FVec3& direction, const FVec3& focus);
 void SetCameraFocus(const FVec3& focus);
 void SetCameraPos(const FVec3& position);
 void SetCameraFov(float fovY);
