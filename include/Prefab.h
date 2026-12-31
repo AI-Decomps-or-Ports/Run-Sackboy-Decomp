@@ -1,0 +1,360 @@
+#pragma once
+#include "Engine.h"
+#include "Pak.h"
+#include "types.h"
+
+class GenericModel;
+class IndexBuffer;
+class Texture;
+class VertexBuffer;
+struct BoxIntersection;
+struct Prefab;
+
+/** The models of the props, each loaded once however many prefabs use it. */
+struct PropManager {
+    GenericModel* models[256];   /* 0x0 */
+    u32 hashes[256];             /* 0x400: StringCrc32 of the path */
+    int references[256];         /* 0x800 */
+
+    static PropManager g_propManager;
+
+    /** Index of a path that is in use already, or -1. */
+    inline int Find(u32 hash) const {
+        for (u32 i = 0; i < 256; i++)
+            if (hashes[i] == hash)
+                return i;
+        return -1;
+    }
+
+    inline int Add(const char* path, bool async) {
+        u32 hash = StringCrc32(path);
+        int index = Find(hash);
+        if (index != -1) {
+            references[index]++;
+            return index;
+        }
+        for (u32 i = 0; i < 256; i++) {
+            if (!references[i]) {
+                models[i] = Resource::LoadModel(path, false, true, AppMain::GetEnableOffscreenRender(),
+                                                (AsyncFile::Priority)async);
+                references[i] = 1;
+                hashes[i] = hash;
+                return i;
+            }
+        }
+        return -1;
+    }
+
+    void Release(int index) {
+        if (references[index] > 0 && --references[index] == 0) {
+            if (models[index]) {
+                delete models[index];
+                models[index] = 0;
+            }
+            hashes[index] = 0;
+        }
+    }
+};
+
+/** The same for the pictures of the ground. */
+struct TileManager {
+    Texture* textures[256];      /* 0x0 */
+    u32 hashes[256];             /* 0x400 */
+    int references[256];         /* 0x800 */
+
+    static TileManager g_tileManager;
+    int Find(u32 hash) const;
+    int Add(const char* path, bool async);
+    void Release(int index) {
+        if (references[index] > 0 && --references[index] == 0) {
+            if (textures[index]) {
+                delete textures[index];
+                textures[index] = 0;
+            }
+            hashes[index] = 0;
+        }
+    }
+};
+
+/** Kinds of props, named after what the code does with them. The number is also that of the model: Models/Props/prop<n>. */
+enum PropType {
+    PROP_BUBBLE = 0,
+    PROP_BIG_BUBBLE = 180,          /* what the Double Bubble upgrade turns bubbles into */
+    PROP_BIG_BUBBLE_2 = 181,        /* probably another size of it */
+    PROP_SPECIAL_PICKUP = 329,      /* probably */
+    PROP_TUTORIAL_TRIGGER = 434,
+    PROP_FIRST_COSTUME_PICKUP = 474,
+    PROP_LAST_COSTUME_PICKUP = 478
+};
+
+/** Bits of Prop::flags. */
+enum PropFlag {
+    PROP_FLAG_BEHAVIOUR = 1 << 0,
+    PROP_FLAG_ACTIVATE = 1 << 1,
+    PROP_FLAG_DEADLY = 1 << 2,         /* probably */
+    PROP_FLAG_UNBREAKABLE = 1 << 3,    /* probably: stays when Sackboy hits it */
+    PROP_FLAG_OWN_SCALE = 1 << 8,      /* not relative to the parent */
+    PROP_FLAG_OWN_ROTATION = 1 << 9,
+    PROP_FLAG_OWN_POSITION = 1 << 10,
+    PROP_FLAG_ROPE = 1 << 21,          /* probably: the lengths to its parents are stored */
+    PROP_FLAG_TUTORIAL = 1 << 27,      /* only there for the tutorial */
+    PROP_FLAG_RANDOM_PHASE = 1 << 31
+};
+
+/** Ids of PrefabPropBehaviourData::kind that are known. */
+enum PropBehaviour {
+    BEHAVIOUR_BOUNCE_PAD = 3,
+    BEHAVIOUR_JITTER = 4,              /* moves a little at random when activated */
+    BEHAVIOUR_ROPE = 7                 /* probably */
+};
+
+/** How a prop moves. Read from the file. */
+struct PrefabPropBehaviourData {
+    u16 unknown0;
+    u16 kind;                /* 0x2, PropBehaviour */
+    UNKNOWN(0x4, 0x14);
+    float parentDistance;    /* 0x14, for BEHAVIOUR_ROPE */
+    float grandparentDistance;  /* 0x18 */
+    UNKNOWN(0x1c, 0x24);
+};
+
+/** What makes a prop start. Read from the file. */
+struct PrefabPropActivateData {
+    u16 kind;                /* 0x0 */
+    UNKNOWN(0x2, 0x24);
+};
+
+/** An object in a prefab: a bubble, an enemy, a spike, a trigger... */
+class Prop {
+public:
+    // The first 40 bytes come from the file.
+    u16 type;                /* 0x0, PropType */
+    short parent;            /* 0x2, -1 if it has none */
+    u32 flags;               /* 0x4, PropFlag */
+    u8 behaviourIndex;       /* 0x8 */
+    u8 behaviourIndex2;      /* 0x9 */
+    u8 activateIndex;        /* 0xa */
+    UNKNOWN(0xb, 0xc);
+    u8 unknownC;             /* 0xc: 2 for a big bubble */
+    UNKNOWN(0xd, 0x10);
+    float baseRotation;      /* 0x10 */
+    float baseScale;         /* 0x14 */
+    float unknown18;         /* 0x18 */
+    FVec3 basePosition;      /* 0x1c */
+    PrefabPropBehaviourData* behaviour;   /* 0x28 */
+    PrefabPropBehaviourData* behaviour2;  /* 0x2c */
+    PrefabPropActivateData* activate;     /* 0x30 */
+    Prefab* prefab;          /* 0x34 */
+    FVec3 position;          /* 0x38, from the start of the prefab */
+    FVec3 offset;            /* 0x44, probably */
+    FVec3 velocity;          /* 0x50, probably */
+    float scale;             /* 0x5c */
+    float radius;            /* 0x60, probably: unknown18 * scale / 20 */
+    float unknown64;         /* 0x64, starts at 1 */
+    float unknown68;         /* 0x68 */
+    float rotation;          /* 0x6c, in radians */
+    float phase;             /* 0x70: random from 0 to 1 with PROP_FLAG_RANDOM_PHASE */
+    float unknown74;         /* 0x74 */
+    short unknown78;         /* 0x78, starts at -1 */
+    short unknown7a;         /* 0x7a, starts at -1 */
+    short firstChild;        /* 0x7c, -1 if none */
+    short nextSibling;       /* 0x7e, -1 if none */
+    short model;             /* 0x80: index in PropManager */
+    UNKNOWN(0x82, 0x84);
+    u8 alpha;                /* 0x84, probably */
+    bool visible;            /* 0x85 */
+    bool active;             /* 0x86 */
+    bool unknown87;          /* 0x87 */
+    bool released;           /* 0x88: a sticky prop that Sackboy has left */
+    bool unknown89;          /* 0x89 */
+    bool unknown8a;          /* 0x8a */
+    bool unknown8b;          /* 0x8b */
+    bool unknown8c;          /* 0x8c */
+    AudioSource* sound;      /* 0x90: only ours while its playId is soundId */
+    u32 soundId;             /* 0x94 */
+
+    Prop() {}
+    ~Prop() {
+        if (sound) {
+            sound->Stop();
+            sound = 0;
+        }
+        PropManager::g_propManager.Release(model);
+    }
+
+    bool InitState(Pak::File* file, PrefabPropBehaviourData* behaviours, PrefabPropActivateData* activates, Prefab* owner);
+    static void InitGeometry(Prop* prop, float x, bool alternative, bool async);
+    FVec3 GetPosWorldSpace();
+    int PosToRippleIndex(float x, float y);
+    bool RayTest(const FVec2& from, const FVec2& to, FVec2& outHit) const;
+    void ResolveCollision();
+};
+
+/** A piece of ground with one tile picture. */
+struct PrefabMesh {
+    // The first 20 bytes come from the file.
+    int tile;                /* 0x0: number of the picture, Tiles/tile<n> */
+    int unknown4;
+    int vertexCount;         /* 0x8 */
+    int indexCount;          /* 0xc */
+    int blendIndexCount;     /* 0x10: 0 if it has no second layer */
+    VertexBuffer* vertices;  /* 0x14 */
+    IndexBuffer* indices;    /* 0x18 */
+    IndexBuffer* blendIndices;  /* 0x1c */
+    u16* rangeStart;         /* 0x20: for each step along the prefab, the first triangle of it... */
+    u16* rangeEnd;           /* 0x24: ...and the last, so that only what is on screen is drawn */
+    u16* blendRangeStart;    /* 0x28 */
+    u16* blendRangeEnd;      /* 0x2c */
+    u32 rangeCount;          /* 0x30 */
+    int texture;             /* 0x34: index in TileManager */
+    int blendTexture;        /* 0x38 */
+    u32 attributes;          /* 0x3c: where the shader wants position, texture coordinate and colour, 4 bits each */
+
+    ~PrefabMesh();
+    void Init(Pak::File* file, int columns, bool alternative, bool async);
+    void Render(int from, int to, bool flag);
+};
+
+/** Part of the ground that can be stood on, one per step along the prefab. */
+struct PrefabSurface {
+    float top;               /* 0x0 */
+    float bottom;            /* 0x4 */
+    short topSurface;        /* 0x8 */
+    short bottomSurface;     /* 0xa */
+    int next;                /* 0xc: same surface in the next step, below 1 if it ends */
+    int above;               /* 0x10: another surface in the same step, or -1 */
+};
+
+/** Start of a prefab file. */
+struct PrefabHeader {
+    int unknown0;
+    int unknown4;
+    float width;             /* 0x8 */
+    UNKNOWN(0xc, 0x18);
+    u32 meshCount;           /* 0x18 */
+    u32 propCount;           /* 0x1c */
+    u8 behaviourCount;       /* 0x20 */
+    u8 activateCount;        /* 0x21 */
+    UNKNOWN(0x22, 0x24);
+    float stepWidth;         /* 0x24 */
+    int stepCount;           /* 0x28 */
+    int surfaceCount;        /* 0x2c */
+};
+
+/** A piece of level: ground, and the props on it. The run is made of them. */
+struct Prefab {
+    bool pending;            /* 0x0: still loading in the background */
+    int request;             /* 0x4: AsyncFile request */
+    Prefab* previousPending; /* 0x8 */
+    Prefab* nextPending;     /* 0xc */
+    int unknown10;
+    float unknown14;         /* 0x14 */
+    float x;                 /* 0x18: where it is now; it moves towards the player */
+    FVec3 diffuse;           /* 0x1c */
+    FVec3 ambient;           /* 0x28 */
+    union {
+        PrefabHeader header; /* 0x34 */
+        struct {
+            UNKNOWN(0x34, 0x3c);
+            float width;     /* 0x3c */
+            UNKNOWN(0x40, 0x4c);
+            u32 meshCount;   /* 0x4c */
+            u32 propCount;   /* 0x50 */
+            u8 behaviourCount;  /* 0x54 */
+            u8 activateCount;   /* 0x55 */
+            float stepWidth; /* 0x58 */
+            int stepCount;   /* 0x5c */
+            int surfaceCount;  /* 0x60 */
+        };
+    };
+    PrefabMesh* meshes;      /* 0x64 */
+    PrefabSurface* surfaces; /* 0x68 */
+    Prop* props;             /* 0x6c */
+    Prop* propsBackup;       /* 0x70: how the props were at the start, for the tutorial */
+    u16* propOrder;          /* 0x74 */
+    PrefabPropBehaviourData* behaviours;  /* 0x78 */
+    PrefabPropActivateData* activates;    /* 0x7c */
+    int gooTile;             /* 0x80: index in TileManager */
+    int electricTile;        /* 0x84 */
+    int electricUvTile;      /* 0x88 */
+    int unknown8c;
+    bool electricDisabled;   /* 0x90 */
+    bool alternative;        /* 0x91 */
+    bool keepBackup;         /* 0x92 */
+
+    /** The prefabs that are still loading. */
+    static Prefab* g_pFirstPending;
+
+    ~Prefab();
+    void Init(Pak::File* file, float x, bool alternative, bool async, bool keepBackup);
+    static void UpdateAsync();
+
+    static void UpdatePropRipple();
+    void ResetProps();
+    void RestorePropsFromBackup();
+    void DeleteAllProps();
+    void HideAllProps();
+    void HideDangers();
+    void HideTutorialTriggers();
+    void CreateJetpackProps(bool create);
+    void ResetPickups();
+    void UpgradeAllBubbles();
+    void StopAudio();
+
+    /** Takes it out of the list of those that are still loading. */
+    void RemovePending() {
+        pending = false;
+        if (g_pFirstPending == this)
+            g_pFirstPending = nextPending;
+        if (previousPending)
+            previousPending->nextPending = nextPending;
+        if (nextPending)
+            nextPending->previousPending = previousPending;
+        previousPending = 0;
+        nextPending = 0;
+    }
+
+    /** The parent of the parent of... a prop. */
+    Prop* GetRoot(Prop* prop) const {
+        while (prop->parent != -1)
+            prop = &props[prop->parent];
+        return prop;
+    }
+
+    /** The first prop of a type, or -1. */
+    int FindProp(int type, bool visibleOnly) const {
+        if (pending)
+            return -1;
+        for (u32 i = 0; i < propCount; i++)
+            if (props[i].type == type && (!visibleOnly || props[i].visible))
+                return i;
+        return -1;
+    }
+
+    void PopProp(Prop* prop, bool, bool);
+    void PopHierarchy(Prop* prop, bool& ioPopped, bool, bool);
+    void PopBrain(Prop* prop, bool, bool);
+    void PopBrainHierarchy(Prop* prop, bool& ioPopped, bool, bool);
+    bool CheckChildActivateStateAll(Prop* prop, bool active);
+    bool CheckChildVisibleStateAll(Prop* prop, bool visible);
+    void CheckIndirectTriggers(Prop* prop, bool, bool);
+    void CheckSpawnAppearParticle(Prop* prop, float x);
+    void ToggleActive(Prop* prop);
+    void UpdateProps(float, const FVec2&, float, float, float, float, u32&, u32&);
+
+    float GetCollisionPos(const FVec2& from, const FVec2& to, Prop*& outProp, BoxIntersection* outIntersection, bool, u32 flags);
+    float GetCollisionPosH(float prefabX, float fromX, float toX, float y, int& outSurface);
+    float GetCollisionPosV(float prefabX, float x, float top, float bottom, int& outSurface, float& outSlope);
+
+    Texture* GetElectricTexture();
+    Texture* GetElectricTextureUV();
+    void Render(const FVec2& from, const FVec2& to);
+    void RenderOpaque(const FVec2& from, const FVec2& to);
+    void RenderBlend(const FVec2& from, const FVec2& to);
+    void RenderRefract(const FVec2& from, const FVec2& to);
+};
+
+/** The list of prefabs of a "sequence" file, probably for testing: a fixed order instead of the queue. */
+struct PrefabSequence {
+    bool Load(const char* path);
+};

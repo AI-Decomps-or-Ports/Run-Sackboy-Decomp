@@ -142,6 +142,19 @@ public:
     u32 start;           /* 0x14: where the file begins in the archive */
     u32 end;             /* 0x18: where it ends; the size for the other kinds */
 
+    File() {}
+    /** Data that is in memory already. */
+    File(char* source, u32 size) {
+        ownHandle = 0;
+        ownsMemory = false;
+        inMemory = true;
+        inArchive = false;
+        data = source;
+        unknownC = true;
+        position = 0;
+        start = 0;
+        end = size;
+    }
     virtual ~File() { Close(); }
     virtual EMIT bool IsValid() { return handle != 0; }
 

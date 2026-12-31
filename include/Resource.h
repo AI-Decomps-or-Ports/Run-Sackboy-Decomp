@@ -90,4 +90,5 @@ extern const char* g_szLastProduct;
 extern LeaderboardIcon m_pLeaderboardFBIcons[];
 
 void ClosePak();
+u64 GetTime();
 }

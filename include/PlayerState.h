@@ -42,14 +42,39 @@ struct PlayerState {
     UNKNOWN(0x2c, 0x3c);
     u32 boostPurchases;          /* 0x3c, PURCHASE_DOUBLE_BUBBLE; other bits unknown */
     u32 flags;                   /* 0x40, PlayerFlag bits */
-    UNKNOWN(0x44, 0xc0);
-    int counterC0;               /* 0xc0, only counts while it is 0 or more; meaning unknown */
-    UNKNOWN(0xc4, 0xf38);
-    int counterF38;              /* 0xf38, only counts while it is 0 or more; meaning unknown */
-    UNKNOWN(0xf3c, 0x10a0);
+    UNKNOWN(0x44, 0x58);
+    int unknown58;               /* 0x58, goes up when a run reaches another theme */
+    int stats[96];               /* 0x5c, by stat number; one below 0 does not count. Real length unknown */
+    UNKNOWN(0x1dc, 0x434);
+    int hearts;                  /* 0x434: Save-Me Hearts */
+    UNKNOWN(0x438, 0x484);
+    bool costumeBragged[1];      /* 0x484, by costume; length unknown */
+    UNKNOWN(0x485, 0x555);
+    bool freebieCollected;       /* 0x555, probably */
+    UNKNOWN(0x556, 0xdc0);
+    u8 gliderStyle;              /* 0xdc0: models of the pickups, probably chosen by their upgrades */
+    u8 magnetStyle;              /* 0xdc1 */
+    u8 zapperStyle;              /* 0xdc2, probably */
+    u8 jetpackStyle;             /* 0xdc3 */
+    u8 shieldStyle;              /* 0xdc4 */
+    UNKNOWN(0xdc5, 0xed4);
+    int runStats[96];            /* 0xed4, probably the same stats for one run only. Real length unknown */
+    UNKNOWN(0x1054, 0x10a0);
     bool dirty;                  /* 0x10a0, something changed and has to be saved */
 
     void AddBubbles(u32 amount);
     void AddMissionStat(int stat, u32 amount);
+    void AddMissionStat(int stat, int amount);
     void SaveState();
+
+    /** Counts something in all three places: the run, the total and the missions. */
+    void CountStat(int stat, int amount) {
+        if (runStats[stat] >= 0)
+            runStats[stat] += amount;
+        if (stats[stat] >= 0) {
+            stats[stat] += amount;
+            dirty = true;
+        }
+        AddMissionStat(stat, amount);
+    }
 };
