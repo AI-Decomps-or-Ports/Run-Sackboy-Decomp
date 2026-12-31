@@ -716,7 +716,7 @@ void Results::CheckNagStatsShowOnce() {
 }
 
 /** Reports the run to Google Analytics. */
-void Results::SendAnalytics() {
+EMIT inline void Results::SendAnalytics() {
     PlayerState& state = AppMain::g_playerState;
     Analytics& analytics = AppMain::g_analytics;
     const AnalyticsTracker TRACKER = (AnalyticsTracker)0;
