@@ -15,7 +15,11 @@ int g_propRippleAt;
 
 /** Which of the 32 steps of the wave a place has. */
 int Prop::PosToRippleIndex(float x, float y) {
-    int step = (int)(y * 2.7f) + (int)(x * 4.0f);
+    /* MATCHING AID (not original code): the original compiler did both products at once by itself; written as
+       (int)(y * 2.7f) + (int)(x * 4.0f) ours does them one by one. */
+    float32x2_t product = vmul_f32((float32x2_t){y, x}, (float32x2_t){2.7f, 4.0f});
+    int32x2_t steps = vcvt_s32_f32(product);
+    int step = steps[0] + steps[1];
     if (step < 0)
         step = -step;
     return step % 32;
@@ -121,11 +125,8 @@ void Prefab::ResetPickups() {
     if (pending)
         return;
     for (u32 i = 0; i < propCount; i++) {
-        if (props[i].type == PROP_FIRST_COSTUME_PICKUP || props[i].type == PROP_FIRST_COSTUME_PICKUP + 1 ||
-            props[i].type == PROP_FIRST_COSTUME_PICKUP + 2 || props[i].type == PROP_FIRST_COSTUME_PICKUP + 3 ||
-            props[i].type == PROP_LAST_COSTUME_PICKUP)
-            props[i].visible = true;
-        if (props[i].type == PROP_GLIDER_PICKUP)
+        bool costume = props[i].type >= PROP_FIRST_COSTUME_PICKUP && props[i].type <= PROP_LAST_COSTUME_PICKUP;
+        if (costume || props[i].type == PROP_GLIDER_PICKUP)
             props[i].visible = true;
     }
 }
@@ -374,7 +375,8 @@ void Prefab::HideDangers() {
             props[i].type == 441 || props[i].type == 443 || props[i].type == 445 || props[i].type == 452 ||
             props[i].type == 456) {
             AppMain::GetGame()->world->AddExplode(5, props[i].GetPosWorldSpace(), FVec3(0.0f, 0.0f, 0.0f));
-            PopProp(&props[i], false, false);
+            Prop* prop = &props[i];
+            PopProp(prop, false, false);
             if (props[i].sound) {
                 if (props[i].sound->playId == props[i].soundId)
                     props[i].sound->Stop();

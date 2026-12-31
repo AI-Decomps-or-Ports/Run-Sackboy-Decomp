@@ -425,14 +425,19 @@ struct Prefab {
         int index = (u32)((char*)prop - (char*)props) / sizeof(Prop);
         Prop* self = &props[index];
         if (self->parent != -1) {
-            short* link = &props[self->parent].firstChild;
-            while (*link != index) {
-                Prop* child = &props[*link];
-                link = child ? &child->nextSibling : 0;
-                if (!child || *link == -1)
-                    break;
+            Prop& parent = props[self->parent];
+            if (parent.firstChild == index) {
+                parent.firstChild = props[index].nextSibling;
+            } else {
+                int i = parent.firstChild;
+                while (&props[i] && props[i].nextSibling != -1) {
+                    if (props[i].nextSibling == index) {
+                        props[i].nextSibling = props[index].nextSibling;
+                        break;
+                    }
+                    i = props[i].nextSibling;
+                }
             }
-            *link = props[index].nextSibling;
         }
         self->parent = -1;
     }
