@@ -1099,8 +1099,9 @@ void Player::Update(float deltaTime) {
                     if (drag.x > 40.0f && !HasPickup(PICKUP_JETPACK) && !data.inGoo &&
                         (AppMain::GetTutorialActive() != true || AppMain::GetTutorialDashAllowed() == true)) {
                         if (data.dashTicks == 0 && !data.bounced && !data.unknownE26) {
+                            int level = state->upgradeLevel[6];
                             data.dashTicks =
-                                game->config.dashTicks + game->config.dashTicksPerLevel * state->upgradeLevel[6];
+                                game->config.dashTicks + level * game->config.dashTicksPerLevel;
                             data.velocity.y = 0.0f;
                             data.unknownE01 = true;
                             game->AddStat(64, 1);
@@ -1460,15 +1461,14 @@ void Player::Update(float deltaTime) {
 
         // What is in front of him: walls push him back, together with the level.
         {
-            float reach = data.velocity.x > sackboy.halfWidth ? data.velocity.x : sackboy.halfWidth;
             float y = data.position.y + sackboy.halfHeight;
-            float ahead = data.world->CollideHorizontal(data.position.x, data.position.x + reach, y, surfaceAhead);
+            float ahead = data.world->CollideHorizontal(data.position.x, data.position.x + (data.velocity.x > sackboy.halfWidth ? data.velocity.x : sackboy.halfWidth), y, surfaceAhead);
             FVec2 forward(sackboy.halfWidth, 0.0f);
             FVec2 middle(data.position.x, y);
             BoxIntersection sideAhead = BOX_NONE, sideInWay = BOX_NONE;
             float aheadProp = data.world->CollideProps(middle, middle + forward, propAhead,
                                                        &sideAhead, true, 16);
-            data.world->CollideProps(middle, middle + FVec2(data.velocity.x, data.velocity.y), propInWay, &sideInWay,
+            data.world->CollideProps(middle, middle + data.velocity, propInWay, &sideInWay,
                                      true, 16);
             if (propAhead && surfaceAhead == -1)
                 ahead = aheadProp;
