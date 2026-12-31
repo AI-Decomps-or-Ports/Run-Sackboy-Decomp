@@ -202,7 +202,7 @@ struct World {
     float creditsTime;           /* 0x904: the same, but it goes on when the end is reached */
     float creditsEndTime;        /* 0x908 */
     bool creditsEnding;          /* 0x90c: the last line is on the screen */
-    UNKNOWN(0x90e, 0x91d);
+    UNKNOWN(0x90d, 0x91d);
     bool resultsTouched;         /* 0x91d: a finger moves the list of results */
     float resultsLastScroll;     /* 0x920: the last one that was not too far */
     float resultsScroll;         /* 0x924 */

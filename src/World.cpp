@@ -1332,10 +1332,9 @@ inline float Clamp01(float value) {
     return value < 0.0f ? 0.0f : value;
 }
 
-/** Grows from 0 to 1 while part does, and on the way a little further if amount is more than 1. */
+/** Grows from 0 to 1 while part goes from 0 to 2, and on the way a little further if amount is more than 1. */
 inline float Overshoot(float part, float amount) {
-    float twice = part * 2.0f;
-    return twice * 0.5f + (1.0f - (twice - 1.0f) * (twice - 1.0f)) * 0.5f * 0.666667f * amount;
+    return part * 0.5f + (1.0f - (part - 1.0f) * (part - 1.0f)) * 0.5f * (2.0f / 3.0f) * amount;
 }
 
 /** Moves a text that is too long to one side and back. */
@@ -1373,26 +1372,26 @@ void World::RenderResults(float deltaTime) {
     FreeTypeFont* font = AppMain::GetTrueTypeFont((AppMain::FontStyle)11);
     FreeTypeFont* nameFont = AppMain::GetTrueTypeFont((AppMain::FontStyle)21);
     buffer2604->Print(font, FVec2(-260.0f, -450.0f), AppMain::GetTrueTypeFontSize((AppMain::FontStyle)12),
-                      Overshoot(Clamp01((resultsTime - 0.25f) * 2.0f), 1.5f), 0xffffffff, TEXT_ALIGN_MIDDLE,
+                      Overshoot(Clamp01((resultsTime - 0.25f) * 2.0f) * 2.0f, 1.5f), 0xffffffff, TEXT_ALIGN_MIDDLE,
                       GetLoc(16, Resource::GetLocale()));
-    float lineScale = Overshoot(Clamp01((resultsTime - 0.5f) * 2.0f), 1.0f);
+    float lineScale = Overshoot(Clamp01((resultsTime - 0.5f) * 2.0f) * 2.0f, 1.0f);
     Hud::AddScaledSprite((Hud::Image)23, buffer2604, 0.0f, -420.0f, lineScale, lineScale, true, 0xffffffff);
     Hud::AddScaledSprite((Hud::Image)23, buffer2604, 0.0f, -88.0f, lineScale, lineScale, true, 0xffffffff);
-    buffer2608->SetClip(-250.0f, -420.0f, 350.0f, -90.0f);
-    buffer2608->SetClip(-260.0f, -420.0f, 250.0f, -90.0f);
+    buffer2608->SetClip(FVec2(-250.0f, -420.0f), FVec2(350.0f, -90.0f));
+    buffer2608->SetClip(FVec2(-260.0f, -420.0f), FVec2(250.0f, -90.0f));
 
     int position = leaderboards->getMyLeaderboardPositon(0);
     int count = leaderboards->getLeaderboardNumEntries(0);
     FVec2 screen = AppMain::GetLogicalScreenSize();
-    if (resultsTouched) {
+    if (!resultsTouched) {
+        resultsTouched = AppMain::TouchTestRect(FVec2(screen.x / 9.0f, screen.y * 0.5f),
+                                                FVec2(screen.x * 0.5f, screen.y / 3.5f), 0, false);
+    } else {
         resultsTouched = AppMain::TouchTestRect(FVec2(0.0f, 0.0f), AppMain::GetLogicalScreenSize(), 0, false);
         FVec2 drag = AppMain::TouchGetDragDelta(false);
         resultsScroll += drag.y;
         resultsTouchTime = resultsTime;
         resultsScrollBack = true;
-    } else {
-        resultsTouched = AppMain::TouchTestRect(FVec2(screen.x / 9.0f, screen.y * 0.5f),
-                                                FVec2(screen.x * 0.5f, screen.y / 3.5f), 0, false);
     }
     /* The list starts so that the player's own row is in the middle. */
     int firstRow = position + (position < count - 2 ? -1 : -3);
@@ -1427,7 +1426,7 @@ void World::RenderResults(float deltaTime) {
     float arrowScale = Abs(sinf(resultsArrowPhase) * 0.25f) + 1.0f;
     if (y > -390.0f) {
         if (resultsUpArrow > 0.0f)
-            resultsUpArrow += deltaTime * -5.0f;
+            resultsUpArrow -= deltaTime * 5.0f;
         if (resultsUpArrow < 0.0f)
             resultsUpArrow = 0.0f;
     } else {
@@ -1440,7 +1439,7 @@ void World::RenderResults(float deltaTime) {
                           0xffffff | (int)(resultsUpArrow * 255.0f) << 24, 0);
     if (y < -400.0f - ((count - 5) * 80.0f + 20.0f)) {
         if (resultsDownArrow > 0.0f)
-            resultsDownArrow += deltaTime * -5.0f;
+            resultsDownArrow -= deltaTime * 5.0f;
         if (resultsDownArrow < 0.0f)
             resultsDownArrow = 0.0f;
     } else {
@@ -1460,7 +1459,7 @@ void World::RenderResults(float deltaTime) {
 
     /* ORIGINAL BEHAVIOR: a list has up to 109 rows, but there is only room for the scrolling of 50. */
     for (int i = 0; i < count; i++) {
-        float part = Clamp01((resultsTime - resultsStartTime) * 2.0f);
+        float part = Clamp01((resultsTime - resultsStartTime) * 2.0f) * 2.0f;
         AppMain::FormatKNumberString(leaderboards->getLeaderboardScore(0, i), nextScoreText);
         FVec2 nameSize(0.0f, 0.0f);
         PrimitiveBuffer::PrintExtent(&nameSize, nameFont, AppMain::GetTrueTypeFontSize((AppMain::FontStyle)23),
@@ -1480,25 +1479,25 @@ void World::RenderResults(float deltaTime) {
             if (y > -60.0f)
                 break;
             float scale = Overshoot(part, 1.5f);
-            buffer2608->SetClip(-180.0f, -420.0f, 25.0f, -90.0f);
+            buffer2608->SetClip(FVec2(-180.0f, -420.0f), FVec2(25.0f, -90.0f));
             if (i == position) {
                 buffer2608->PrintClip(nameFont, FVec2(-180.0f - nameOffset, y),
                                       AppMain::GetTrueTypeFontSize((AppMain::FontStyle)23), scale, 0xffb7e200,
                                       TEXT_ALIGN_MIDDLE, "%s", leaderboards->getLeaderboardName(0, position));
-                buffer2608->SetClip(35.0f, -420.0f, 250.0f, -90.0f);
+                buffer2608->SetClip(FVec2(35.0f, -420.0f), FVec2(250.0f, -90.0f));
                 buffer2608->PrintClip(nameFont, FVec2(scoreX, y), AppMain::GetTrueTypeFontSize((AppMain::FontStyle)23),
                                       scale, 0xffb7e200, TEXT_ALIGN_RIGHT | TEXT_ALIGN_MIDDLE, "%s", nextScoreText);
             } else {
                 buffer2608->PrintClip(nameFont, FVec2(-180.0f - nameOffset, y),
                                       AppMain::GetTrueTypeFontSize((AppMain::FontStyle)23), scale, 0xffffffff,
                                       TEXT_ALIGN_MIDDLE, "%s", leaderboards->getLeaderboardName(0, i));
-                buffer2608->SetClip(35.0f, -420.0f, 250.0f, -90.0f);
+                buffer2608->SetClip(FVec2(35.0f, -420.0f), FVec2(250.0f, -90.0f));
                 buffer2608->PrintClip(nameFont, FVec2(scoreX, y), AppMain::GetTrueTypeFontSize((AppMain::FontStyle)23),
                                       scale, 0xffffffff, TEXT_ALIGN_RIGHT | TEXT_ALIGN_MIDDLE, "%s", nextScoreText);
             }
             float pictureY = y + nextScoreSize * -0.6f;
             Texture* picture = leaderboards->getLeaderboardAvatar(0, i);
-            buffer2608->SetClip(-260.0f, -420.0f, 250.0f, -90.0f);
+            buffer2608->SetClip(FVec2(-260.0f, -420.0f), FVec2(250.0f, -90.0f));
             if (picture) {
                 buffer2608->SetTexture(picture);
                 float size = scale * resultsPictureSize;
@@ -1520,7 +1519,7 @@ void World::RenderResults(float deltaTime) {
                 Hud::AddScaledSpriteClip((Hud::Image)73, buffer2608, -250.0f, pictureY, scale * 1.25f, scale * 1.25f,
                                          0xffffffff);
             }
-            float rowScale = Overshoot(Clamp01((resultsTime - resultsStartTime) * 2.0f), 1.0f);
+            float rowScale = Overshoot(Clamp01((resultsTime - resultsStartTime) * 2.0f) * 2.0f, 1.0f);
             Hud::AddScaledSpriteClip((Hud::Image)25, buffer2608, -250.0f, y + 30.0f, rowScale, rowScale, 0xffffffff);
         }
         y += 80.0f;
