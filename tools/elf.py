@@ -18,7 +18,8 @@ LIBRARY = re.compile(
 UNNAMED = {0x331820: "_ZNSs4_Rep20_S_empty_rep_storageE", 0x1DD350: "_ZNSs4_Rep10_M_destroyERKSaIcE",
            0x1DD510: "_ZNSs12_M_leak_hardEv", 0x1DDA08: "_ZNSs6assignEPKcj", 0x1DEED8: "_ZNSsC1EPKcRKSaIcE",
            0x1DD3AC: "_ZNSs9_M_mutateEjjj", 0x1DDEF4: "_ZNSs7reserveEj", 0x1DDFAC: "_ZNSs6appendERKSs",
-           0x1DE134: "_ZNSs6appendEPKcj", 0x1DE510: "_ZNSsC1ERKSs", 0x1DE598: "_ZNSs6assignERKSs"}
+           0x1DE134: "_ZNSs6appendEPKcj", 0x1DE510: "_ZNSsC1ERKSs", 0x1DE598: "_ZNSs6assignERKSs",
+           0x1DD074: "_ZNKSs7compareEPKc"}
 
 
 def demangle(names):

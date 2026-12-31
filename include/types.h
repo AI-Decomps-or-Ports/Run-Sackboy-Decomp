@@ -32,6 +32,7 @@ inline FVec2 operator-(const FVec2& a, const FVec2& b) { return FVec2(a.x - b.x,
 inline FVec2 operator*(const FVec2& a, float b) { return FVec2(a.x * b, a.y * b); }
 inline FVec3 operator+(const FVec3& a, const FVec3& b) { return FVec3(a.x + b.x, a.y + b.y, a.z + b.z); }
 inline FVec3 operator-(const FVec3& a, const FVec3& b) { return FVec3(a.x - b.x, a.y - b.y, a.z - b.z); }
+inline FVec4 operator*(const FVec4& a, float b) { return FVec4(a.x * b, a.y * b, a.z * b, a.w * b); }
 inline FVec3 operator*(const FVec3& a, float b) { return FVec3(a.x * b, a.y * b, a.z * b); }
 inline FVec3 operator/(const FVec3& a, float b) { return FVec3(a.x / b, a.y / b, a.z / b); }
 inline FVec3 Lerp(const FVec3& a, const FVec3& b, float part) { return a + (b - a) * part; }
