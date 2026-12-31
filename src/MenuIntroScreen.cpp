@@ -400,22 +400,24 @@ static const int kPlayArrowImages[3] = {0x2c, 0x2d, 0x2e};
 
 int IntroScreen::OnUpdate(float deltaTime) {
     if (!GetPage(1)) {
-        if ((AppMain::g_playerState.whatsNewVersion & 0x0fffffff) != 2) {
+        if ((AppMain::g_playerState.whatsNewVersion & 0x0fffffff) == 2) {
+            if (progress.canPublish && !(AppMain::g_playerState.purchases & 1 << 5)) {
+                /* The reward for allowing the game to write on Facebook. */
+                AppMain::g_playerState.purchases |= 1 << 5;
+                AppMain::g_playerState.chests[1] += 3;
+                AppMain::g_playerState.dirty = true;
+                ShowNag(NAG_44, 0x299, 0x29a, 1, true, 0x20e, 0, 0x298);
+                AppMain::g_playerState.dirty = true;
+                AppMain::g_playerState.SaveState();
+            } else if (menuKnown && !(AppMain::g_playerState.purchases & 1 << 11) && progress.leaderboards->getBeatCharacter(0, 0) == 1) {
+                AppMain::g_playerState.purchases |= 1 << 11;
+                ShowNag(NAG_BEATEN_ODDSOCK, 0x278, 0x279, 1, true, 0x28f, 0, 0x277);
+                AppMain::g_playerState.dirty = true;
+                AppMain::g_playerState.SaveState();
+            }
+        } else {
             AppMain::g_playerState.whatsNewVersion = 2;
             ShowNag(NAG_WHATS_NEW, 0x2d1, 0x2a8, 0, false, 0x263, 0, 0x2a7);
-            AppMain::g_playerState.dirty = true;
-            AppMain::g_playerState.SaveState();
-        } else if (progress.canPublish && !(AppMain::g_playerState.purchases & 1 << 5)) {
-            /* The reward for allowing the game to write on Facebook. */
-            AppMain::g_playerState.purchases |= 1 << 5;
-            AppMain::g_playerState.chests[1] += 3;
-            AppMain::g_playerState.dirty = true;
-            ShowNag(NAG_44, 0x299, 0x29a, 1, true, 0x20e, 0, 0x298);
-            AppMain::g_playerState.dirty = true;
-            AppMain::g_playerState.SaveState();
-        } else if (menuKnown && !(AppMain::g_playerState.purchases & 1 << 11) && progress.leaderboards->getBeatCharacter(0, 0) == 1) {
-            AppMain::g_playerState.purchases |= 1 << 11;
-            ShowNag(NAG_BEATEN_ODDSOCK, 0x278, 0x279, 1, true, 0x28f, 0, 0x277);
             AppMain::g_playerState.dirty = true;
             AppMain::g_playerState.SaveState();
         }
@@ -495,10 +497,8 @@ int IntroScreen::OnUpdate(float deltaTime) {
             wasTouched = true;
         else if (wasTouched && !touched)
             wasTouched = false;
-        if (settleFrames < 5) {
-            AppMain::g_pTether->Stabilise(4 - settleFrames);
-            settleFrames++;
-        }
+        if (settleFrames < 5)
+            AppMain::g_pTether->Stabilise(4 - settleFrames++);
         if (shown < 1.0f) {
             touched = false;
         } else if (touched && !pressed && !panelTouched && !wasTouched) {
@@ -517,18 +517,17 @@ int IntroScreen::OnUpdate(float deltaTime) {
         }
         int result = missions.UpdateMissionComplete(deltaTime, tapped, true);
         missions.OnUpdate(deltaTime);
-        AttachedWidget& back = buttons[BUTTON_BACK];
-        back.parent = missions.background;
-        back.offset.x = 310.0f;
-        back.offset.y = missions.background->size.y * -0.5f + 5.0f;
+        buttons[BUTTON_BACK].parent = missions.background;
+        buttons[BUTTON_BACK].offset.x = 310.0f;
+        buttons[BUTTON_BACK].offset.y = missions.background->size.y * -0.5f + 5.0f;
         float fade = (missions.background->scale - 0.25f) * 2.0f;
         if (fade > 1.0f)
             fade = 1.0f;
         else if (fade < 0)
             fade = 0;
-        back.Update((int)(fade * 255.0f));
+        buttons[BUTTON_BACK].Update((int)(fade * 255.0f));
         touched = false;
-        back.widget->SetVisible(true);
+        buttons[BUTTON_BACK].widget->SetVisible(true);
         if (result == -1) {
             missions.SetAllSkipButtonsEnabled(false);
             AppMain::g_playerState.missionsDone = 0;
@@ -564,7 +563,7 @@ int IntroScreen::OnUpdate(float deltaTime) {
                               hiddenPosition.y + (panelPosition.y - hiddenPosition.y) * shown + panelSize.y * 0.5f * shown));
     int alpha = (int)(shown * 255.0f);
     u32 colour = (alpha << 24) | 0xffffff;
-    for (int i = 0; i < BUTTONS; i++) {
+    for (u32 i = 0; i < BUTTONS; i++) {
         buttons[i].Update(alpha);
         if (i == BUTTON_BACK)
             break;
@@ -577,24 +576,29 @@ int IntroScreen::OnUpdate(float deltaTime) {
     }
 
     /* The buttons on the left hang below the hearts, and fade with the bubbles. */
-    lbp3Image->SetPosition(FVec2(57.0f, stash.heartBox->position.y + stash.heartBox->size.y + 50.0f));
-    lbp3Button->SetPosition(FVec2(10.0f, stash.heartBox->position.y + stash.heartBox->size.y + 10.0f));
+    lbp3Image->SetPosition(FVec2(57.0f, stash.heartImage->position.y + stash.heartImage->size.y + 50.0f));
+    lbp3Button->SetPosition(FVec2(10.0f, stash.heartImage->position.y + stash.heartImage->size.y + 10.0f));
     lbp3Image->colour = stash.bubbleBox->colour;
-    lbp3Button->colour = stash.bubbleBox->colour & (pressedWidget == lbp3Button ? Colour(COLOUR_PINK) : Colour(COLOUR_BLUE));
+    if (pressedWidget == lbp3Button)
+        lbp3Button->colour = Colour(COLOUR_PINK) & stash.bubbleBox->colour;
+    else
+        lbp3Button->colour = Colour(COLOUR_BLUE) & stash.bubbleBox->colour;
     advertTimer += deltaTime;
     if (advertTimer > 1.0f) {
         advertTimer = 0;
-        Resource::AdvertIsReady(0);
         advertImage->SetVisible(Resource::AdvertIsReady(0) == true && menuKnown);
     }
     if (advertImage->flags & WIDGET_VISIBLE) {
         advertButton->SetVisible(true);
         advertText->SetVisible(true);
-        advertImage->SetPosition(FVec2(57.0f, stash.heartBox->position.y + stash.heartBox->size.y + 147.0f));
-        advertButton->SetPosition(FVec2(10.0f, stash.heartBox->position.y + stash.heartBox->size.y + 107.0f));
+        advertImage->SetPosition(FVec2(57.0f, stash.heartImage->position.y + stash.heartImage->size.y + 147.0f));
+        advertButton->SetPosition(FVec2(10.0f, stash.heartImage->position.y + stash.heartImage->size.y + 107.0f));
         advertImage->colour = stash.bubbleBox->colour;
-        advertText->SetPosition(FVec2(30.0f, stash.heartBox->position.y + stash.heartBox->size.y + 177.0f));
-        advertButton->colour = stash.bubbleBox->colour & (pressedWidget == advertButton ? Colour(COLOUR_PINK) : Colour(COLOUR_BLUE));
+        advertText->SetPosition(FVec2(30.0f, stash.heartImage->position.y + stash.heartImage->size.y + 177.0f));
+        if (pressedWidget == advertButton)
+            advertButton->colour = Colour(COLOUR_PINK) & stash.bubbleBox->colour;
+        else
+            advertButton->colour = Colour(COLOUR_BLUE) & stash.bubbleBox->colour;
         /* The text pulses every two seconds. */
         float scale;
         if (advertTextTime >= 2.0f) {
@@ -628,7 +632,10 @@ int IntroScreen::OnUpdate(float deltaTime) {
     dailyImage->colour = stash.bubbleBox->colour;
     if (DailyPlayTime::GetCanShowDailyPlay() == true && !GetPage(1))
         PushPage(&dailyPrize, 1, true);
-    dailyButton->colour = stash.bubbleBox->colour & (pressedWidget == dailyButton ? Colour(COLOUR_PINK) : Colour(COLOUR_BLUE));
+    if (pressedWidget == dailyButton)
+        dailyButton->colour = Colour(COLOUR_PINK) & stash.bubbleBox->colour;
+    else
+        dailyButton->colour = Colour(COLOUR_BLUE) & stash.bubbleBox->colour;
 
     for (int i = 0; i < 3; i++) {
         images[i].Update(alpha);
@@ -646,7 +653,7 @@ int IntroScreen::OnUpdate(float deltaTime) {
         badges[i].ticks %= 360;
     }
     if (HasProgress())
-        progress.UpdatePressedWidget(pressedWidget);
+        progress.UpdatePressedWidget(pressed);
     return 0;
 }
 

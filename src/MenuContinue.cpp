@@ -250,10 +250,7 @@ int Continue::OnUpdate(float newDeltaTime) {
         heartbeat = AudioFX::Play((AudioFX::ID)0x2a, 1.0f, 1.0f, false, false);
     }
     iconTime += newDeltaTime;
-    float iconScale = continueIcon.scale * continueIcon.parent->scale;
-    continueIcon.widget->SetScale(iconScale);
-    continueIcon.widget->SetPosition(FVec2(continueIcon.parent->position.x + continueIcon.parent->scale * continueIcon.offset.x,
-                                           continueIcon.parent->position.y + continueIcon.parent->scale * continueIcon.offset.y));
+    continueIcon.Update();
     if (iconTime > 0.16f) {
         iconTime = 0;
         continueIcon.ticks++;
