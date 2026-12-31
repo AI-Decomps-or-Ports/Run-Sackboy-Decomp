@@ -142,6 +142,8 @@ public:
     u32 start;           /* 0x14: where the file begins in the archive */
     u32 end;             /* 0x18: where it ends; the size for the other kinds */
 
+    File() : handle(0), ownHandle(0), unknownC(false), inArchive(false), inMemory(false), ownsMemory(false),
+             position(0), start(0), end(0) {}
     virtual ~File() { Close(); }
     virtual EMIT bool IsValid() { return handle != 0; }
 
@@ -183,6 +185,40 @@ public:
     virtual EMIT int Seek(u32 offset, bool fromEnd);
     virtual EMIT bool Open(const char* path, bool binary);
     virtual EMIT bool Open(Archive* archive, const char* path, bool ownHandle, bool raw);
+};
+
+/** The little that Load and LoadRaw need of a file. Its name is not known: it left no functions of its own. */
+struct RawFile {
+    void* handle;
+    u32 size;
+    u32 position;
+
+    RawFile(const char* path) : handle(Obb_OpenFile(path)), size(0), position(0) {
+        if (handle) {
+            Obb_Seek(handle, 0, SEEK_END);
+            size = Obb_Tell(handle);
+            Obb_Seek(handle, 0, SEEK_SET);
+        }
+    }
+
+    ~RawFile() {
+        if (handle)
+            Obb_CloseFile(handle);
+    }
+
+    void Seek(u32 offset) {
+        if (handle) {
+            Obb_Seek(handle, offset, SEEK_SET);
+            position = offset;
+        }
+    }
+
+    void Read(void* buffer, u32 count) {
+        if (handle) {
+            Obb_Seek(handle, position, SEEK_SET);
+            Obb_Read(handle, buffer, 1, count);
+        }
+    }
 };
 
 /** One file in an archive. */

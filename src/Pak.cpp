@@ -27,13 +27,17 @@ int Pak::File::Seek(u32 offset, bool fromEnd) {
         return 0;
     if (inArchive) {
         if (fromEnd)
-            offset = end - offset - start;
-        position = offset;
+            position = end - offset - start;
+        else
+            position = offset;
         if (ownHandle)
-            return Obb_Seek(ownHandle, start + offset, fromEnd ? SEEK_END : SEEK_SET);
-        return archive->file->Seek(start + offset, false);
+            return Obb_Seek(ownHandle, start + position, fromEnd ? SEEK_END : SEEK_SET);
+        return archive->file->Seek(start + position, false);
     }
-    position = fromEnd ? end - offset - start : offset;
+    if (fromEnd == true)
+        position = end - offset - start;
+    else
+        position = offset;
     if (inMemory)
         return position;
     return Obb_Seek(handle, offset, fromEnd ? SEEK_END : SEEK_SET);
@@ -108,37 +112,22 @@ char* Pak::Archive::Load(const char* name, u32* outSize) const {
         u32 size = entries[index].size;
         u32 packedSize = entries[index].packedSize;
         u32 offset = entries[index].offset;
-        void* source = Obb_OpenFile(path);
-        u32 base = 0;
-        if (source) {
-            Obb_Seek(source, 0, SEEK_END);
-            Obb_Tell(source);
-            Obb_Seek(source, 0, SEEK_SET);
-            Obb_Seek(source, offset, SEEK_SET);
-            base = offset;
-        }
+        RawFile source(path);
+        source.Seek(offset);
         if (packedSize < size) {
             char* packed = new char[packedSize];
-            if (source) {
-                Obb_Seek(source, base, SEEK_SET);
-                Obb_Read(source, packed, 1, packedSize);
-            }
+            source.Read(packed, packedSize);
             Unscramble((u8*)packed, packedSize, offset);
             data = Inflate(packed, packedSize, size, true);
             delete[] packed;
         } else {
             data = new char[size + 1];
-            if (source) {
-                Obb_Seek(source, base, SEEK_SET);
-                Obb_Read(source, data, 1, size);
-            }
+            source.Read(data, size);
             Unscramble((u8*)data, size, offset);
             data[size] = 0;
         }
         if (outSize)
             *outSize = size;
-        if (source)
-            Obb_CloseFile(source);
     }
     return data;
 }
@@ -151,36 +140,21 @@ char* Pak::Archive::LoadRaw(const char* name, u32* outSize) const {
         u32 size = entries[index].size;
         u32 packedSize = entries[index].packedSize;
         u32 offset = entries[index].offset;
-        void* source = Obb_OpenFile(path);
-        u32 base = 0;
-        if (source) {
-            Obb_Seek(source, 0, SEEK_END);
-            Obb_Tell(source);
-            Obb_Seek(source, 0, SEEK_SET);
-            Obb_Seek(source, offset, SEEK_SET);
-            base = offset;
-        }
+        RawFile source(path);
+        source.Seek(offset);
         if (packedSize < size) {
             data = new char[packedSize];
-            if (source) {
-                Obb_Seek(source, base, SEEK_SET);
-                Obb_Read(source, data, 1, packedSize);
-            }
+            source.Read(data, packedSize);
             size = packedSize;
             Unscramble((u8*)data, size, offset);
         } else {
             data = new char[size + 1];
-            if (source) {
-                Obb_Seek(source, base, SEEK_SET);
-                Obb_Read(source, data, 1, size);
-            }
+            source.Read(data, size);
             Unscramble((u8*)data, size, offset);
             data[size] = 0;
         }
         if (outSize)
             *outSize = size;
-        if (source)
-            Obb_CloseFile(source);
     }
     return data;
 }
