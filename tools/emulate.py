@@ -467,12 +467,15 @@ class Own:
     """An address of one side's own data, compared by what lies there. The same number on both sides is also the same: then
     it was a made-up value that only looks like an address."""
 
-    def __init__(s, raw, what):
+    def __init__(s, raw, what, words=None):
         s.raw = raw
         s.what = what
+        s.words = words  # what looks like a text can be numbers
 
     def __eq__(s, o):
-        return isinstance(o, Own) and (s.raw == o.raw or s.what == o.what)
+        return isinstance(o, Own) and (
+            s.raw == o.raw or s.what == o.what or s.what[0] != o.what[0] and s.words == o.words
+        )
 
     def __ne__(s, o):
         return not s == o
@@ -650,8 +653,9 @@ class Side:
                 return ("func:" if s.osyms[v][1] else "data:") + s.osyms[v][0]
             c = s.cstr(v)
             if len(c) >= 1 and all(32 <= x < 127 or x in (10, 13) or x >= 0x80 for x in c):
-                return Own(v, ("str", c))
-            return Own(v, ("static", s.words(v, size or 4, depth)))
+                return Own(v, ("str", c), s.words(v, size or 4, depth))
+            w = s.words(v, size or 4, depth)
+            return Own(v, ("static", w), w)
         return v
 
     def words(s, p, size, depth=0):
