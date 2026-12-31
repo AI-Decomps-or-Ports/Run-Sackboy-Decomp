@@ -212,21 +212,21 @@ int GenericMesh::InitBinaryMesh(Pak::File* file, bool plainTexture, bool bumpMap
         blendMode = 2;
     if (textureIndices[2] == 255) {
         if (NameContains("_ref") && NameContains("_tex")) {
-            if (alwaysReflect) {
-                program = Shaders::GENERIC_VERTEX_TEX_REFLECT;
-            } else {
+            if (!alwaysReflect) {
                 program = Resource::GetDevice() < 10 ? Shaders::GENERIC_VERTEX_TEX : Shaders::GENERIC_VERTEX_TEX_REFLECT;
                 if (blendMode == 0)
                     blendMode = 2;
+            } else {
+                program = Shaders::GENERIC_VERTEX_TEX_REFLECT;
             }
         } else if (NameContains("_tex")) {
-            if (plainTexture) {
-                program = Shaders::GENERIC_VERTEX_TEX;
-                programShadow = Shaders::SHADOW_VERTEX_TEX_SIMPLE;
-            } else {
+            if (!plainTexture) {
                 program = Shaders::GENERIC_VERTEX_TEX_SIMPLE;
                 programBlend = Shaders::GENERIC_VERTEX_TEX_SIMPLE_BLEND_SHAPE;
                 programBlend2Way = Shaders::PROGRAM_11;
+                programShadow = Shaders::SHADOW_VERTEX_TEX_SIMPLE;
+            } else {
+                program = Shaders::GENERIC_VERTEX_TEX;
                 programShadow = Shaders::SHADOW_VERTEX_TEX_SIMPLE;
             }
         }
@@ -239,7 +239,18 @@ int GenericMesh::InitBinaryMesh(Pak::File* file, bool plainTexture, bool bumpMap
     }
 
     vertexFormat = header.vertexFormat;
-    if (vertexFormat == FORMAT_PNTC) {
+    if (vertexFormat == FORMAT_PLTC) {
+        bool hasBounds = frameBounds != NULL;
+        program = Shaders::GENERIC_VERTEX_TEX_SIMPLE_C;
+        programShadow = Shaders::SHADOW_VERTEX_TEX_SIMPLE_C;
+        if (hasBounds) {
+            programBlend = Shaders::GENERIC_VERTEX_TEX_SIMPLE_BLEND_SHAPE_CB;
+            programBlend2Way = Shaders::GENERIC_VERTEX_TEX_2WAY_BLEND_SHAPE_CB;
+        } else {
+            programBlend = Shaders::GENERIC_VERTEX_TEX_SIMPLE_BLEND_SHAPE_C;
+            programBlend2Way = Shaders::GENERIC_VERTEX_TEX_2WAY_BLEND_SHAPE_C;
+        }
+    } else if (vertexFormat == FORMAT_PNTC) {
         if (frameBounds) {
             programBlend = Shaders::GENERIC_VERTEX_TEX_SIMPLE_BLEND_SHAPE_REFLECT_CB;
             programBlend2Way = Shaders::GENERIC_VERTEX_TEX_2WAY_BLEND_SHAPE_REFLECT_CB;
@@ -247,38 +258,29 @@ int GenericMesh::InitBinaryMesh(Pak::File* file, bool plainTexture, bool bumpMap
             programBlend = Shaders::GENERIC_VERTEX_TEX_SIMPLE_BLEND_SHAPE_REFLECT_C;
             programBlend2Way = Shaders::GENERIC_VERTEX_TEX_2WAY_BLEND_SHAPE_REFLECT_C;
         }
-    } else if (vertexFormat == FORMAT_PLTC) {
-        program = Shaders::GENERIC_VERTEX_TEX_SIMPLE_C;
-        programShadow = Shaders::SHADOW_VERTEX_TEX_SIMPLE_C;
-        if (frameBounds) {
-            programBlend = Shaders::GENERIC_VERTEX_TEX_SIMPLE_BLEND_SHAPE_CB;
-            programBlend2Way = Shaders::GENERIC_VERTEX_TEX_2WAY_BLEND_SHAPE_CB;
-        } else {
-            programBlend = Shaders::GENERIC_VERTEX_TEX_SIMPLE_BLEND_SHAPE_C;
-            programBlend2Way = Shaders::GENERIC_VERTEX_TEX_2WAY_BLEND_SHAPE_C;
-        }
     }
 
+    VertexBuffer* buffer = vertices;
     if (vertexFormat == FORMAT_PN) {
-        SetVertexFormat<GenericVertexPN>(vertices);
+        SetVertexFormat<GenericVertexPN>(buffer);
         InitMeshBindings<GenericVertexPN>();
     }
     if (vertexFormat == FORMAT_PNT) {
-        SetVertexFormat<GenericVertexPNT>(vertices);
+        SetVertexFormat<GenericVertexPNT>(buffer);
         InitMeshBindings<GenericVertexPNT>();
     }
     if (vertexFormat == FORMAT_PLT) {
-        SetVertexFormat<GenericVertexPLT>(vertices);
+        SetVertexFormat<GenericVertexPLT>(buffer);
         InitMeshBindings<GenericVertexPLT>();
         InitMeshBindingsBlend2Way<GenericVertexBlendPLT, GenericVertex2PLT, GenericVertexBlend2PLT>();
     }
     if (vertexFormat == FORMAT_PLTC) {
-        SetVertexFormat<GenericVertexPLTC>(vertices);
+        SetVertexFormat<GenericVertexPLTC>(buffer);
         InitMeshBindings<GenericVertexPLTC>();
         InitMeshBindingsBlend2Way<GenericVertexBlendPLTC, GenericVertex2PLTC, GenericVertexBlend2PLTC>();
     }
     if (vertexFormat == FORMAT_PNTC) {
-        SetVertexFormat<GenericVertexPNTC>(vertices);
+        SetVertexFormat<GenericVertexPNTC>(buffer);
         InitMeshBindings<GenericVertexPNTC>();
         InitMeshBindingsBlend2Way<GenericVertexBlendPNTC, GenericVertex2PNTC, GenericVertexBlend2PNTC>();
     }
