@@ -82,11 +82,8 @@ extern int g_loadTip;
 Matrix44 g_view, g_clipviewproj;
 Vectormath::Aos::Matrix4 g_viewproj, g_proj, g_projectviewproj;
 
-/* The group of special stickers that the player last found one of, and the one last finished. */
-static int s_latestGroupCollected;
-static int s_latestGroupCompleted;
-static float s_saveIconTime;   /**< seconds left */
-static int s_loadingFrame;
+/* In the original these were static variables of this file; they stand together with the colours of the pages. */
+using Menu::g_menuColours;
 
 static inline float LimitToOne(float x) { return x > 1.0f ? 1.0f : x; }
 bool GetPerformanceWarning() { return g_bPerformanceWarning; }
@@ -915,10 +912,10 @@ void SetCostumeBragStatus(int costume) {
     g_playerState.SaveState();
 }
 
-void SetLatestSpecialStickerGroupCollected(int group) { s_latestGroupCollected = group; }
-int GetLatestSpecialStickerGroupCollected() { return s_latestGroupCollected; }
-void SetLatestSpecialStickerGroupCompleted(int group) { s_latestGroupCompleted = group; }
-int GetLatestSpecialStickerGroupCompleted() { return s_latestGroupCompleted; }
+void SetLatestSpecialStickerGroupCollected(int group) { g_menuColours.latestGroupCollected = group; }
+int GetLatestSpecialStickerGroupCollected() { return g_menuColours.latestGroupCollected; }
+void SetLatestSpecialStickerGroupCompleted(int group) { g_menuColours.latestGroupCompleted = group; }
+int GetLatestSpecialStickerGroupCompleted() { return g_menuColours.latestGroupCompleted; }
 
 void SetFacebookLeaderboardsNeedUpdating() {
     if (g_pCurrentScreen && g_pCurrentScreen == g_pGame && g_pGame->world)
@@ -972,30 +969,6 @@ void SetDefaultLights() {
     g_paramTable.Set(ParamTable::kReflectAlpha, &g_reflectAlpha);
 }
 
-/** For surfaces that bend the picture behind them: that picture, and how far it moves. */
-void SetReflectParams() {
-    ParamTable* parameters = Shaders::GetProgram(Shaders::PREFAB_VERTEX_SIMPLE)->paramTable;
-    static FVec4 s_recipScreen;
-    Texture* texture;
-    float width, height, aspect, amount;
-    if (GetEnableOffscreenRender()) {
-        texture = g_pFrameBuffer;
-        width = texture->width;
-        height = texture->height;
-        aspect = width / height;
-        amount = 0.01f;
-    } else {
-        texture = g_pRefractTex;
-        width = GetLogicalWidth();
-        height = GetLogicalHeight();
-        aspect = width / height;
-        amount = 0.1f;
-    }
-    s_recipScreen = FVec4(1.0f / width, 1.0f / height, aspect * amount, amount);
-    parameters->Set(ParamTable::kRecipScreen, &s_recipScreen);
-    parameters->Set(ParamTable::kTex1, texture);
-}
-
 float GetFrameDeltaTime() { return g_frameDeltaTime; }
 void SetRender2d(bool render2d) { g_bRender2d = render2d; }
 
@@ -1010,13 +983,13 @@ void ResizeBuffers(int width, int height) {
 /** The turning picture on the loading screen: 32 images in a texture, two frames each. */
 void RenderLoadingTexture(FVec2 position, float size) {
     if (g_pLoadingTex) {
-        int frame = s_loadingFrame;
+        int frame = g_menuColours.loadingFrame;
         g_pPrimBuffer->SetTexture(g_pLoadingTex);
         float u = ((frame >> 1) & 3) * 0.25f;
         float v = ((frame >> 4) & 7) * 0.125f;
         g_pPrimBuffer->AddQuadClipFast(FVec2(position.x - size, position.y - size), FVec2(position.x + size, position.y + size),
                                        FVec2(u, v), FVec2(u + 0.25f, v + 0.125f), 0xffffffff, 0xffffffff, 0xffffffff, 0xffffffff);
-        s_loadingFrame++;
+        g_menuColours.loadingFrame++;
     }
 }
 
@@ -1024,11 +997,11 @@ void RenderLoadingTexture(FVec2 position, float size) {
 void RenderSaveIcon() {}
 
 /** ORIGINAL BEHAVIOR: the time is counted, but RenderSaveIcon does nothing, so the icon is never seen. */
-void EnableSaveIcon() { s_saveIconTime = 2.0f; }
+void EnableSaveIcon() { g_menuColours.saveIconTime = 2.0f; }
 
 void UpdateSaveIcon() {
-    if (s_saveIconTime > 0.0f)
-        s_saveIconTime -= 1.0f / 60.0f;
+    if (g_menuColours.saveIconTime > 0.0f)
+        g_menuColours.saveIconTime -= 1.0f / 60.0f;
 }
 
 /** The movement of the finger that moved most. */
@@ -1222,79 +1195,6 @@ bool Unproject(const FVec3& screenPosition, FVec3& outPoint) {
     return true;
 }
 
-/** Sets where the next model is, for all shaders: its matrix, and the light and the eye as they are for the model. */
-void SetModelMatrix(const Matrix44& matrix, float scale) {
-    using namespace Vectormath::Aos;
-    static Matrix4 s_world;
-    static Matrix4 s_scaledWorld;
-    static Matrix4 s_inverseWorld;
-    static Matrix4 s_shadow;
-    static Vector4 s_lightDir(0.0f, 0.0f, 0.0f, 0.0f);
-    static Vector4 s_extrudeDir(0.0f, 0.0f, 0.0f, 0.0f);
-    static Vector4 s_eyePos(0.0f, 0.0f, 0.0f, 0.0f);
-    static Vector4 s_eyeDir(0.0f, 0.0f, 0.0f, 0.0f);
-    s_world = Matrix4(matrix);
-    s_inverseWorld = OrthoInverse(s_world);
-    if (scale != 1.0f)
-        s_scaledWorld = Matrix4::Scale(scale) * s_world;
-    else
-        s_scaledWorld = s_world;
-    if (g_bShadowPass) {
-        g_worldviewproj = s_scaledWorld * g_lightViewProj;
-    } else {
-        g_worldviewproj = s_scaledWorld * g_viewproj;
-        s_shadow = s_scaledWorld * g_shadowViewProj;
-    }
-    s_lightDir = TransformDirection(s_inverseWorld, g_lightdir);
-    s_extrudeDir = s_lightDir * -10.0f;
-    s_eyePos = TransformPoint(s_inverseWorld, g_eyePos) * (1.0f / scale);
-    /* ORIGINAL BEHAVIOR: turns and moves the direction as if it were a point. */
-    s_eyeDir = TransformPoint(s_inverseWorld, g_eyeDir);
-    g_paramTable.Set(ParamTable::kWorld, &s_world);
-    g_paramTable.Set(ParamTable::kWorldViewProj, &g_worldviewproj);
-    g_paramTable.Set(ParamTable::kShadowViewProj, &s_shadow);
-    g_paramTable.Set(ParamTable::kShadowMap, g_pShadowBuffer);
-    g_paramTable.Set(ParamTable::kEyePos, &s_eyePos);
-    g_paramTable.Set(ParamTable::kEyeDir, &s_eyeDir);
-    g_paramTable.Set(ParamTable::kLightDir, &s_lightDir);
-    g_paramTable.Set(ParamTable::kExtrudeDir, &s_extrudeDir);
-}
-
-/** The same with a camera of its own. ORIGINAL BEHAVIOR: here the shaders get the matrix with the scale, and no direction of
- *  the eye. */
-void SetModelMatrix(const Matrix44& matrix, const Matrix44& view, const Matrix44& projection, float scale) {
-    using namespace Vectormath::Aos;
-    static Matrix4 s_world;
-    static Matrix4 s_inverseWorld;
-    static Matrix4 s_shadow;
-    static Matrix4 s_viewProj;
-    static Vector4 s_lightDir(0.0f, 0.0f, 0.0f, 0.0f);
-    static Vector4 s_extrudeDir(0.0f, 0.0f, 0.0f, 0.0f);
-    static Vector4 s_eyePos(0.0f, 0.0f, 0.0f, 0.0f);
-    s_viewProj = Matrix4(view * projection);
-    s_world = Matrix4(matrix);
-    s_inverseWorld = OrthoInverse(s_world);
-    if (scale != 1.0f)
-        s_world = Matrix4::Scale(scale) * s_world;
-    if (g_bShadowPass) {
-        g_worldviewproj = s_world * g_lightViewProj;
-    } else {
-        g_worldviewproj = s_world * s_viewProj;
-        s_shadow = s_world * g_shadowViewProj;
-    }
-    s_lightDir = TransformDirection(s_inverseWorld, g_lightdir);
-    s_extrudeDir = s_lightDir * -10.0f;
-    s_eyePos = TransformPoint(s_inverseWorld, g_eyePos) * (1.0f / scale);
-    g_paramTable.Set(ParamTable::kWorld, &s_world);
-    g_paramTable.Set(ParamTable::kViewProj, &s_viewProj);
-    g_paramTable.Set(ParamTable::kWorldViewProj, &g_worldviewproj);
-    g_paramTable.Set(ParamTable::kShadowViewProj, &s_shadow);
-    g_paramTable.Set(ParamTable::kShadowMap, g_pShadowBuffer);
-    g_paramTable.Set(ParamTable::kEyePos, &s_eyePos);
-    g_paramTable.Set(ParamTable::kLightDir, &s_lightDir);
-    g_paramTable.Set(ParamTable::kExtrudeDir, &s_extrudeDir);
-}
-
 /** A small model that shows where a point is. */
 void DrawDebugLocator(const FVec3& position) {
     SetModelMatrix(Matrix44::Translation(position), 0.05f);
@@ -1337,7 +1237,7 @@ void FormatKNumberString(int number, char* outText) {
 
 /** Asks whether the player wants to buy the smallest pack of bubbles that is enough. */
 const char* GetCantAffordNeedBubblesString(u32 needed, const char*& outProduct, int& outBubbles) {
-    static char s_text[0x100];
+    char* text = g_menuColours.cantAffordText;
     static const u32 packValues[] = {10000, 30000, 50000, 100000, 250000, 500000};
     char neededText[16];
     FormatKNumberString(needed, neededText);
@@ -1364,16 +1264,16 @@ const char* GetCantAffordNeedBubblesString(u32 needed, const char*& outProduct, 
         char packText[16];
         FormatKNumberString(outBubbles, packText);
         if (needed == 1)
-            sprintf(s_text, GetLoc(127, Resource::GetLocale()), packText, price);
+            sprintf(text, GetLoc(127, Resource::GetLocale()), packText, price);
         else
-            sprintf(s_text, GetLoc(126, Resource::GetLocale()), neededText, packText, price);
+            sprintf(text, GetLoc(126, Resource::GetLocale()), neededText, packText, price);
     } else {
         if (needed == 1)
-            strcpy(s_text, GetLoc(129, Resource::GetLocale()));
+            strcpy(text, GetLoc(129, Resource::GetLocale()));
         else
-            sprintf(s_text, GetLoc(128, Resource::GetLocale()), neededText);
+            sprintf(text, GetLoc(128, Resource::GetLocale()), neededText);
     }
-    return s_text;
+    return text;
 }
 
 /** The messages that the device shows some days after the last run. */

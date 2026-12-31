@@ -39,13 +39,14 @@ inline int GetCostumeMultiplier() {
 
 namespace Menu {
 
-/** Colours (ABGR) and other values that the pages use. In the original these are separate static variables of AppMain.cpp,
+/** Colours (ABGR) and other values that the pages and AppMain.cpp use. In the original these are separate static variables of AppMain.cpp,
     filled at start-up, which the compiler put into one block; the names are not in the library. */
 struct MenuColours {
     u32 values[19];              /* 0x0, see MenuColour */
     int latestGroupCollected;    /* 0x4c: group of the special sticker that was found last */
     int latestGroupCompleted;    /* 0x50 */
-    u32 values54[17];            /* 0x54 */
+    u32 values54[16];            /* 0x54 */
+    float saveIconTime;          /* 0x94: seconds that the picture for saving still shows */
     int loadingFrame;            /* 0x98, of the spinning loading picture */
     FVec4 tether;                /* 0x9c */
     UNKNOWN(0xac, 0xbc);
