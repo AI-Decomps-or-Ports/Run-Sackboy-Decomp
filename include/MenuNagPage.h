@@ -3,12 +3,6 @@
 #include "MenuOptionsPage.h"
 #include "MenuPurchase.h"
 
-/** The costumes in the order in which the player is told about them. */
-inline int GetCostumeByUnlockOrder(int index) {
-    static int order[COSTUME_COUNT] = {10, 0, 6, 4, 2, 3, 1, 11, 8, 12, 7, 5, 9};
-    return order[index];
-}
-
 namespace Menu {
 
 /** What the box is about; most are named after their picture (see kNagTextures). */

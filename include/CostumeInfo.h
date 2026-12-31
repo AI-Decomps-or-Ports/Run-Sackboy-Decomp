@@ -43,3 +43,15 @@ struct CostumeBoostInfo {
 };
 
 CostumeBoostInfo* GetCostumeInfo(Costume costume);
+
+/** Text number of a costume's name. */
+inline int GetCostumeName(Costume costume) {
+    static int name[COSTUME_COUNT] = {253, 254, 255, 256, 257, 258, 259, 260, 261, 540, 612, 634, 671};
+    return name[costume];
+}
+
+/** The costumes in the order in which the player is told about them. */
+inline int GetCostumeByUnlockOrder(int index) {
+    static int order[COSTUME_COUNT] = {10, 0, 6, 4, 2, 3, 1, 11, 8, 12, 7, 5, 9};
+    return order[index];
+}

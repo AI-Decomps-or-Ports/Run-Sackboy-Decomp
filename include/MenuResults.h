@@ -92,6 +92,21 @@ struct Results : Page {
         canPublish = Resource::FacebookHasPublishPermissions();
         stash.extraMultiplier = canPublish ? 5 : 0;
     }
+    void HideBrag() {
+        bragButton->SetVisible(false);
+        bragText->SetVisible(false);
+        bragImage->SetVisible(false);
+    }
+    /** For a pack of bubbles, because there were too few for skipping a mission. */
+    void StartPurchase() {
+        purchase.bubbles = missions.productBubbles;
+        purchase.oldHearts = 0;
+        purchase.hearts = 0;
+        purchase.specialImage = 0xffff;
+        purchase.special = -1;
+        purchase.productId = missions.productId;
+        PushPage(&purchase, 0, true);
+    }
     void UpdateBragText() {
         if (canPublish == true)
             bragText->SetText(0xce);

@@ -154,6 +154,29 @@ struct PlayerState {
         int word = set >> 3;
         return ((stickers[word] >> ((set - (word << 3)) * 4)) & 0xf) == 0xf;
     }
+    /** Whether there is a whole set whose prize was not taken from the sticker book yet. The bits for that follow the stickers. */
+    bool HasStickerSetToTake() const {
+        for (u32 set = 0; set < 16; set++) {
+            u32 count = 0;
+            for (; count < 4; count++)
+                if (!HasSticker(set * 4 + count))
+                    break;
+            if (count == 4 && !(stickers[16 + (set >> 5)] & (1 << (set - ((set >> 5) << 5)))))
+                return true;
+        }
+        return false;
+    }
+    bool HasAnySpecialStickerSet() const {
+        for (u32 set = 0; set <= 3; set++) {
+            u32 count = 0;
+            for (; count < 4; count++)
+                if (!HasSpecialSticker(set * 4 + count))
+                    break;
+            if (count == 4)
+                return true;
+        }
+        return false;
+    }
     u32 GetSpecialStickerSet(int set) const {
         int word = set >> 3;
         return (specialStickers[word] >> ((set - (word << 3)) * 4)) & 0xf;
