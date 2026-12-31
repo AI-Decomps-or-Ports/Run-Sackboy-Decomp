@@ -119,4 +119,5 @@ void OnTouchBegan(u32 touch, float x, float y, bool rear);
 void OnTouchMoved(u32 touch, float x, float y);
 void OnTouchEnded(u32 touch, float x, float y);
 void ResetTouches();
+u64 GetTime();
 }

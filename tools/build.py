@@ -27,7 +27,10 @@ def compile_one(src):
 
 def build(sources=None):
     os.makedirs("build", exist_ok=True)
-    sources = sources or sorted(glob.glob("src/*.cpp"))
+    if not sources:
+        sources = sorted(glob.glob("src/*.cpp"))
+        for old in glob.glob("build/*.o"):                   # no leftovers of removed source files
+            os.remove(old)
     with ThreadPoolExecutor() as pool:
         bad = [x for x in pool.map(compile_one, sources) if x[1]]
     for src, err in bad:

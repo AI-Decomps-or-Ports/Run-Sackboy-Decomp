@@ -11,7 +11,7 @@ void MissionState::ResetInOneGame() {
             if (!slots[i].done[part]) {
                 for (int k = 0; k < 3; k++) {
                     slots[i].done[k] = false;
-                    slots[i].progress[k] = 0;
+                    slots[i].progress[k].i = 0;
                 }
                 break;
             }

@@ -1,9 +1,12 @@
 #pragma once
+#include <math.h>
+
 
 typedef unsigned char u8;
 typedef unsigned short u16;
 typedef unsigned int u32;
 
+struct FVec1 { float x; };
 struct FVec2 {
     float x, y;
     FVec2() : x(0.0f), y(0.0f) {}
@@ -27,9 +30,44 @@ inline FVec3 operator-(const FVec3& a, const FVec3& b) { return FVec3(a.x - b.x,
 inline FVec3 operator*(const FVec3& a, float b) { return FVec3(a.x * b, a.y * b, a.z * b); }
 inline FVec3 Lerp(const FVec3& a, const FVec3& b, float part) { return a + (b - a) * part; }
 inline float Lerp(float a, float b, float part) { return a + (b - a) * part; }
-inline float Max(float a, float b) { return a > b ? a : b; }
+inline float Max(float a, float b) {
+    if (b <= a)
+        return a;
+    return b;
+}
 inline float Min(float a, float b) { return a < b ? a : b; }
-struct Matrix44 { float m[4][4]; };
+/** Four 0..255 numbers that stand for 0..1. */
+struct UBNVec4 {
+    union {
+        struct { u8 x, y, z, w; };
+        u8 m[4];
+    };
+    UBNVec4() : x(0), y(0), z(0), w(0) {}
+    /** The lowest byte is the first component (red). */
+    void Set(u32 colour) {
+        m[0] = colour;
+        m[1] = colour >> 8;
+        m[2] = colour >> 16;
+        m[3] = colour >> 24;
+    }
+};
+inline FVec2 Rotate(const FVec2& v, float angle) {
+    float s = sinf(angle);
+    float c = cosf(angle);
+    return FVec2(v.x * c - v.y * s, v.x * s + v.y * c);
+}
+struct Matrix44 {
+    float m[4][4];
+
+    static Matrix44 Translation(const FVec3& position) {
+        Matrix44 r;
+        r.m[0][0] = 1.0f; r.m[0][1] = 0.0f; r.m[0][2] = 0.0f; r.m[0][3] = 0.0f;
+        r.m[1][0] = 0.0f; r.m[1][1] = 1.0f; r.m[1][2] = 0.0f; r.m[1][3] = 0.0f;
+        r.m[2][0] = 0.0f; r.m[2][1] = 0.0f; r.m[2][2] = 1.0f; r.m[2][3] = 0.0f;
+        r.m[3][0] = position.x; r.m[3][1] = position.y; r.m[3][2] = position.z; r.m[3][3] = 1.0f;
+        return r;
+    }
+};
 
 /** Bytes of a class that no matched function has explained yet. */
 #define UNKNOWN(from, to) char unknown_##from[to - from]

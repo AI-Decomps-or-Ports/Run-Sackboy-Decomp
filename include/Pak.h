@@ -152,6 +152,18 @@ public:
     }
     File() : handle(0), ownHandle(0), unknownC(false), inArchive(false), inMemory(false), ownsMemory(false),
              position(0), start(0), end(0) {}
+    /** Reads from memory, which stays the caller's. */
+    File(char* memory, u32 size) {
+        ownHandle = 0;
+        ownsMemory = false;
+        inMemory = true;
+        inArchive = false;
+        data = memory;
+        unknownC = true;
+        position = 0;
+        start = 0;
+        end = size;
+    }
     virtual ~File() { Close(); }
     virtual EMIT bool IsValid() { return handle != 0; }
 

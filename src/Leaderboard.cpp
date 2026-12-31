@@ -160,9 +160,9 @@ void Leaderboard::updateOnlineLeaderboard() {
             friends[i].type = 1;
             if (i == Resource::FacebookGetMyLeaderboardPosition()) {
                 friends[i].isMe = true;
-                if ((u32)AppMain::GetPlayerState()->unknown288 > friends[i].score) {
-                    friends[i].score = AppMain::GetPlayerState()->unknown288;
-                    postFacebookScore(AppMain::GetPlayerState()->unknown288);
+                if ((u32)AppMain::GetPlayerState()->bestStats[24].i > friends[i].score) {
+                    friends[i].score = AppMain::GetPlayerState()->bestStats[24].i;
+                    postFacebookScore(AppMain::GetPlayerState()->bestStats[24].i);
                 }
                 myPosition = i;
                 myScore = friends[i].score;
@@ -186,8 +186,8 @@ void Leaderboard::combineLeaderboards() {
         if (entries[i].isMe) {
             foundMe = true;
             myPosition = i;
-            if (entries[i].score < (u32)AppMain::GetPlayerState()->statBC)
-                entries[i].score = AppMain::GetPlayerState()->statBC;
+            if (entries[i].score < (u32)AppMain::GetPlayerState()->stats[24])
+                entries[i].score = AppMain::GetPlayerState()->stats[24];
             myScore = entries[i].score;
         }
     }
@@ -200,7 +200,7 @@ void Leaderboard::combineLeaderboards() {
     if (!foundMe) {
         int me = friendCount + onlineCount + 8;
         strcpy(entries[me].name, "Me");
-        entries[me].score = AppMain::GetPlayerState()->statBC;
+        entries[me].score = AppMain::GetPlayerState()->stats[24];
         myScore = entries[me].score;
         myPosition = me;
         entries[me].picture = 0;
