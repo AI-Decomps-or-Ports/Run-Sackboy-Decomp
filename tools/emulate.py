@@ -8,8 +8,10 @@ often numbers that the function compares with, so that many branches are taken.
 --set 26dc=0,1a0=1|2.5|x : values of fields of `this` by hex offset, one of them per run (x: made up). `e0a=b1` sets one byte,
   `7c=h-1` two bytes. `dd4>90=0.0` goes through a pointer, `AppMain::GetGame>28=b0` starts from what a function returns.
   `arg3=0.0|x` is the fourth word of the arguments (`this` is the first), `@a300004=1` an address.
-  `World::CollideVertical()=1.0|x` is what a function returns, `World::CollideVertical#4=0|43` what it writes to its argument 4.
+  `World::CollideVertical()=1.0|x` is what a function returns, `World::CollideVertical#4=0|43` what it writes to its argument 4,
+  and `#4+8` 8 bytes behind that; VCALL#1+8 does it for calls through a table of virtual functions.
 --one SEED --all: one run with every call printed. --havoc 15: calls change 15% of the memory. --limit: basic blocks per run.
+--strings runs the functions of std::string for real, --through REGEX others.
 --cover FILE adds up the code seen by several tests. --replay FILE.pkl runs the failures of the last test again, --nth one of them,
 --watch 1234,5678 prints every write to these addresses."""
 
@@ -20,7 +22,7 @@ from unicorn import *
 from unicorn.arm_const import *
 from capstone import *
 from capstone.arm import *
-from elf import Retail, demangle
+from elf import Retail, demangle, UNNAMED
 from verify import Obj
 
 BASE = 0x90000000
@@ -51,7 +53,9 @@ SPACES = {"AppMain", "Resource", "Hud", "AudioFX", "Pak", "VeryRandom", "Shaders
 for f in glob.glob("include/*.h") + glob.glob("src/*.cpp"):
     t = open(f).read()
     t = re.sub(r"//[^\n]*|/\*.*?\*/", "", t, flags=re.S)
+    scopes = []
     for m in re.finditer(r"^(?:struct|class|namespace)\s+(\w+)[^;{]*\{", t, re.M):
+        scopes.append((m.start(), m[1]))
         if not m[0].startswith("namespace"):
             CLASSES.add(m[1])
     for m in re.finditer(
@@ -67,7 +71,16 @@ for f in glob.glob("include/*.h") + glob.glob("src/*.cpp"):
         if not (ty == "const"):
             RET.setdefault(short, set()).add(r)
         if "static" in q:
-            STATIC.add(short)
+            STATIC.add(
+                (
+                    (
+                        name.split("::")[-2]
+                        if "::" in name
+                        else next((c for a, c in reversed(scopes) if a < m.start()), "")
+                    ),
+                    short,
+                )
+            )
 SRET = {"FVec2": 2, "FVec3": 3, "FVec4": 4, "Matrix44": 16, "Matrix4": 16, "AABB": 6}
 
 
@@ -125,7 +138,11 @@ def params(d):
 
 def ismethod(d):
     q = d.split("(")[0].split("::")
-    return len(q) > 1 and q[-2].split("<")[0] in (CLASSES - SPACES) | {"basic_string", "string"} and q[-1] not in STATIC
+    return (
+        len(q) > 1
+        and q[-2].split("<")[0] in (CLASSES - SPACES) | {"basic_string", "string"}
+        and (q[-2].split("<")[0], q[-1]) not in STATIC
+    )
 
 
 POINTEE = {
@@ -357,6 +374,9 @@ for s in _dyn.iter_symbols():
         SYMV[s.name] = s["st_value"]
     if s["st_value"] >= BSS["sh_addr"] and s["st_info"]["type"] == "STT_OBJECT":
         NAMED.append((s["st_value"], s["st_value"] + max(4, s["st_size"])))
+for _a, _n in UNNAMED.items():  # the original's empty string has no name of its own
+    if _a >= BSS["sh_addr"]:
+        SYMV.setdefault(_n, _a)
 NAMED.sort()
 import bisect
 
@@ -405,6 +425,23 @@ def stub(n):
 
 IMAGE = image()
 ITOP = BASE + len(IMAGE)
+
+
+class Own:
+    """An address of one side's own data, compared by what lies there. The same number on both sides is also the same: then
+    it was a made-up value that only looks like an address."""
+
+    def __init__(s, raw, what):
+        s.raw = raw
+        s.what = what
+
+    def __eq__(s, o):
+        return isinstance(o, Own) and (s.raw == o.raw or s.what == o.what)
+
+    def __ne__(s, o):
+        return not s == o
+
+    __hash__ = None
 
 
 class Side:
@@ -574,8 +611,8 @@ class Side:
                 return ("func:" if s.osyms[v][1] else "data:") + s.osyms[v][0]
             c = s.cstr(v)
             if len(c) >= 1 and all(32 <= x < 127 or x in (10, 13) or x >= 0x80 for x in c):
-                return ("str", c)
-            return ("static", s.words(v, size or 4, depth))
+                return Own(v, ("str", c))
+            return Own(v, ("static", s.words(v, size or 4, depth)))
         return v
 
     def words(s, p, size, depth=0):
@@ -743,7 +780,7 @@ class Side:
                 v = [v[0] & 0xFFFF]
             if ptr and t2 == "char" and "const" in nm:
                 c = s.canon(v[0])
-                shown.append(("str", s.cstr(v[0])) if (isinstance(c, (str, tuple))) else c)
+                shown.append(("str", s.cstr(v[0])) if (isinstance(c, (str, tuple, Own))) else c)
                 continue
             shown.append(tuple(s.canon(x, z) for x in v))
         if va:
@@ -760,7 +797,7 @@ class Side:
                     wi += 2
                 elif sp == b"s":
                     c = s.canon(g(wi))
-                    shown.append(("str", s.cstr(g(wi))) if isinstance(c, (str, tuple)) else c)
+                    shown.append(("str", s.cstr(g(wi))) if isinstance(c, (str, tuple, Own)) else c)
                     wi += 1
                 else:
                     shown.append(g(wi))
@@ -770,6 +807,15 @@ class Side:
         for ni, (nm, v) in enumerate(zip(names, A)):
             t = nm.strip()
             if SETS and not nm.startswith("SRET"):
+                for path, _ in SETS:
+                    if path.startswith("%s#%d+" % (base, ni)):
+                        q = wanted(s.w, path, n)
+                        a = (v[0] + int(path.split("+")[1], 16)) & 0xFFFFFFFF
+                        if q is not None:
+                            s.touch(a, 4)
+                            s.mat(a, 4, None)
+                            u.mem_write(a, struct.pack("<I", q))
+                            s.mark(a, 4)
                 q = wanted(s.w, "%s#%d" % (base, ni), n)
                 if q is not None:
                     s.touch(v[0], 4)
@@ -924,6 +970,11 @@ class Side:
             lr = u.reg_read(UC_ARM_REG_LR)
             u.reg_write(UC_ARM_REG_CPSR, u.reg_read(UC_ARM_REG_CPSR) & ~0x20)
             nm = s.nameof(a)
+            if STRINGS and nm in UNNAMED_AT:
+                # the library's own std::string, which lies in one piece of code without names
+                pc = UNNAMED_AT[nm] + BASE
+                s.extra.append((0x1DCF00 + BASE, 0x1DEFAC + BASE))
+                continue
             if nm in THROUGH and nm in SYMV:
                 pc = SYMV[nm] + BASE
                 s.extra.append((pc, pc + retail.funcs[nm][1]))
@@ -932,7 +983,26 @@ class Side:
                 s.call(nm)
             else:
                 s.nc["v"] = s.nc.get("v", 0) + 1
-                s.log.append(("VCALL", hex(a), s.canon(u.reg_read(UC_ARM_REG_R0), 16), s.flush()))
+                # how many arguments it has is not known, so a register that holds something left over can be a false alarm
+                va = [u.reg_read(RB["r%d" % r]) for r in range(4)]
+                s.log.append(
+                    (
+                        "VCALL",
+                        hex(a),
+                        s.canon(va[0], 16),
+                        tuple("left over" if x >> 16 == 0xDEAD else s.canon(x, 4) for x in va[1:]),
+                        s.flush(),
+                    )
+                )
+                for path, _ in SETS:
+                    m = re.match(r"VCALL#(\d)\+(\w+)$", path)
+                    q = wanted(s.w, path, s.nc["v"]) if m else None
+                    if q is not None:
+                        x = (va[int(m[1])] + int(m[2], 16)) & 0xFFFFFFFF
+                        s.touch(x, 4)
+                        s.mat(x, 4, None)
+                        u.mem_write(x, struct.pack("<I", q))
+                        s.mark(x, 4)
                 u.reg_write(UC_ARM_REG_R0, s.w.get(H("v", a, s.nc["v"]), "int"))
                 for r in (1, 2, 3):
                     u.reg_write(RB["r%d" % r], 0xDEAD0000 + r)
@@ -971,6 +1041,8 @@ CLIB = {
     "operator delete[]": (["int"], "void"),
 }
 THROUGH = set()
+STRINGS = False
+UNNAMED_AT = {n: a for a, n in UNNAMED.items()}
 TA = False
 ONE = None
 COVER = None
@@ -992,7 +1064,9 @@ class RetailSide(Side):
         s.osyms = {}
 
     def inside(s, x):
-        return s.a <= x < s.z or any(a <= x < b for a, b in s.extra)
+        return s.a <= x < s.z or (
+            any(a <= x < b for a, b in s.extra) and not (BASE <= x < ITOP and STRINGS and (x - BASE in retail.names))
+        )
 
     def nameof(s, x):
         if BASE <= x < ITOP:
@@ -1088,7 +1162,14 @@ class OurSide(Side):
         s.u.mem_write(GOT, im.gotb)
 
     def inside(s, x):
-        return s.a <= x < s.z or any(a <= x < b for a, b in s.im.localtext) or any(a <= x < b for a, b in s.extra)
+        return (
+            s.a <= x < s.z
+            or any(a <= x < b for a, b in s.im.localtext)
+            or (
+                any(a <= x < b for a, b in s.extra)
+                and not (BASE <= x < ITOP and STRINGS and (x - BASE in retail.names))
+            )
+        )
 
     def nameof(s, x):
         if STUB <= x < STUB + 16 * len(STUBS):
@@ -1139,6 +1220,8 @@ def _dis(md, a, z):
 
 
 def show(x):
+    if isinstance(x, Own):
+        return show(x.what)
     if isinstance(x, int):
         f = i2f(x)
         return "%x" % x + ("(%.6g)" % f if 1e-6 < abs(f) < 1e8 else "")
@@ -1383,6 +1466,7 @@ if __name__ == "__main__":
     ap.add_argument("--one", type=int)
     ap.add_argument("--replay")
     ap.add_argument("--cover")
+    ap.add_argument("--strings", action="store_true")
     ap.add_argument("--watch", default="")
     ap.add_argument("--nth", type=int)
     ap.add_argument("--limit", type=int, default=4000)
@@ -1394,6 +1478,7 @@ if __name__ == "__main__":
     TA = o.all
     ONE = o.one
     COVER = o.cover
+    STRINGS = o.strings
     WATCH = [int(x, 16) for x in o.watch.split(",") if x]
     REPLAY = __import__("pickle").load(open(o.replay, "rb")) if o.replay else None
     REPLAY = REPLAY[o.nth : o.nth + 1] if o.nth is not None else REPLAY
