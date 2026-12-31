@@ -86,12 +86,12 @@ Texture* Prefab::GetElectricTextureUV() {
     return texture->IsLoaded() ? texture : 0;
 }
 
-/** Reads a prop from a prefab file. Always returns false. */
-bool Prop::InitState(Pak::File* file, PrefabPropBehaviourData* behaviours, PrefabPropActivateData* activates, Prefab* owner) {
+/** Reads a prop from a prefab file. */
+void Prop::InitState(Pak::File* file, PrefabPropBehaviourData* behaviours, PrefabPropActivateData* activates, Prefab* owner) {
     memset(this, 0, sizeof(Prop));
     file->Read(this, 40);
     prefab = owner;
-    position = basePosition;
+    position = FVec3(basePosition.x, basePosition.y, basePosition.z);
     rotation = baseRotation;
     phase = 0.0f;
     unknown68 = 0.0f;
@@ -124,7 +124,6 @@ bool Prop::InitState(Pak::File* file, PrefabPropBehaviourData* behaviours, Prefa
     radius = scale * unknown18 * 0.05f;
     unknown64 = 1.0f;
     sound = 0;
-    return false;
 }
 
 /** Which of the 32 steps of the wave a place has. */
@@ -137,7 +136,10 @@ int Prop::PosToRippleIndex(float x, float y) {
 
 /** Moves the wave on. */
 void Prefab::UpdatePropRipple() {
-    g_propRippleAt = g_propRippleAt < 31 ? g_propRippleAt + 1 : 0;
+    int step = g_propRippleAt + 1;
+    if (step > 31)
+        step = 0;
+    g_propRippleAt = step;
     float part = (float)g_propRippleAt * (1.0f / 31.0f);
     for (int i = 0; i < 32; i++) {
         g_propRipple[i] = sinf(part * 3.14159f * 2.0f);
@@ -156,8 +158,12 @@ void Prefab::ResetProps() {
         props[i].unknown68 = 0.0f;
         props[i].phase = 0.0f;
         props[i].unknown74 = 0.0f;
-        props[i].offset = FVec3(0.0f, 0.0f, 0.0f);
-        props[i].velocity = FVec3(0.0f, 0.0f, 0.0f);
+        props[i].offset.x = 0.0f;
+        props[i].offset.y = 0.0f;
+        props[i].offset.z = 0.0f;
+        props[i].velocity.x = 0.0f;
+        props[i].velocity.z = 0.0f;
+        props[i].velocity.y = 0.0f;
         props[i].active = false;
         props[i].unknown87 = false;
         props[i].released = false;
@@ -288,8 +294,7 @@ void Prefab::CheckSpawnAppearParticle(Prop* prop, float x) {
     if (prop->type == PROP_BIG_BUBBLE || prop->type == PROP_BIG_BUBBLE_2 || prop->type == PROP_BUBBLE) {
         FVec3 position = prop->position;
         position.x += x;
-        FVec3 velocity(0.0f, 0.0f, 0.0f);
-        AppMain::GetParticleSystem()->Add(5, position, velocity, 1);
+        AppMain::GetParticleSystem()->Add(5, position, FVec3(0.0f, 0.0f, 0.0f), 1);
         AudioFX::Play((AudioFX::ID)40, 1.0f, 1.0f, false, false);
     }
 }
@@ -316,26 +321,23 @@ void Prefab::StopAudio() {
 float Prefab::GetCollisionPosH(float prefabX, float fromX, float toX, float y, int& outSurface) {
     if (pending)
         return 0.0f;
-    float hit = -1.0f;
     float from = fromX - prefabX;
     float to = toX - prefabX;
-    if (from >= 0.0f && to >= 0.0f && from <= width && to <= width) {
-        int step = (int)(from / stepWidth) + 1;
-        int lastStep = (int)(to / stepWidth);
-        hit = -10000.0f;
-        int surface = -1;
-        for (; step < lastStep && surface == -1; step++) {
-            for (int i = step; i != -1; i = surfaces[i].above) {
-                if (surfaces[i].next < 1 || surfaces[i].top >= y)
-                    continue;
-                if (surfaces[i].bottom > y) {
-                    hit = (float)step * stepWidth;
-                    surface = surfaces[i].bottomSurface;
-                }
+    if ((from < 0.0f && to < 0.0f) || (from > width && to > width))
+        return -1.0f;
+    int step = (int)(from / stepWidth) + 1;
+    int lastStep = (int)(to / stepWidth);
+    float hit = -10000.0f;
+    int surface = -1;
+    for (; step < lastStep && surface == -1; step++) {
+        for (int i = step; i != -1; i = surfaces[i].above) {
+            if (surfaces[i].next >= 1 && surfaces[i].top < y && surfaces[i].bottom > y) {
+                hit = (float)step * stepWidth;
+                surface = surfaces[i].bottomSurface;
             }
         }
-        hit += prefabX;
-        outSurface = surface;
     }
+    hit += prefabX;
+    outSurface = surface;
     return hit;
 }

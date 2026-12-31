@@ -182,10 +182,10 @@ public:
         PropManager::g_propManager.Release(model);
     }
 
-    bool InitState(Pak::File* file, PrefabPropBehaviourData* behaviours, PrefabPropActivateData* activates, Prefab* owner);
+    void InitState(Pak::File* file, PrefabPropBehaviourData* behaviours, PrefabPropActivateData* activates, Prefab* owner);
     static void InitGeometry(Prop* prop, float x, bool alternative, bool async);
     FVec3 GetPosWorldSpace();
-    int PosToRippleIndex(float x, float y);
+    static int PosToRippleIndex(float x, float y);
     bool RayTest(const FVec2& from, const FVec2& to, FVec2& outHit) const;
     void ResolveCollision();
 };

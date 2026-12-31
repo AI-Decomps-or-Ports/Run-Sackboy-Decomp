@@ -17,6 +17,7 @@ template <class Iterator, class Container> struct __normal_iterator {
     Iterator current;
     explicit __normal_iterator(const Iterator& i) : current(i) {}
 };
+inline int __exchange_and_add(volatile int* value, int amount) { return __atomic_fetch_add(value, amount, __ATOMIC_ACQ_REL); }
 }
 
 namespace std {
@@ -37,7 +38,7 @@ public:
         _Rep* rep = (_Rep*)text - 1;
         if (rep != (_Rep*)_Rep::_S_empty_rep_storage) {
             char unused;
-            if (__sync_fetch_and_add(&rep->references, -1) <= 0)
+            if (__gnu_cxx::__exchange_and_add(&rep->references, -1) <= 0)
                 rep->_M_destroy((const allocator<char>&)unused);
         }
     }

@@ -43,6 +43,8 @@ struct PrefabQueueData {
     PrefabInfo* prefabs;    /* 0x8 */
     char* text;             /* 0xc */
     int* indices;           /* 0x10 */
+
+    const char* Text(u32 offset) const { return (const char*)offset + (u32)text; }
 };
 
 /** Start of the prefab queue file. */
@@ -225,7 +227,7 @@ struct World {
     void UpdateConfetti(float distance);
     void RenderConfetti();
 
-    float UseContinue(bool unused);
+    void UseContinue(bool unused);
     void ResetWorldAfterDeath();
     int GetMostSuitablePrefabByPos(float x);
     void ResetWorldFromOptions();

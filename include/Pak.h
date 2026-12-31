@@ -155,7 +155,7 @@ public:
         start = 0;
         end = size;
     }
-    virtual ~File() { Close(); }
+    virtual ~File() { File::Close(); }
     virtual EMIT bool IsValid() { return handle != 0; }
 
     virtual EMIT bool Close() {

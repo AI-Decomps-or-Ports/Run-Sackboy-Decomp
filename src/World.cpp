@@ -22,12 +22,12 @@ EMIT inline void InitTutorialPrefabWidths() {
         return;
     g_bTutorialWidthsInitialised = true;
     for (int i = 0; i < 16; i++) {
+        PrefabHeader header;
         char path[0x100];
         sprintf(path, "Prefabs/Gardens/Jumping/prefab_tutorial_%d.pfb", i);
         Pak::File* file = Resource::OpenFile(path);
         if (!file)
             break;
-        PrefabHeader header;
         file->Read(&header, sizeof(header));
         g_tutorialPrefabWidth[i] = header.width;
         file->Close();
@@ -37,7 +37,7 @@ EMIT inline void InitTutorialPrefabWidths() {
 
 /** Loads the list of themes, groups and prefabs that the run is built from. */
 void World::LoadThemes(const char* path) {
-    g_pPrefabQueue = (PrefabQueue*)Resource::LoadFile(path, "queue");
+    g_pPrefabQueue = (PrefabQueue*)Resource::LoadFile(path, "pfq");
     u32 offset = sizeof(PrefabQueue);
     g_prefabQueueData.themes = (PrefabTheme*)((char*)g_pPrefabQueue + offset);
     offset += g_pPrefabQueue->themeCount * sizeof(PrefabTheme);
@@ -55,7 +55,7 @@ bool World::LoadCredits(const char* path, Credits& credits) {
         return false;
     credits.file = file;
     credits.lines = (CreditsLine*)(file + 2);
-    credits.afterLines = credits.lines + *file;
+    credits.afterLines = (char*)file + 8 + *file * sizeof(CreditsLine);
     for (u32 i = 0; i < *credits.file; i++) {
         CreditsLine* line = &credits.lines[i];
         if (line->flags & 1)
@@ -76,11 +76,12 @@ void World::AddRain(int count) {
             count = 1;
     }
     bool paused = AppMain::GetPaused();
-    for (int i = 0; i < count && paused == false; i++) {
+    float height = cameraHeightTarget + 6.0f;
+    for (int i = 0; !paused && i < count; i++) {
         float randomX = VeryRandom::GetRange(-10.0f, 20.0f);
         float randomY = VeryRandom::GetRange(1.0f, 4.0f);
         float randomZ = VeryRandom::GetRange(-2.0f, 2.0f);
-        FVec3 position(randomX, cameraHeightTarget + 6.0f + randomY, randomZ);
+        FVec3 position(randomX, height + randomY, randomZ);
         AppMain::GetParticleSystem()->Add(6, position, FVec3(0.0f, 0.0f, 0.0f), 1);
     }
 }
@@ -105,7 +106,7 @@ void World::AddIntroSnow(int count) {
             count = 1;
     }
     bool paused = AppMain::GetPaused();
-    for (int i = 0; i < count && paused == false; i++) {
+    for (int i = 0; !paused && i < count; i++) {
         FVec3 position(VeryRandom::GetRange(-10.0f, 5.0f), 6.0f, VeryRandom::GetRange(-2.0f, 2.0f));
         AppMain::GetParticleSystem()->Add(28, position, FVec3(0.0f, 0.0f, 0.0f), 1);
     }
@@ -190,14 +191,14 @@ void World::AddVehicleExplode(int count, const FVec3& position, const FVec3& vel
 /** Every theme has music with its own name; the file starts with a small letter. */
 void World::BeginThemeMusic() {
     char name[32];
-    const char* source = g_prefabQueueData.text + g_prefabQueueData.themes[theme].name;
+    const char* source = g_prefabQueueData.Text(g_prefabQueueData.themes[theme].name);
     memcpy(name, source, strlen(source) + 1);
     name[0] |= 0x20;
     AudioBeginMusic(name, true);
 }
 
 /** Goes on with the run after a Save-Me Heart. */
-float World::UseContinue(bool unused) {
+void World::UseContinue(bool unused) {
     player->UseContinue(unused);
     slots[0].prefab->ResetPickups();
     slots[1].prefab->ResetPickups();
@@ -205,7 +206,6 @@ float World::UseContinue(bool unused) {
     slots[3].prefab->ResetPickups();
     BeginThemeMusic();
     cameraDistance = 1.0f;
-    return 1.0f;
 }
 
 /** ORIGINAL BEHAVIOR: also marks the tutorial prefabs as (not) still to be loaded. */
@@ -319,7 +319,7 @@ void World::SetGameStartCamera(const FVec3& focus, const FVec3& position) {
 
 void World::UpdateCameraPickupPause(float deltaTime) {
     UpdateCamera(deltaTime);
-    pickupPauseTime = Max(pickupPauseTime - deltaTime, 0.0f);
+    pickupPauseTime = Max(0.0f, pickupPauseTime - deltaTime);
 }
 
 /** Height of the ground at x between two heights, and its slope; -10000 if there is none. */
@@ -384,6 +384,7 @@ void World::StartBubbleSequence(int bubbles) {
     bubbleSequenceSide = VeryRandom::GetRange(-1.0f, 1.0f) > 0.0f ? 1.0f : -1.0f;
     bubbleSequenceActive = true;
     bubbleSequenceHalfTime = AppMain::GetGame()->bubbleSequenceTimeSecs * 0.5f;
+    game->SetStat(-10, shieldBubbles);
 }
 
 void World::SetLeaderboardNeedsUpdating() { leaderboards->updateLeaderboards(); }

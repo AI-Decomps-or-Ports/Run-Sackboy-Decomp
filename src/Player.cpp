@@ -151,9 +151,7 @@ void Player::InitialiseNegativitron() {
                                                  AppMain::GetEnableOffscreenRender(), AsyncFile::PRIORITY_0);
     LoadAnimClip(data.negativitronData, "Models/Negativitron/gameplay/costume0/body/model", AsyncFile::PRIORITY_0);
     data.sparksBone = data.negativitronData.FindBone(StringCrc32("trSkel_body_sparksR"));
-    negativitronAnim.subFrameScale = 0.125f;
-    negativitronAnim.subFrameShift = 3;
-    negativitronAnim.subFrameMask = 7;
+    negativitronAnim.SetSubFrames(3);
     data.negativitronLoop = 0;
     RestartNegativitron();
 }
@@ -193,14 +191,14 @@ void Player::NegativitronRandomRoar(float deltaTime) {
 
 /** A new bubble hangs on the string: takes the old one away. */
 void Player::CollectFreebie() {
-    if (data.tetherModel) {
-        delete data.tetherModel;
-        data.tetherModel = 0;
+    if (data.tetherTexture) {
+        delete data.tetherTexture;
+        data.tetherTexture = 0;
     }
-    data.tetherLength = 0.0f;
+    data.tetherTexture = 0;
+    data.tetherPropState = -2;
     data.tetherProp = 313;
-    data.tetherPropModel = -2;
-    data.tetherModel = 0;
+    data.tetherLength = 0.0f;
     PlayerState* state = AppMain::GetPlayerState();
     state->CountStat(51, 1);
     state->freebieCollected = true;
