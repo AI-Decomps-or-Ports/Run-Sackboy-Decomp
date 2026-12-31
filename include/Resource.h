@@ -87,7 +87,7 @@ extern bool g_bHaveOpenGLES3;
 class AudioEffect;
 
 namespace Resource {
-extern char g_saveDataPath[256], g_saveDataID[256], g_deviceID[256], g_searchPath[];
+extern char g_saveDataPath[256], g_saveDataID[256], g_deviceID[256], g_searchPath[512];
 extern int g_fontRegion, g_gameRegion, g_currentLocale, g_deviceVariant, g_width, g_height;
 extern u32 g_archiveCount;
 extern u32 g_touchID[5], g_touchFramesSinceBegan[5];
