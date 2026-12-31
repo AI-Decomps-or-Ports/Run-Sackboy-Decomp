@@ -19,6 +19,14 @@ struct FT_BBox {
 struct FT_GlyphSlotRec {
     UNKNOWN(0x0, 0x40);
     FT_Vector advance;   /* 0x40 */
+    UNKNOWN(0x48, 0x4c);
+    int rows;            /* 0x4c: the picture of the glyph */
+    int width;           /* 0x50 */
+    int pitch;           /* 0x54 */
+    u8* buffer;          /* 0x58: a byte per pixel */
+    UNKNOWN(0x5c, 0x64);
+    int bitmapLeft;      /* 0x64 */
+    int bitmapTop;       /* 0x68 */
 };
 
 struct FT_SizeRec {
@@ -45,6 +53,7 @@ u32 FT_Get_Char_Index(FT_Face face, u32 character);
 int FT_Get_Kerning(FT_Face face, u32 left, u32 right, u32 mode, FT_Vector* outKerning);
 int FT_Load_Glyph(FT_Face face, u32 glyph, int flags);
 int FT_Get_Glyph(FT_GlyphSlotRec* slot, FT_Glyph* outGlyph);
+int FT_Render_Glyph(FT_GlyphSlotRec* slot, u32 mode);
 void FT_Glyph_Get_CBox(FT_Glyph glyph, u32 mode, FT_BBox* outBox);
 void FT_Done_Glyph(FT_Glyph glyph);
 }

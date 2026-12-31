@@ -11,8 +11,10 @@
 struct HudFileData {
     const char* name;    /* 0x0, probably */
     u32 nameCrc;         /* 0x4 */
-    int atlas;           /* 0x8, or -1 */
-    int index;           /* 0xc: in the atlas */
+    struct Place {
+        int atlas;       /* 0x8, or -1 */
+        int index;       /* 0xc: in the atlas */
+    } place;
 };
 
 /* Filled at start-up with the name of every picture; that part is not rebuilt yet. */
@@ -33,12 +35,13 @@ bool Hud::AddAtlas(Texture* atlas) {
     for (int slot = 0; slot < 16; slot++) {
         if (g_pHudAtlas[slot] == NULL) {
             g_pHudAtlas[slot] = atlas;
-            for (int i = 0; i < atlas->subImageCount; i++) {
+            int count = atlas->subImageCount;
+            for (int i = 0; i < count; i++) {
                 u32 nameCrc = atlas->subImages[i].nameCrc;
                 for (int image = 0; image < IMAGE_COUNT; image++) {
                     if (g_hudFileData[image].nameCrc == nameCrc) {
-                        g_hudFileData[image].atlas = slot;
-                        g_hudFileData[image].index = i;
+                        HudFileData::Place place = {slot, i};
+                        g_hudFileData[image].place = place;
                     }
                 }
             }
@@ -58,30 +61,30 @@ bool Hud::DeleteAtlas(Texture* atlas) {
 }
 
 Texture* Hud::GetTexture(Image image) {
-    int atlas = g_hudFileData[image].atlas;
+    int atlas = g_hudFileData[image].place.atlas;
     if (atlas == -1)
         return NULL;
     return g_pHudAtlas[atlas];
 }
 
 int Hud::GetTextureImageIndex(Image image) {
-    if (g_hudFileData[image].atlas == -1)
+    if (g_hudFileData[image].place.atlas == -1)
         return 0;
-    return g_hudFileData[image].index;
+    return g_hudFileData[image].place.index;
 }
 
 int Hud::GetImageWidth(Image image) {
-    int atlas = g_hudFileData[image].atlas;
+    int atlas = g_hudFileData[image].place.atlas;
     if (atlas == -1)
         return 1;
-    return g_pHudAtlas[atlas]->subImages[g_hudFileData[image].index].width;
+    return g_pHudAtlas[atlas]->subImages[g_hudFileData[image].place.index].width;
 }
 
 int Hud::GetImageHeight(Image image) {
-    int atlas = g_hudFileData[image].atlas;
+    int atlas = g_hudFileData[image].place.atlas;
     if (atlas == -1)
         return 1;
-    return g_pHudAtlas[atlas]->subImages[g_hudFileData[image].index].height;
+    return g_pHudAtlas[atlas]->subImages[g_hudFileData[image].place.index].height;
 }
 
 /** Draws a picture in the given size. inset: how many of its own pixels to leave out at each edge. */
