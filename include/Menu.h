@@ -195,6 +195,7 @@ struct Widget {
         UpdateBounds();
     }
     void SetWidth(float width) { SetSize(FVec2(width, GetSize().y)); }
+    void SetHeight(float height) { SetSize(FVec2(GetSize().x, height)); }
     void SetAnchor(u32 anchor) {
         anchors |= anchor;
         UpdateBounds();

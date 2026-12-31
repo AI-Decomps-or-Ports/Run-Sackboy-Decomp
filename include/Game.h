@@ -31,7 +31,7 @@ enum CostumePickup {
     PICKUP_ZAPPER = 2,           /* probably */
     PICKUP_JETPACK = 3
 };
-namespace AudioFX { enum ID { ID_0 }; }
+namespace AudioFX { enum ID { ID_0, MENU = 0x1b }; }  /* MENU stands for a group of sounds */
 
 /** Prices, all in bubbles. Read from Config/Commerce.txt and from the game's web server. */
 struct CommerceConfig : public SerialiseObject {
@@ -193,15 +193,25 @@ public:
     /** The boosts that can be bought in the first seconds of a run. */
     struct StartSpecials {
         struct Slot {
-            UNKNOWN(0x0, 0x20);
+            int image;               /* 0x0, Hud::Image */
+            char text[0xc];          /* 0x4 */
+            int textId;              /* 0x10, -1 for none */
+            UNKNOWN(0x14, 0x1c);
+            int unknown1c;           /* 0x1c */
             int special;             /* 0x20 */
-            UNKNOWN(0x24, 0x30);
+            UNKNOWN(0x24, 0x2c);
+            float scale;             /* 0x2c */
         };
         Slot slots[2];               /* 0x0 */
-        UNKNOWN(0x60, 0x68);
-        u32 slotState[2];            /* 0x68 */
-        int timer;                   /* 0x70 */
-        UNKNOWN(0x74, 0x84);
+        FVec2 pressedPosition;       /* 0x60: where the pressed one flies up from */
+        u32 slotState[2];            /* 0x68: which boost is in each slot, as a number of its own */
+        int timer;                   /* 0x70: after a press; the lowest 8 bits are how visible the picture is */
+        float pressedScale;          /* 0x74 */
+        float pressedTime;           /* 0x78, in seconds */
+        float unknown7c;             /* 0x7c, starts at -90 */
+        bool unknown80;              /* 0x80 */
+        bool unknown81;              /* 0x81 */
+        UNKNOWN(0x82, 0x84);
         bool unknown84;              /* 0x84 */
         int selected;                /* 0x88: the slot that was pressed, -1 for none */
 
@@ -236,7 +246,7 @@ public:
     bool runAgainMode;           /* 0x425c, inside the intro screen page */
     UNKNOWN(0x425d, 0x5e04);
     char continuePage[0x2b7c];   /* 0x5e04 */
-    StatValue bestDistance;      /* 0x8980: from the runs before this one */
+    StatValue bestStat24;        /* 0x8980: the best value of statistic 24 before this run */
     UNKNOWN(0x8984, 0x8985);
     bool unknown8985;            /* 0x8985: from Enter to EndRun */
     UNKNOWN(0x8986, 0x8f44);
@@ -273,6 +283,10 @@ public:
     Menu::InGameTutorial* GetTutorialMenu();
     int GetCurrentMultiplier();
     void SetCurrentMultiplier();
+    void SetSpecial(int special, bool active) {
+        specialActive[special] = active;
+        SetCurrentMultiplier();
+    }
     double CalculateScore();
     void AddStat(int stat, int amount);
     void AddStat(int stat, u32 amount);

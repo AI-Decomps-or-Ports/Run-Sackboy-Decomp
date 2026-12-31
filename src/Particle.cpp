@@ -1,7 +1,6 @@
 #include "Particle.h"
 
 #include <GLES2/gl2.h>
-#include <arm_neon.h>
 #include <math.h>
 #include <stdlib.h>
 #include <string.h>
@@ -10,6 +9,7 @@
 #include "GenericMesh.h"
 #include "Shaders.h"
 #include "Texture.h"
+#include "Vectormath.h"
 
 namespace AppMain {
 float GetLogicalWidth();
@@ -154,12 +154,10 @@ bool Manager::Add2D(u32 effect, const FVec2& position, int count) {
 }
 
 void Manager::Update(float deltaTime, const Matrix44& view, float scrollX) {
-    float32x4_t row2 = vld1q_f32(view.m[2]);
-    float32x4_t row1 = vld1q_f32(view.m[1]);
-    float32x4_t row0 = vld1q_f32(view.m[0]);
-    FVec3 right(vgetq_lane_f32(row0, 0), vgetq_lane_f32(row1, 0), vgetq_lane_f32(row2, 0));
-    FVec3 up(vgetq_lane_f32(row0, 1), vgetq_lane_f32(row1, 1), vgetq_lane_f32(row2, 1));
-    FVec3 forward(vgetq_lane_f32(row0, 2), vgetq_lane_f32(row1, 2), vgetq_lane_f32(row2, 2));
+    Vectormath::Aos::Matrix4 matrix(view);
+    FVec3 right(matrix.rows[0].GetX(), matrix.rows[1].GetX(), matrix.rows[2].GetX());
+    FVec3 up(matrix.rows[0].GetY(), matrix.rows[1].GetY(), matrix.rows[2].GetY());
+    FVec3 forward(matrix.rows[0].GetZ(), matrix.rows[1].GetZ(), matrix.rows[2].GetZ());
     additiveCount = 0;
     alphaCount = 0;
     additiveCount2D = 0;

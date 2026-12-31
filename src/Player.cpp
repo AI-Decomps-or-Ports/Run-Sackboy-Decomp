@@ -692,8 +692,8 @@ Player::Player(World* newWorld) {
         InitialiseNegativitron();
         data.tether = new Tether(true);
         data.tether->gravity = -0.00001f;
-        data.tether->unknown8 = 0.1f;
-        data.tether->unknownc = 0.1f;
+        data.tether->stiffness = 0.1f;
+        data.tether->restLength = 0.1f;
         data.tether->damping = 0.98f;
         data.tetherEnd = FVec2(0.0f, 0.0f);
         data.tetherTime = 4.25f;

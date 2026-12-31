@@ -639,10 +639,10 @@ int Prop::RayTest(const FVec2& from, const FVec2& to, FVec2& outHit) const {
     FVec2 a = Rotate(FVec2(from.x - position.x, from.y - position.y), -rotation);
     FVec2 b = Rotate(FVec2(to.x - position.x, to.y - position.y), -rotation);
     GenericModel* shape = PropManager::g_propManager.models[model];
-    float left = radius * shape->unknown54.x;
-    float bottom = radius * shape->unknown54.y;
-    float right = radius * shape->unknown60.x;
-    float top = radius * shape->unknown60.y;
+    float left = radius * shape->boundsMin.x;
+    float bottom = radius * shape->boundsMin.y;
+    float right = radius * shape->boundsMax.x;
+    float top = radius * shape->boundsMax.y;
     float scale = 1.0f / length;
     if (a.y > top && b.y < top) {
         float x = a.x + (b.x - a.x) * (a.y - top) * scale;

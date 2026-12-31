@@ -2,10 +2,12 @@
 /* The parts of the engine that the gameplay code uses. */
 #include "Analytics.h"
 #include "AsyncFile.h"
-#include "Game.h"
 #include "BufferObject.h"
+#include "Game.h"
 #include "GenericMesh.h"
 #include "Pak.h"
+#include "Resource.h"
+#include "Parallax.h"
 #include "Particle.h"
 #include "SerialiseObject.h"
 #include "Shaders.h"
@@ -16,10 +18,6 @@ class Player;
 class SerialiseObject;
 struct AnimData;
 struct PlayerState;
-
-/** Each mesh is drawn with the shader for its material, probably. */
-const Shaders::ProgramName PROGRAM_OF_MESH = (Shaders::ProgramName)38;
-
 
 namespace Resource {
 int RequestFile(const char* path, const char* extension, AsyncFile::Priority priority);
@@ -40,6 +38,8 @@ public:
 /** The sounds, by number. Named after where they are used. */
 namespace AudioFX {
 AudioSource* Play(ID sound, float gain, float pitch, bool loop, bool unknown);
+void Load(ID group);
+void Release(ID group);
 }
 
 void AudioBeginMusic(const char* path, bool loop);
@@ -54,7 +54,6 @@ void InitMersenneTwister(u32 seed);
 inline float GetRange(float low, float high) { return (float)(Get() & 0x7fff) * (1.0f / 32767.0f) * (high - low) + low; }
 }
 
-int GetEnableShadowMap();
 u32 StringCrc32(const char* text);
 const char* FindString(u32 hash);
 void InitAnimClip(AnimData& data, const char* file);
@@ -63,25 +62,14 @@ int LoadAnimClip(AnimData& data, const char* path, AsyncFile::Priority priority)
 const char* GetLoc(int stringId, int locale);
 
 namespace Resource {
-enum NotificationMessageType { NOTIFICATION_0, NOTIFICATION_STICKERS };
 int GetLocale();
-void SetupLocalNotification(NotificationMessageType type, int seconds, int value, bool on, const char* format, int value2);
 int GetDevice();
 Texture* LoadTexture(const char* path, bool unknown1, bool unknown2);
-GenericModel* LoadModel(const char* path, bool unknown1, bool unknown2, bool offscreen, AsyncFile::Priority priority);
+GenericModel* LoadModel(const char* name, bool plainTexture, bool bumpMapped, bool alwaysReflect, AsyncFile::Priority priority);
 char* LoadFile(const char* path, const char* extension);
 Pak::File* OpenFile(const char* path);
 bool FacebookHasConnection();
 }
-
-class Parallax {
-public:
-    UNKNOWN(0x0, 0x44);
-    Parallax(const char* theme, bool alternative);
-    ~Parallax();
-    void CheckInitTextures();
-    void Render(const Matrix44& matrix, const FVec3& position, float, float, float, float);
-};
 
 namespace Menu {
 enum InGameTutorialState { TUTORIAL_STATE_0 };
@@ -93,9 +81,8 @@ public:
     UNKNOWN(0x220, 0x250);
     int unknown250;      /* 0x250 */
     UNKNOWN(0x254, 0x278);
-    int triggersNeeded;  /* 0x278: how often the player has to do what a message asks */
-    UNKNOWN(0x27c, 0x288);
-    int unknown288;      /* 0x288 */
+    /* How often the player has to do what a message asks: in general, tap to jump, hold to jump, spikes, trundle, dash. */
+    int tickNum[6];      /* 0x278 */
 
     virtual ~InGameTutorial();
     virtual void OnBeginEnter();
@@ -110,6 +97,7 @@ void WhiteOut();
 void SetShadowSize(float halfX, float halfY);
 void SetLightDirection(const FVec3& direction, const FVec3& focus);
 void SetCameraFocus(const FVec3& focus);
+void SetCameraUp(const FVec3& up);
 void SetCameraPos(const FVec3& position);
 void SetCameraFov(float fovY);
 int GetHeartsNeededToContinue();

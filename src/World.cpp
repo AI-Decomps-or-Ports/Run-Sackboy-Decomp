@@ -527,7 +527,7 @@ void World::DisableDangers() {
 /** The player has done what the tutorial asked. After enough times the next stage starts. */
 void World::TutorialTrigger() {
     tutorialTriggerCount++;
-    if (tutorialTriggerCount >= AppMain::GetGame()->GetTutorialMenu()->triggersNeeded) {
+    if (tutorialTriggerCount >= AppMain::GetGame()->GetTutorialMenu()->tickNum[0]) {
         for (int i = 0; i < 4; i++)
             if (slots[i].prefab)
                 slots[i].prefab->HideTutorialTriggers();

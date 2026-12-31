@@ -144,9 +144,21 @@ public:
     IndexBuffer* indexBuffer;    /* 0x144 */
     VertexBuffer* vertexBuffers[3];      /* 0x148: used in turn */
     VertexBuffer* vertexBuffers2D[3];    /* 0x154 */
-    FVec2 boundsMin;             /* 0x160: particles that leave these bounds come back at the other side, probably */
-    FVec2 boundsMax;             /* 0x168 */
-    FVec2 boundsSize;            /* 0x170 */
+    /* Where falling particles such as the snow are, across the screen and along the road. */
+    FVec2 areaMin;               /* 0x160 */
+    FVec2 areaMax;               /* 0x168 */
+    FVec2 areaSize;              /* 0x170 */
+
+    void SetAreaMin(const FVec2& position) {
+        areaMin = position;
+        areaSize.x = areaMax.x - areaMin.x;
+        areaSize.y = areaMax.y - areaMin.y;
+    }
+    void SetAreaMax(const FVec2& position) {
+        areaMax = position;
+        areaSize.x = areaMax.x - areaMin.x;
+        areaSize.y = areaMax.y - areaMin.y;
+    }
 
     void Init(int maxParticles, int maxParticles2D);
     ~Manager();
@@ -161,17 +173,6 @@ public:
     void Render();
     void Advance();
     void Render2D();
-
-    void SetBoundsMin(const FVec2& value) {
-        boundsMin = value;
-        boundsSize.x = boundsMax.x - boundsMin.x;
-        boundsSize.y = boundsMax.y - boundsMin.y;
-    }
-    void SetBoundsMax(const FVec2& value) {
-        boundsMax = value;
-        boundsSize.x = boundsMax.x - boundsMin.x;
-        boundsSize.y = boundsMax.y - boundsMin.y;
-    }
 
     /** Takes a particle from those that are not in use; null if there is none left. */
     Particle* Allocate() {

@@ -30,8 +30,8 @@ bool StickerBook::LoadStep(int step) {
         break;
     case 5:
         AppMain::GetParticleSystem()->Reset();
-        AppMain::GetParticleSystem()->SetBoundsMin(FVec2(-10.0f, -0.25f));
-        AppMain::GetParticleSystem()->SetBoundsMax(FVec2(10.0f, 30.0f));
+        AppMain::GetParticleSystem()->SetAreaMin(FVec2(-10.0f, -0.25f));
+        AppMain::GetParticleSystem()->SetAreaMax(FVec2(10.0f, 30.0f));
         AppMain::LoadFeTex();
         break;
     case 6:
