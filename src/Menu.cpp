@@ -606,7 +606,7 @@ Widget* Page::AddImage(Hud::Image image, const FVec2& position, const char* text
     w->textScale = 1.0f;
     w->next = 0;
     w->images[0] = image;
-    w->images[1] = Hud::IMAGE_NONE;
+    w->images[1] = IMAGE_NONE;
     w->textures[0] = 0;
     w->textures[1] = 0;
     w->scale = 1.0f;
@@ -631,7 +631,7 @@ Widget* Page::AddImage(Hud::Image image, const FVec2& position, int stringId, u3
     w->textScale = 1.0f;
     w->next = 0;
     w->images[0] = image;
-    w->images[1] = Hud::IMAGE_NONE;
+    w->images[1] = IMAGE_NONE;
     w->textures[0] = 0;
     w->textures[1] = 0;
     w->scale = 1.0f;
@@ -656,8 +656,8 @@ Widget* Page::AddText(const FVec2& position, float scale, const char* text, u32 
     w->next = 0;
     w->textures[0] = 0;
     w->textures[1] = 0;
-    w->images[0] = Hud::IMAGE_NONE;
-    w->images[1] = Hud::IMAGE_NONE;
+    w->images[0] = IMAGE_NONE;
+    w->images[1] = IMAGE_NONE;
     w->scale = 1.0f;
     if (text)
         w->textPlacement = TEXT_BELOW;
@@ -681,8 +681,8 @@ Widget* Page::AddText(const FVec2& position, float scale, int stringId, u32 tran
     w->next = 0;
     w->textures[0] = 0;
     w->textures[1] = 0;
-    w->images[0] = Hud::IMAGE_NONE;
-    w->images[1] = Hud::IMAGE_NONE;
+    w->images[0] = IMAGE_NONE;
+    w->images[1] = IMAGE_NONE;
     w->scale = 1.0f;
     if (stringId >= 0)
         w->textPlacement = TEXT_BELOW;
@@ -707,8 +707,8 @@ Widget* Page::AddBox(const FVec2& position, const FVec2& size, const char* text,
     w->next = 0;
     w->textures[0] = 0;
     w->textures[1] = 0;
-    w->images[0] = Hud::IMAGE_NONE;
-    w->images[1] = Hud::IMAGE_NONE;
+    w->images[0] = IMAGE_NONE;
+    w->images[1] = IMAGE_NONE;
     w->scale = 1.0f;
     w->align = 0;
     if (text)
@@ -748,8 +748,8 @@ Widget* Page::AddSlider(const FVec2& topLeft, const FVec2& bottomRight) {
     w->next = 0;
     w->textures[0] = 0;
     w->textures[1] = 0;
-    w->images[0] = Hud::IMAGE_NONE;
-    w->images[1] = Hud::IMAGE_NONE;
+    w->images[0] = IMAGE_NONE;
+    w->images[1] = IMAGE_NONE;
     w->scale = 1.0f;
     w->pageOffset = FVec2(-1.0f, -1.0f);
     w->itemFarScale = 0.9f;

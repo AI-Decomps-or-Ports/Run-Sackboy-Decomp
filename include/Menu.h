@@ -1,6 +1,8 @@
 #pragma once
 #include "AppMain.h"
 #include "Hud.h"
+#include "PrimitiveBuffer.h"
+#include "Texture.h"
 #include "types.h"
 
 namespace Resource { int GetLocale(); }
@@ -12,6 +14,9 @@ bool TouchTestRect(const FVec2& position, const FVec2& size, FVec2* outPosition,
 }
 
 inline float Abs(float x) { return x < 0 ? -x : x; }
+
+/** Number 0 means "no picture" for the menus. */
+const Hud::Image IMAGE_NONE = (Hud::Image)0;
 
 namespace Menu {
 

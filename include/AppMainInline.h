@@ -1,7 +1,6 @@
 #pragma once
 #include "AppMain.h"
 #include "Analytics.h"
-#include "Resource.h"
 
 class Texture;
 namespace Menu { struct Poppit; }
@@ -18,7 +17,18 @@ namespace Resource {
 int GetScreenWidth();
 int GetScreenHeight();
 int GetLocale();
+bool FacebookHasPublishPermissions();
+void FacebookResetScore();
+int IapFindProduct(const char* id);
+bool IapRequestPurchase(int product);
+bool IapPurchaseSucceeded();
+bool IapPurchaseFailed();
+bool IapPurchaseCancelled();
+void IapResetPurchase();
+const char* IapGetLastProduct();
 }
+const char* GetLoc(int stringId, int locale);
+int FindLocale(const char* code, bool unknown1, bool unknown2);
 
 namespace AudioFX { void Play(ID sound, float volume, float pitch, bool loop, bool unknown); }
 

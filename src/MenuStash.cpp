@@ -53,7 +53,7 @@ EMIT inline void StashWidgets::RenderFramePostMenu2D(PrimitiveBuffer* buffer) {
     if (bubbleText->flags & WIDGET_VISIBLE) {
         float glow = Abs(sinf(fBubbleGlow * 360.0f * DEGREES_TO_RADIANS)) * 0.15f;
         if (highlight.RenderFramePostMenu2D(buffer, glow) == true) {
-            buffer->SetBlendMode(PrimitiveBuffer::BLEND_LIGHT);
+            buffer->SetBlendMode(PrimitiveBuffer::BLEND_ALPHA_ADD);
             Hud::AddScaledSprite(bubbleImage->images[0], buffer, bubbleImage->position.x, bubbleImage->position.y, 1.0f, 1.0f,
                                  true, (int)(glow * 255.0f) << 24 | 0xffffff);
             fBubbleGlow += 1.0f / 240.0f;
@@ -69,7 +69,7 @@ EMIT inline void StashWidgets::RenderFramePostMenu2D(PrimitiveBuffer* buffer) {
 bool AwardAnimHighlight::RenderFramePostMenu2D(PrimitiveBuffer* buffer, float& glow) {
     bool canGlow = true;
     if (timeLeft > 0) {
-        buffer->SetBlendMode(PrimitiveBuffer::BLEND_LIGHT);
+        buffer->SetBlendMode(PrimitiveBuffer::BLEND_ALPHA_ADD);
         float light = Abs(sinf(timeLeft * 360.0f * DEGREES_TO_RADIANS));
         if (type == HIGHLIGHT_WHOLE) {
             canGlow = false;
