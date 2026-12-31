@@ -93,8 +93,8 @@ void Pause::OnBeginEnter() {
     missions.state = MissionWidgets::STATE_FINISHED;
     missions.stateTime = 0;
     missions.SetAllSkipButtonsEnabled(false);
-    quitButton->colour = Colour(COLOUR_BLUE);
-    resumeButton->colour = Colour(COLOUR_BLUE);
+    quitButton->colour = COLOUR_BLUE;
+    resumeButton->colour = COLOUR_BLUE;
     stash.Refresh();
 }
 
@@ -109,8 +109,8 @@ int Pause::OnUpdate(float deltaTime) {
         missions.CenterBackgroundX(false);
         layoutChanged = false;
     }
-    resumeButton->colour = pressedWidget == resumeButton ? Colour(COLOUR_PINK) : Colour(COLOUR_BLUE);
-    quitButton->colour = pressedWidget == quitButton ? Colour(COLOUR_PINK) : Colour(COLOUR_BLUE);
+    resumeButton->colour = pressedWidget == resumeButton ? COLOUR_PINK : COLOUR_BLUE;
+    quitButton->colour = pressedWidget == quitButton ? COLOUR_PINK : COLOUR_BLUE;
     return 0;
 }
 

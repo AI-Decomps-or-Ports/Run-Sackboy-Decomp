@@ -1,6 +1,7 @@
 #pragma once
 #include "Poppit.h"
 #include "Menu.h"
+#include "MenuColours.h"
 #include <stdio.h>
 #include <string.h>
 
@@ -39,23 +40,6 @@ inline int GetCostumeMultiplier() {
 
 namespace Menu {
 
-/** Colours (ABGR) and other values that the pages and AppMain.cpp use. In the original these are separate static variables of AppMain.cpp,
-    filled at start-up, which the compiler put into one block; the names are not in the library. */
-struct MenuColours {
-    u32 values[19];              /* 0x0, see MenuColour */
-    int latestGroupCollected;    /* 0x4c: group of the special sticker that was found last */
-    int latestGroupCompleted;    /* 0x50 */
-    u32 values54[16];            /* 0x54 */
-    float saveIconTime;          /* 0x94: seconds that the picture for saving still shows */
-    int loadingFrame;            /* 0x98, of the spinning loading picture */
-    FVec4 tether;                /* 0x9c */
-    UNKNOWN(0xac, 0xbc);
-    u32 costumes[13];            /* 0xbc: of "yeah!" on a costume, by its place in the shop */
-    char cantAffordText[0x100];  /* 0xf0: written by AppMain::GetCantAffordNeedBubblesString */
-    MenuColours();
-};
-static MenuColours g_menuColours;
-
 /** Makes a dialog pop up with a little bounce, and shrink again when it goes. */
 struct PopAnim {
     enum Phase { GROW, BOUNCE, SHRINK, DONE };
@@ -90,32 +74,12 @@ struct PopAnim {
     }
 };
 
-/** Index into MenuColours::values. */
-enum MenuColour {
-    COLOUR_BLUE,                 /* a button */
-    COLOUR_PINK,                 /* a button that is being pressed */
-    COLOUR_SPECIAL = 2,          /* the buttons that skip a mission and take a reward */
-    COLOUR_ITEM = 5,             /* the panel of something in the shop */
-    COLOUR_OFFER = 6,            /* texts of a sale */
-    COLOUR_ON = 9,               /* options that are on */
-    COLOUR_HALF = 10,
-    COLOUR_OFF = 11,
-    COLOUR_AREA_PRESSED = 12,    /* the buttons on the shop's first page */
-    COLOUR_AREA = 13,
-    COLOUR_ROW = 14,             /* what the player has achieved, on the first page */
-    COLOUR_ROW_STAR = 15,
-    COLOUR_ROW_PRESSED = 16,
-    COLOUR_SCORE_BEHIND = 17,    /* behind the player's score after a run */
-    COLOUR_SCORE_AHEAD = 18
-};
-static inline const u32& Colour(MenuColour colour) { return g_menuColours.values[colour]; }
-
 /** The copy byte by byte is how the original must have done it: the compiler reads the page's fields again after it. */
 static inline void SetWidgetColour(Widget* widget, const u32& colour) { memcpy(&widget->colour, &colour, sizeof(widget->colour)); }
 
 /** Colours a button by whether its page has it pressed. */
 static inline void SetButtonColour(Page* page, Widget* const& button, u32 textColour, u32 mask = 0xffffffff) {
-    u32 colour = button == page->pressedWidget ? Colour(COLOUR_PINK) : Colour(COLOUR_BLUE);
+    u32 colour = button == page->pressedWidget ? COLOUR_PINK : COLOUR_BLUE;
     memcpy(&button->textColour, &textColour, sizeof(textColour));
     button->colour = colour & mask;
 }

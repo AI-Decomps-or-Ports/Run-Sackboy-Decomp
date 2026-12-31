@@ -29,7 +29,7 @@ void ShopBubbles::InitLayout(int page) {
         items[11].titleText->SetText(0x2ba);
         items[12].titleText->SetText(0x2bb);
         bool sale = AppMain::g_pGame->commerce.promoHeartsMultiplier > 1.0f;
-        u32 colour = sale ? Colour(COLOUR_OFFER) : Colour(COLOUR_ITEM);
+        u32 colour = sale ? COLOUR_OFFER : COLOUR_ITEM;
         float offset = sale ? -30.0f : -10.0f;
         for (u32 i = 0; i < 6; i++) {
             items[i + ITEM_HEART_PACK].back->colour = colour;
@@ -232,7 +232,7 @@ void ShopBubbles::RefreshUpgrades() {
         bool available = level < 5;
         items[i + ITEM_UPGRADE].soldImage->SetVisible(!available);
         items[i + ITEM_UPGRADE].costBox->SetVisible(available);
-        items[i + ITEM_UPGRADE].back->colour = (Colour(COLOUR_ITEM) & 0xffffff) | ((available ? 0xff : 0) << 24);
+        items[i + ITEM_UPGRADE].back->colour = (COLOUR_ITEM & 0xffffff) | ((available ? 0xff : 0) << 24);
         items[i + ITEM_UPGRADE].back->SetEnabled(available);
         bubbleImages[i]->SetVisible(available);
         items[i + ITEM_UPGRADE].titleText->SetVisible(available);
@@ -883,9 +883,9 @@ __attribute__((used)) inline int ShopBubbles::OnUpdate(float deltaTime) {
             advertImage->colour = stash.bubbleBox->colour;
             advertText->SetPosition(FVec2(30.0f, stash.heartImage->position.y + stash.heartImage->size.y + 80.0f));
             if (pressedWidget == advertButton)
-                advertButton->colour = Colour(COLOUR_PINK) & stash.bubbleBox->colour;
+                advertButton->colour = COLOUR_PINK & stash.bubbleBox->colour;
             else
-                advertButton->colour = Colour(COLOUR_BLUE) & stash.bubbleBox->colour;
+                advertButton->colour = COLOUR_BLUE & stash.bubbleBox->colour;
             float scale;
             if (advertTime >= 2.0f) {
                 advertTime += 10.0f;

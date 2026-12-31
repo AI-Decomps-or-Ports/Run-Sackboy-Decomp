@@ -67,7 +67,7 @@ inline Pause::Pause() {
     w->sound = 1;
     w->SetBorder((Hud::Image)0x77, 42.0f);
     w->SetFlag(WIDGET_TOUCH_BOX);
-    w->colour = Colour(COLOUR_BLUE);
+    w->colour = COLOUR_BLUE;
     quitButton = w;
 
     float x = centreX + 100.0f;
@@ -87,7 +87,7 @@ inline Pause::Pause() {
     w->SetBorder((Hud::Image)0x77, 42.0f);
     w->SetFlag(WIDGET_TOUCH_BOX);
     w->SetFlag(WIDGET_BACK_BUTTON);
-    w->colour = Colour(COLOUR_BLUE);
+    w->colour = COLOUR_BLUE;
     resumeButton = w;
 
     float tileWidth = Hud::GetImageWidth((Hud::Image)0x19);

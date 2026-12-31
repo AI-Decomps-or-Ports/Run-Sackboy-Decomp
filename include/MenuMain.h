@@ -43,14 +43,14 @@ inline Main::Main() {
     stash.Init(this, 10.0f, 0, TRANSITION_FROM_TOP);
 
     Widget* w = AddButton((Hud::Image)0x77, FVec2(centreX - 75.0f, 50.0f), "Reset", TRANSITION_FROM_TOP, IMAGE_NONE);
-    w->colour = Colour(COLOUR_BLUE);
+    w->colour = COLOUR_BLUE;
     w->textPlacement = TEXT_CENTRE;
     w->SetTextAlign(ALIGN_CENTRE);
     w->SetAnchor(1 << 2);
     w->sound = 2;
     resetButton = w;
     w = AddButton((Hud::Image)0x77, FVec2(right - 110.0f, bottom - 330.0f), 0xa5, TRANSITION_FROM_RIGHT, IMAGE_NONE);
-    w->colour = Colour(COLOUR_BLUE);
+    w->colour = COLOUR_BLUE;
     w->textPlacement = TEXT_CENTRE;
     w->SetTextAlign(ALIGN_CENTRE);
     w->SetAnchor(ANCHOR_RIGHT);

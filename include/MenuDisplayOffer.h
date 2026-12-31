@@ -47,14 +47,14 @@ void DisplayOffer<DIGITS>::Init(Page* page, FVec2 newPosition) {
     arrowImage = w;
     w = page->AddText(position, 1.0f, 0x2c9, TRANSITION_FADE);
     w->SetFont(0xf);
-    w->textColour = Colour(COLOUR_OFFER);
+    w->textColour = COLOUR_OFFER;
     w->align = ALIGN_CENTRE;
     w->SetTextAlign(ALIGN_RIGHT | ALIGN_CENTRE_Y);
     w->SetTextScale(SMALL_DIGIT_SCALE);
     oldText = w;
     w = page->AddText(position, 1.0f, 0x2ca, TRANSITION_FADE);
     w->SetFont(0xf);
-    w->textColour = Colour(COLOUR_OFFER);
+    w->textColour = COLOUR_OFFER;
     w->align = ALIGN_CENTRE;
     w->SetTextAlign(ALIGN_RIGHT | ALIGN_CENTRE_Y);
     newText = w;

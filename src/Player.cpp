@@ -1,3 +1,5 @@
+#define MENU_COLOURS_OF_THIS_FILE
+#include "MenuColours.h"
 #include "Player.h"
 #include "GameConfig.h"
 #include "Hud.h"
@@ -18,37 +20,6 @@
 #include "Ribbon.h"
 #include "Stickers.h"
 #include "World.h"
-
-/** The colours of the menu. The original has them in a header that this file uses too: every file gets its own copy, and
- *  the inline functions of the menu read them. Nothing in this file does.
- *  MATCHING AID (not original code): `volatile` keeps the compiler from dropping them, as those functions did in the
- *  original. Without them the other static variables lie elsewhere. */
-static inline u32 MakeColour(u32 red, u32 green, u32 blue) { return red | green << 8 | blue << 16 | 0xff000000; }
-static volatile u32 menuColour0 = MakeColour(0x33, 0xa6, 0xfd);
-static volatile u32 menuColour1 = MakeColour(0xff, 0x76, 0xff);
-static volatile u32 menuColour2 = MakeColour(0xe2, 0x00, 0xd0);
-static volatile u32 menuColour3 = MakeColour(0x1e, 0x32, 0x57);
-static volatile u32 menuColour4 = MakeColour(0xff, 0x76, 0xff);
-static volatile u32 menuColour5 = MakeColour(0x17, 0x2e, 0x57);
-static volatile u32 menuColour6 = MakeColour(0x03, 0xdc, 0x56);
-static volatile u32 menuColour7 = MakeColour(0x55, 0xb9, 0x49);
-static volatile u32 menuColour8 = MakeColour(0xa6, 0xb3, 0x49);
-static volatile u32 menuColour9 = MakeColour(0xf7, 0xb0, 0x48);
-static volatile u32 menuColour10 = MakeColour(0x60, 0x8c, 0xf5);
-static volatile u32 menuColour11 = MakeColour(0x23, 0x3b, 0x66);
-static volatile u32 menuColour12 = MakeColour(0xff, 0x76, 0xff);
-static volatile u32 menuColour13 = MakeColour(0x33, 0xa6, 0xfd);
-static volatile u32 menuColour14 = MakeColour(0x33, 0xa6, 0xfd);
-static volatile u32 menuColour15 = MakeColour(0x25, 0x3d, 0x69);
-static volatile u32 menuColour16 = MakeColour(0xff, 0x76, 0xff);
-static volatile u32 menuColour17 = MakeColour(0xdf, 0x1d, 0x31);
-static volatile u32 menuColour18 = MakeColour(0x00, 0xe2, 0xb7);
-static volatile u32 menuColours[13] = {
-    MakeColour(0xe9, 0x1c, 0xb6), MakeColour(0xec, 0x8c, 0xba), MakeColour(0xe8, 0xbe, 0x18),
-    MakeColour(0x65, 0x91, 0xc6), MakeColour(0x7f, 0x7f, 0x7f), MakeColour(0xfb, 0x13, 0x59),
-    MakeColour(0x6a, 0xa1, 0x39), MakeColour(0x6a, 0xa1, 0x39), MakeColour(0x0b, 0xc6, 0xc7),
-    MakeColour(0x9f, 0x21, 0xce), MakeColour(0xec, 0x8c, 0xba), MakeColour(0xd0, 0x1a, 0x0d),
-    MakeColour(0xd0, 0xd0, 0xd0)};
 
 CostumeData Player::m_costumeData[COSTUME_PART_COUNT];
 CostumeData Player::m_costumeDataAsync[COSTUME_PART_COUNT];
@@ -837,9 +808,6 @@ Player::~Player() {
     CancelCostumePartAsync(COSTUME_LEGS);
 }
 
-/** Colour of the string. */
-static FVec4 tetherColour(100.0f / 255.0f, 187.0f / 255.0f, 254.0f / 255.0f, 1.0f);
-
 /** Moves the ends of the string along with his hands, and shows what hangs on it: a sticker or a bubble, with its name
  *  in a circle around it. */
 void Player::UpdateTether(float deltaTime) {
@@ -900,7 +868,7 @@ void Player::UpdateTether(float deltaTime) {
                             AppMain::GetTrueTypeFontSize((AppMain::FontStyle)1), scale, data.tetherTime * -20.0f - 90.0f,
                             70.0f, false, colour, GetLoc(data.tetherProp, Resource::GetLocale()));
     }
-    FVec4 colour = tetherColour;
+    FVec4 colour = STRING_COLOUR;
     colour.w = alpha;
     data.tether->SetRgba(colour);
 }

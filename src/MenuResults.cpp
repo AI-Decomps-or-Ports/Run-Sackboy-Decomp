@@ -59,7 +59,7 @@ void Results::OnBeginEnter() {
         badges[i].ticks = i * 30;
     }
     Widget* w = buttons[BUTTON_SHOP];
-    u32 colour = Colour(COLOUR_SPECIAL);
+    u32 colour = COLOUR_SPECIAL;
     if (AppMain::g_playerState.progress & 1 << 15) {
         w->textColour = COLOUR_WHITE;
         w->colour = colour;
@@ -128,11 +128,11 @@ void Results::OnBeginEnter() {
     }
 
     AppMain::g_playerState.SaveState();
-    buttons[BUTTON_RESTART]->colour = Colour(COLOUR_BLUE);
-    buttons[BUTTON_MISSIONS]->colour = Colour(COLOUR_BLUE);
-    buttons[BUTTON_STICKERS]->colour = Colour(COLOUR_BLUE);
-    buttons[BUTTON_SHOP]->colour = Colour(COLOUR_SPECIAL);
-    buttons[BUTTON_PLAY]->colour = Colour(COLOUR_BLUE);
+    buttons[BUTTON_RESTART]->colour = COLOUR_BLUE;
+    buttons[BUTTON_MISSIONS]->colour = COLOUR_BLUE;
+    buttons[BUTTON_STICKERS]->colour = COLOUR_BLUE;
+    buttons[BUTTON_SHOP]->colour = COLOUR_SPECIAL;
+    buttons[BUTTON_PLAY]->colour = COLOUR_BLUE;
     closeButton.widget->SetVisible(false);
     missions.SetAllSkipButtonsEnabled(false);
     Resource::FacebookSetBragSuccess(false);
@@ -149,12 +149,12 @@ void Results::OnBeginEnter() {
 /** The pictures of the play button. */
 static const int kPlayImages[3] = {0x2c, 0x2d, 0x2e};
 
-static inline void ShowPressed(Widget* button, Widget* pressed, MenuColour colour) {
+static inline void ShowPressed(Widget* button, Widget* pressed, const u32& colour) {
     if (button->flags & WIDGET_ENABLED) {
         if (pressed == button)
-            pressed->colour = Colour(COLOUR_PINK);
+            pressed->colour = COLOUR_PINK;
         else
-            button->colour = Colour(colour);
+            button->colour = colour;
     }
 }
 
@@ -175,7 +175,7 @@ int Results::OnUpdate(float deltaTime) {
         updatingImage->SetVisible(false);
     }
 
-    SetWidgetColour(dailyButton, (pressedWidget == dailyButton ? Colour(COLOUR_PINK) : Colour(COLOUR_BLUE)) & stash.bubbleBox->colour);
+    SetWidgetColour(dailyButton, (pressedWidget == dailyButton ? COLOUR_PINK : COLOUR_BLUE) & stash.bubbleBox->colour);
     dailyImage->colour = stash.bubbleBox->colour;
     DailyPlayTime::RefreshCurrentDailyPlayTime();
     dailyImage->SetPosition(FVec2(stash.bubbleBox->position.x + stash.bubbleBox->size.x + 57.0f, stash.bubbleBox->position.y + stash.bubbleBox->size.y - 44.0f));
@@ -184,9 +184,9 @@ int Results::OnUpdate(float deltaTime) {
     lbp3Button->SetPosition(FVec2(10.0f, stash.heartImage->position.y + stash.heartImage->size.y + 10.0f));
     lbp3Image->colour = stash.bubbleBox->colour;
     if (pressedWidget == lbp3Button)
-        lbp3Button->colour = Colour(COLOUR_PINK) & stash.bubbleBox->colour;
+        lbp3Button->colour = COLOUR_PINK & stash.bubbleBox->colour;
     else
-        lbp3Button->colour = Colour(COLOUR_BLUE) & stash.bubbleBox->colour;
+        lbp3Button->colour = COLOUR_BLUE & stash.bubbleBox->colour;
 
     advertTimer += deltaTime;
     if (advertTimer > 1.0f) {
@@ -201,9 +201,9 @@ int Results::OnUpdate(float deltaTime) {
         advertImage->colour = stash.bubbleBox->colour;
         advertText->SetPosition(FVec2(30.0f, stash.heartImage->position.y + stash.heartImage->size.y + 177.0f));
         if (pressedWidget == advertButton)
-            advertButton->colour = Colour(COLOUR_PINK) & stash.bubbleBox->colour;
+            advertButton->colour = COLOUR_PINK & stash.bubbleBox->colour;
         else
-            advertButton->colour = Colour(COLOUR_BLUE) & stash.bubbleBox->colour;
+            advertButton->colour = COLOUR_BLUE & stash.bubbleBox->colour;
         float scale = advertText->textScale;
         if (advertTextTime >= 2.0f) {
             advertTextTime += 10.0f;
@@ -387,7 +387,7 @@ void Results::OnRelease(Widget* widget) {
             AppMain::RequestScreen(AppMain::g_pFrontEnd);
             return;
         } else if (buttons[BUTTON_PLAY] == widget) {
-            widget->colour = Colour(COLOUR_BLUE);
+            widget->colour = COLOUR_BLUE;
             if (AppMain::IsGameScreen())
                 AppMain::g_pGame->introScreenPage.runAgainMode = true;
             AppMain::GetPoppit()->SetVisible(false);
@@ -716,7 +716,7 @@ void Results::CheckNagStatsShowOnce() {
 }
 
 /** Reports the run to Google Analytics. */
-void Results::SendAnalytics() {
+EMIT inline void Results::SendAnalytics() {
     PlayerState& state = AppMain::g_playerState;
     Analytics& analytics = AppMain::g_analytics;
     const AnalyticsTracker TRACKER = (AnalyticsTracker)0;

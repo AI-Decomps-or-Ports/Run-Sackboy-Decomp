@@ -273,7 +273,7 @@ EMIT inline void MenuOptions::UpdateButtons() {
         scrollSpeed = drag;
         for (int i = 0; i < ITEMS; i++) {
             items[i].button->SetX(items[i].button->position.x + drag);
-            items[i].SetTickOrCross(items[i].tick.widget->colour == Colour(COLOUR_ON));
+            items[i].SetTickOrCross(items[i].tick.widget->colour == COLOUR_ON);
         }
     } else if (Abs(scrollSpeed) > 1.5f) {
         scrollSpeed *= 0.9f;
@@ -375,7 +375,7 @@ EMIT inline void MenuOptions::UpdateButtons() {
         buttons[i].text->textColour = faded;
         buttons[i].image->colour = WithAlpha(buttons[i].image->colour, alpha);
         buttons[i].button->SetEnabled(!restoring);
-        buttons[i].button->colour = WithAlpha(pressed == buttons[i].button ? Colour(COLOUR_PINK) : Colour(COLOUR_BLUE), alpha);
+        buttons[i].button->colour = WithAlpha(pressed == buttons[i].button ? COLOUR_PINK : COLOUR_BLUE, alpha);
     }
     colour = faded;
     for (int i = 0; i < DECORATIONS; i++) {
@@ -393,9 +393,9 @@ EMIT inline void MenuOptions::UpdateButtons() {
         if (!restoring) {
             bool on;
             if (item.box.widget == pressed || item.button == pressed)
-                on = ((item.tick.widget->colour ^ Colour(COLOUR_OFF)) & 0xffffff) == 0;
+                on = ((item.tick.widget->colour ^ COLOUR_OFF) & 0xffffff) == 0;
             else
-                on = ((item.tick.widget->colour ^ Colour(COLOUR_ON)) & 0xffffff) == 0;
+                on = ((item.tick.widget->colour ^ COLOUR_ON) & 0xffffff) == 0;
             item.SetTickOrCross(on);
         }
         item.Enable(!restoring, fade);
@@ -418,7 +418,7 @@ EMIT inline void MenuOptions::UpdateButtons() {
         } else {
             item.box.widget->SetEnabled(false);
             item.button->SetEnabled(false);
-            item.SetTickOrCross(item.tick.widget->colour == Colour(COLOUR_ON));
+            item.SetTickOrCross(item.tick.widget->colour == COLOUR_ON);
             scale = 0.6f;
         }
         item.button->SetScale(scale);

@@ -335,7 +335,7 @@ void ShopCostumes::UpdateItemVisuals(float deltaTime) {
                 u32 alpha = (u32)(scale * 255.0f) << 24;
                 if (scale > 0.05f)
                     alpha = 0xff000000;
-                item.wornImage->colour = (g_menuColours.costumes[i] & 0xffffff) | alpha;
+                item.wornImage->colour = (COSTUME_COLOURS[i] & 0xffffff) | alpha;
                 item.wornText->colour = alpha | 0xffffff;
             } else {
                 item.soldImage->SetImage((Hud::Image)16);
@@ -989,7 +989,7 @@ void ShopCostumes::InitLayout(bool toTop) {
         item.costBox->SetVisible(!item.owned);
         item.saleBox->SetVisible(!item.owned);
         item.back->SetFlag(WIDGET_ADDITIVE, !item.owned);
-        item.back->colour = (Colour(COLOUR_ITEM) & 0xffffff) | ((item.owned ? 0 : 0xff) << 24);
+        item.back->colour = (COLOUR_ITEM & 0xffffff) | ((item.owned ? 0 : 0xff) << 24);
         item.soldImage->SetVisible(item.owned);
         item.wornImage->SetVisible(item.worn);
         item.wornText->SetVisible(item.worn);

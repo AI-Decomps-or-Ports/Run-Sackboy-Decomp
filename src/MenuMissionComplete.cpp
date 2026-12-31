@@ -92,7 +92,8 @@ static inline void SetNotifications() {
 
 int MissionComplete::OnUpdate(float deltaTime) {
     bool tapped = AppMain::TouchTestRect(FVec2(0, 0), FVec2(AppMain::GetLogicalWidth(), AppMain::GetLogicalHeight()), 0, false);
-    deltaTime *= 2.0f;
+    if (tapped)
+        deltaTime *= 2.0f;
     stateTime += deltaTime;
     int oldPhase = box.phase;
     bool done = box.Update(deltaTime);

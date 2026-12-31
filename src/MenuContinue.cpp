@@ -49,7 +49,7 @@ EMIT inline void Continue::CheckNagStatus() {
 }
 
 void Continue::OnBeginEnter() {
-    continueButton->colour = Colour(COLOUR_BLUE);
+    continueButton->colour = COLOUR_BLUE;
     iconTime = 0;
     if (!purchasing && !confirming && canContinue) {
         if (AppMain::g_playerState.runStats[61] > 0)
@@ -108,7 +108,7 @@ void Continue::OnBeginEnter() {
         orBack->SetVisible(true);
         orText->SetVisible(true);
         advertImage->SetPosition(FVec2(centreX + 150.0f, heartY));
-        advertButton->colour = Colour(COLOUR_BLUE);
+        advertButton->colour = COLOUR_BLUE;
         advertButton->SetPosition(FVec2(centreX + 50.0f + 100.0f, heartY + 100.0f));
         advertIcon.widget->SetPosition(FVec2(centreX + 150.0f, heartY + 100.0f));
         advertGlow->SetPosition(FVec2(centreX + 150.0f, heartY));
@@ -158,22 +158,22 @@ void Continue::OnBeginEnter() {
             AppMain::FormatKNumberString(leaderboards->getLeaderboardScore(0, friendIndex - 1), otherScoreString);
             otherScoreText->SetText(otherScoreString);
             otherText->SetText(22);
-            ownColour = Colour(COLOUR_SCORE_BEHIND);
+            ownColour = COLOUR_SCORE_BEHIND;
         } else {
             AppMain::FormatKNumberString(leaderboards->getLeaderboardScore(0, friendIndex), otherScoreString);
             otherScoreText->SetText(otherScoreString);
             otherText->SetText(23);
-            ownColour = Colour(COLOUR_SCORE_AHEAD);
+            ownColour = COLOUR_SCORE_AHEAD;
         }
     } else {
         AppMain::FormatKNumberString(bestScore, otherScoreString);
         otherScoreText->SetText(otherScoreString);
         if (bestScore > score) {
             otherText->SetText(22);
-            ownColour = Colour(COLOUR_SCORE_BEHIND);
+            ownColour = COLOUR_SCORE_BEHIND;
         } else {
             otherText->SetText(23);
-            ownColour = Colour(COLOUR_SCORE_AHEAD);
+            ownColour = COLOUR_SCORE_AHEAD;
         }
     }
 
@@ -277,9 +277,9 @@ int Continue::OnUpdate(float newDeltaTime) {
     timeChart->SetRotation(1.0f - timeLeft / 6.0f);
     int seconds = (int)timeLeft + 1;
     snprintf(timeString, sizeof timeString, " %d's ", (float)seconds > 6.0f ? 6 : seconds);
-    SetWidgetColour(continueButton, pressedWidget == continueButton ? Colour(COLOUR_PINK) : Colour(COLOUR_BLUE));
-    SetWidgetColour(buyButton, pressedWidget == buyButton ? Colour(COLOUR_PINK) : BUY_COLOUR);
-    SetWidgetColour(advertButton, pressedWidget == advertButton ? Colour(COLOUR_PINK) : Colour(COLOUR_BLUE));
+    SetWidgetColour(continueButton, pressedWidget == continueButton ? COLOUR_PINK : COLOUR_BLUE);
+    SetWidgetColour(buyButton, pressedWidget == buyButton ? COLOUR_PINK : BUY_COLOUR);
+    SetWidgetColour(advertButton, pressedWidget == advertButton ? COLOUR_PINK : COLOUR_BLUE);
     return 0;
 }
 
@@ -301,7 +301,7 @@ void Continue::OnRender(PrimitiveBuffer* buffer) {
     /* A round frame for each score, made of four quarters. */
     float halfWidth = Hud::GetImageWidth((Hud::Image)0x45) * 0.9f * 0.5f;
     float halfHeight = Hud::GetImageHeight((Hud::Image)0x45) * 0.9f * 0.5f;
-    Hud::AddScaledSprite((Hud::Image)0x44, buffer, otherPosition.x, otherPosition.y - away, 0.9f, 0.9f, true, Colour(COLOUR_SCORE_AHEAD));
+    Hud::AddScaledSprite((Hud::Image)0x44, buffer, otherPosition.x, otherPosition.y - away, 0.9f, 0.9f, true, COLOUR_SCORE_AHEAD);
     Hud::AddScaledSprite((Hud::Image)0x45, buffer, otherPosition.x - halfWidth, otherPosition.y - away - halfHeight, 0.9f, 0.9f, true, 0xffffffff);
     Hud::AddScaledSprite((Hud::Image)0x45, buffer, otherPosition.x - halfWidth, otherPosition.y - away + halfHeight, 0.9f, -0.9f, true, 0xffffffff);
     Hud::AddScaledSprite((Hud::Image)0x45, buffer, otherPosition.x + halfWidth, otherPosition.y - away + halfHeight, -0.9f, -0.9f, true, 0xffffffff);
