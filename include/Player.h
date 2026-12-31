@@ -122,7 +122,8 @@ public:
         bool unknownE3b;             /* 0xe3b */
         int dashTicks;               /* 0xe3c, probably: frames that the dash still lasts */
         int deathTicks;              /* 0xe40, probably: above 0 while dying */
-        UNKNOWN(0xe44, 0xe4c);
+        int deathType;               /* 0xe44, DeathType, probably */
+        UNKNOWN(0xe48, 0xe4c);
         int unknownE4c;              /* 0xe4c */
         bool unknownE50;             /* 0xe50 */
         UNKNOWN(0xe51, 0xe5c);

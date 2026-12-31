@@ -44,7 +44,8 @@ enum ProgressFlag {
     PROGRESS_DOUBLE_BUBBLE = 1 << 1,   /**< bought */
     PROGRESS_TUTORIAL_DONE = 1 << 2,
     PROGRESS_GROUP_STARTED = 1 << 29,    /**< set while there is nothing to say about a new group of special stickers, probably */
-    PROGRESS_GROUP_COMPLETED = 1 << 30
+    PROGRESS_GROUP_COMPLETED = 1 << 30,
+    PROGRESS_USED_SHIELD = 1 << 25   /**< a filled shield was used once; the next ones cost more */
 };
 
 /** Bits of PlayerState::flags. */
@@ -54,14 +55,17 @@ enum PlayerFlag {
     FLAG_COLLECTED_1000000_BUBBLES = 1 << 4,
     FLAG_RAN_100000 = 1 << 7,
     FLAG_POPPED_1000_ENEMIES = 1 << 8,  /**< probably */
-    FLAG_POPPED_WITH_SHIELD = 1 << 9    /**< probably: an enemy with the shield on */
+    FLAG_POPPED_WITH_SHIELD = 1 << 9,   /**< probably: an enemy with the shield on */
+    FLAG_USED_10_HEARTS = 1 << 11
 };
 
 /** Statistics that missions count. Most are kept twice: for the whole save game and for the current run. */
 enum PlayerStat {
+    STAT_SCORE = 24,
     STAT_BUBBLES_COLLECTED = 25,
     STAT_BUBBLES_SPENT = 26,
     STAT_BUBBLES_BY_MAGNET = 27,
+    STAT_HEARTS_USED = 40,       /**< probably */
     STAT_STICKERS = 50,
     STAT_DISTANCE = 57,          /**< a float */
     STAT_JAMMER_OFFERS = 96,     /**< how often the missile jammer was offered as a boost, probably */
@@ -69,6 +73,7 @@ enum PlayerStat {
     STAT_DAILY_PLAY_DAY = 99,
     STAT_DAILY_PLAY_START = 100,
     STAT_COUNT = 102,
+    STAT_BEAT_BEST_SCORE = -3,
     STAT_WHOLE_COSTUME = -2,     /**< the costume worn, or -1 for a mix */
     STAT_COSTUME_PARTS = -6,     /**< parts owned, without the default costume */
     STAT_COSTUMES = -7,          /**< whole costumes owned */

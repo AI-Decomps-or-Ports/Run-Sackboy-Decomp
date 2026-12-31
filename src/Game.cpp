@@ -23,12 +23,28 @@ void SetPage(Page* page, int layer);
 void PushPage(Page* page, int layer, bool immediately);
 void PopPage(int layer, bool immediately);
 }
-namespace AppMain { void PauseAudio(); void SetInitialStickerOn(); Analytics* GetAnalytics(); }
+namespace AppMain {
+void PauseAudio();
+void SetInitialStickerOn();
+Analytics* GetAnalytics();
+float GetLogicalHeight();
+void AddWhiteOut(float amount);
+float GetWhiteOut();
+void AddAdvertTime(float seconds);
+bool WasTouching();
+bool HasBackBeenPressed();
+bool TouchTestRect(const FVec2& position, const FVec2& size, FVec2* outPosition, bool allowHeld);
+bool GetUsedHeart();
+void SetUsedHeart(bool used);
+void SetAdvertEvent(bool canShow);
+void SetParticleScrollX(float scroll);
+}
 namespace Resource {
 bool FacebookHasPublishPermissions();
 int GetLocale();
 u64 GetTime();
 float GetTimeInSeconds(u64 time);
+void ResetTouches();
 }
 namespace AsyncFile { int GetPendingCount(); }
 void AudioStopMusic();
@@ -83,7 +99,7 @@ if(Resource::GetTimeInSeconds(now - configRequestTime) > 3600.0f){configRequestT
     if (step >= 12) {
         world->CheckParallaxTextures();
         if (AsyncFile::GetPendingCount() == 0) {
-            unknown3c0 = 0;
+            timeError = 0.0f;
             return true;
         }
     }
@@ -116,7 +132,7 @@ void Game::Enter() {
     camera.position = config.cameraPos;
     camera.fovY = config.cameraFovY;
     Menu::SetPage(0, 0);
-    unknown3c0 = 0;
+    timeError = 0.0f;
     unknown8985 = true;
     introScreenActive = true;
     Menu::PushPage((Menu::Page*)introScreenPage, 0, false);
@@ -149,13 +165,13 @@ void Game::Enter() {
 
 void Game::Reset() {
     PlayerState* state = AppMain::GetPlayerState();
-    bestStat24.i = state->bestStats[24].i;
+    bestScore.i = state->bestStats[STAT_SCORE].i;
     unknown27 = true;
     runTime = 0.0f;
-    unknown3c8 = 0.0f;
+    frameCount = 0;
     runBubbles = 0;
     shieldBubbles = 0;
-    unknown3ec = 0;
+    score = 0;
     bonusScore = 0;
     continuesUsed = 0;
     for (int i = 0; i < SPECIAL_COUNT; i++)
@@ -174,7 +190,7 @@ void Game::Reset() {
     state->ResetRunStats();
     state->missions.ResetInOneGame();
 int costume = -1; if (state->costumeWorn[0] == state->costumeWorn[1] && state->costumeWorn[0] == state->costumeWorn[2]) costume = state->costumeWorn[0];    SetStat(STAT_WHOLE_COSTUME, costume);
-    SetStat(-3, 0);
+    SetStat(STAT_BEAT_BEST_SCORE, 0);
     SetStat(-1, 0);
     SetStat(-4, 0);
     SetStat(-5, 0);
@@ -199,14 +215,14 @@ void Game::RenderPostSpecialsSelection2D(PrimitiveBuffer* buffer) {
                              1.0f, 1.0f, true, ~0u);
     } else {
         startSpecials.pressedTime += 1.0f / 60.0f;
-        float growth = 1.0125f;
         if (startSpecials.pressedTime > 0.25f) {
-            growth = 1.025f;
             startSpecials.timer -= 8;
             if (startSpecials.timer < 0)
                 startSpecials.timer = 0;
+            startSpecials.pressedScale *= 1.025f;
+        } else {
+            startSpecials.pressedScale *= 1.0125f;
         }
-        startSpecials.pressedScale *= growth;
         startSpecials.pressedPosition.y += startSpecials.pressedScale * -4.0f;
         colour = startSpecials.timer << 24 | 0xffffff;
     }
@@ -275,9 +291,11 @@ int Game::GetCurrentMultiplier() { return multiplier; }
 
 double Game::CalculateScore() {
     PlayerState* state = AppMain::GetPlayerState();
-    double score = (double)state->RunStatFloat(STAT_DISTANCE) + state->runStats[STAT_BUBBLES_COLLECTED] * 2.5f;
-    score += (float)bonusScore;
-    return (float)multiplier * score;
+    double result = state->runStats[STAT_BUBBLES_COLLECTED] * 2.5f;
+    float scale = multiplier;
+    result += state->RunStatFloat(STAT_DISTANCE);
+    result += (float)bonusScore;
+    return scale * result;
 }
 
 bool Game::HasShownMissionDisplay() { return missionDisplayActive && Menu::GetPage(0) != (Menu::Page*)missionOverlay; }
@@ -556,13 +574,13 @@ void Game::AddTime(float time) {
     if (player->data.pickupCount > 0.0f) {
         AddStat(5, time);
         AddStat(6, time);
+        /* ORIGINAL BEHAVIOR: the statistics of the pickups overlap; DumpPickup shows that each has two of its own. */
+        for (int i = 0; i < 4; i++)
+            if (player->data.pickupTime[i] > 0.0f) {
+                AddStat(7 + i, time);
+                AddStat(8 + i, time);
+            }
     }
-    /* ORIGINAL BEHAVIOR: the statistics of the pickups overlap; DumpPickup shows that each has two of its own. */
-    for (int i = 0; i < 4; i++)
-        if (player->data.pickupTime[i] > 0.0f) {
-            AddStat(7 + i, time);
-            AddStat(8 + i, time);
-        }
     AddStat(1, time);
     AddStat(2, time);
     PlayerState* state = AppMain::GetPlayerState();
@@ -571,4 +589,147 @@ void Game::AddTime(float time) {
         state->dirty = true;
         state->SaveState();
     }
+}
+
+/** The part of Menu::Continue that is set from here. */
+struct ContinuePage {
+    UNKNOWN(0x0, 0xeec);
+    int score;               /* 0xeec */
+    UNKNOWN(0xef0, 0x1c1d);
+    bool unknown1c1d;        /* 0x1c1d */
+
+    void SetScore(int newScore) {
+        unknown1c1d = false;
+        score = newScore;
+    }
+};
+
+/** The boosts that begin with a flight to a later part of the level. */
+inline bool Game::HasHeadStart() { return specialActive[SPECIAL_HEAD_START] | specialActive[SPECIAL_MEGA_HEAD_START]; }
+
+/** The pause button, the shield button, the run itself, the score and the missions. */
+void Game::UpdateFrame(float time) {
+    Player* player = AppMain::GetPlayer();
+    PlayerState* state = AppMain::GetPlayerState();
+    float height = AppMain::GetLogicalHeight();
+    if (introScreenActive) {
+        running = false;
+        AppMain::GetToolTipManager()->Update(time);
+    } else if (paused || player->data.unknownE0a) {
+        running = false;
+        if (player->data.deathTicks > 0 || player->data.unknownE0a)
+            AppMain::AddWhiteOut(time * -2.0f);
+        if (Menu::GetPage(0) == (Menu::Page*)(continuePage + 0x44))
+            AppMain::GetToolTipManager()->Update(time);
+    } else {
+        AppMain::AddAdvertTime(time);
+        running = true;
+        if (HasShownMissionDisplay())
+            AppMain::GetToolTipManager()->Update(time);
+        if (player->data.runTime < 3.0f && HasHeadStart() && !unknown35) {
+            AppMain::AddWhiteOut(time * 0.4f);
+            if (AppMain::GetWhiteOut() >= 1.0f)
+                unknown35 = true;
+        } else {
+            AppMain::AddWhiteOut(time * -2.0f);
+        }
+        /* The pause button is in the top left corner, and bigger on screens with small pixels. */
+        float buttonSize = (displayDensity - 1.0f) * 25.6f + 128.0f;
+        float smallest = Hud::GetImageWidth((Hud::Image)2) * 1.1f;
+        if (buttonSize < smallest)
+            buttonSize = smallest;
+        if ((!AppMain::WasTouching() &&
+             AppMain::TouchTestRect(FVec2(buttonSize * -0.5f + 64.0f, buttonSize * -0.5f + 64.0f), FVec2(buttonSize, buttonSize), 0, false)) ||
+            AppMain::HasBackBeenPressed() == true) {
+            if (!unknown27 && !startSpecials.unknown84)
+                SetPaused(true, true);
+        } else {
+            unknown27 = false;
+            if (player->data.runTime < 3.0f && !(world->tutorialActive & !AppMain::GetCreditsActive()) &&
+                player->data.shieldTime == 0.0f && !player->data.unknownE0a && player->data.deathTicks <= 0) {
+                /* The shield button is in the bottom left corner. */
+                bool touched = AppMain::TouchTestRect(FVec2(0.0f, height - 160.0f), FVec2(160.0f, 160.0f), 0, false);
+                if (touched == true && !startSpecials.unknown84) {
+                    if (!(HasHeadStart() && !unknown35)) {
+                        Resource::ResetTouches();
+                        if (shieldBubbles >= shieldBubblesNeeded) {
+                            if (shieldBubblesNeeded == commerce.shieldPriceEasyPrefab) {
+                                state->progress |= PROGRESS_USED_SHIELD;
+                                state->dirty = true;
+                                shieldBubblesNeeded = commerce.shieldPriceNormal;
+                            } else {
+                                shieldBubblesNeeded = (u32)(shieldBubblesNeeded * 1.5f);
+                            }
+                            player->CollectShield();
+                            shieldBubbles = 0;
+                        }
+                    }
+                } else if (startSpecials.unknown84) {
+                    if (Menu::GetPage(0) == (Menu::Page*)pausePage)
+                        startSpecials.unknown84 = false;
+                }
+            }
+        }
+    }
+    if ((g_bFlyCam && !paused) || (!paused && IsCameraPickupPauseActive())) {
+        if (IsCameraPickupPauseActive()) {
+            world->UpdateCameraPickupPause(1.0f / 60.0f);
+            player->AdvanceAnimation(time);
+            AppMain::SetParticleScrollX(0.0f);
+        }
+    } else if (!paused) {
+        deltaTime = time;
+        timeError += time;
+        timeError -= 1.0f / 60.0f;
+        if (!introScreenActive)
+            runTime += 1.0f / 60.0f;
+        frameCount++;
+        float moved = world->Update(1.0f / 60.0f);
+        introStickers->Update(1.0f / 60.0f, gameStart);
+        float scroll = 0.0f - moved;
+        if (unknown2c) {
+            if (AppMain::GetUsedHeart() == true) {
+                AppMain::SetUsedHeart(false);
+                unknown2c = false;
+                world->UseContinue(false);
+                continuesUsed++;
+                player->CollectShieldAfterUsingHeart();
+                if ((u32)state->stats[STAT_HEARTS_USED] >= 10 && !(state->flags & FLAG_USED_10_HEARTS)) {
+                    state->flags |= FLAG_USED_10_HEARTS;
+                    state->dirty = true;
+                    state->SaveState();
+                }
+            }
+        } else {
+            int oldScore = score;
+            score = (int)CalculateScore();
+            if (score - oldScore > 0)
+                AddStat(STAT_SCORE, score - oldScore);
+            if ((u32)score > (u32)state->bestStats[STAT_SCORE].i) {
+                SetStat(STAT_BEAT_BEST_SCORE, 1);
+                AppMain::SetAdvertEvent(true);
+            }
+            if (player->data.unknownE0a) {
+                if (paused)
+                    return;
+                if ((world->tutorialActive & !AppMain::GetCreditsActive()) && player->data.deathType != 5) {
+                    unknown2c = false;
+                    world->ResetTutorial();
+                    world->UseContinue(false);
+                } else {
+                    *(bool*)&continuePage[0x1c1d] = false;
+                    *(int*)&continuePage[0xeec] = score;
+                    AppMain::GetToolTipManager()->Flush();
+                    Menu::PushPage((Menu::Page*)continuePage, 0, false);
+                    unknown2c = true;
+                }
+                return;
+            }
+        }
+        AppMain::SetParticleScrollX(scroll);
+    }
+    if (player->data.unknownE0a || (world->tutorialActive & !AppMain::GetCreditsActive()))
+        return;
+    UpdateStatsInOneGame();
+    UpdateMission(true);
 }

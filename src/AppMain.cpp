@@ -158,10 +158,9 @@ u32 GetPromoHeartsPackValue(u32 pack) {
     static const u32 packValues[] = {10, 30, 50, 100, 250, 500};
     if (pack >= 6)
         return 0;
-    u32 value = packValues[pack];
     if (g_pGame->commerce.promoHeartsMultiplier <= 1.0f)
-        return value;
-    return value * g_pGame->commerce.promoHeartsMultiplier;
+        return packValues[pack];
+    return packValues[pack] * g_pGame->commerce.promoHeartsMultiplier;
 }
 
 CommerceConfig* GetCommerceConfig() { return &g_pGame->commerce; }
