@@ -75,6 +75,8 @@ struct Credits {
     u32* file;              /* 0x0: starts with the number of lines */
     CreditsLine* lines;     /* 0x4 */
     void* afterLines;       /* 0x8, probably the text */
+
+    ~Credits() { delete[] file; }
 };
 
 /** A fixed list of prefabs to play instead of the queue, probably for testing. Empty in the finished game. */
@@ -190,9 +192,12 @@ struct World {
     Player* player;              /* 0x25ec */
     Parallax* parallax;          /* 0x25f0 */
     Parallax* nextParallax;      /* 0x25f4 */
-    UNKNOWN(0x25f8, 0x25fc);
-    GenericModel* unknownModel25fc;    /* 0x25fc */
-    UNKNOWN(0x2600, 0x2610);
+    PrimitiveBuffer* buffer25f8;       /* 0x25f8 */
+    PrimitiveBuffer* buffer25fc;       /* 0x25fc */
+    PrimitiveBuffer* buffer2600;       /* 0x2600 */
+    PrimitiveBuffer* buffer2604;       /* 0x2604 */
+    PrimitiveBuffer* buffer2608;       /* 0x2608 */
+    UNKNOWN(0x260c, 0x2610);
     Prop* creditsScoreboard;     /* 0x2610 */
     int shieldBubbles;           /* 0x2614: bubbles for the shield, added when the sequence is shown */
     UNKNOWN(0x2618, 0x2620);
@@ -256,6 +261,7 @@ struct World {
     bool PropExistsInQueue(int type, bool visibleOnly);
     void SetElectricDisabled(bool disabled);
     bool IsElectricDisabled();
+    PrefabSlot& GetCurrentSlot() { return slots[currentSlot]; }
     void DisableDangers();
 
     float Update(float deltaTime);

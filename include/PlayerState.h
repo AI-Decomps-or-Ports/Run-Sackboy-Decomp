@@ -17,6 +17,13 @@ struct MissionSlot {
     bool done[3];    /**< per part, for missions that have to be done in several worlds or runs */
     bool celebrated; /**< the menu has shown that it is done */
     StatValue progress[3];
+
+    bool IsDone(const MissionInfo* mission) const {
+        for (int part = 0; part < mission->partCount; part++)
+            if (!done[part])
+                return false;
+        return true;
+    }
 };
 
 struct MissionState {
@@ -61,6 +68,9 @@ enum PlayerStat {
     STAT_DAILY_PLAY_DAY = 99,
     STAT_DAILY_PLAY_START = 100,
     STAT_COUNT = 102,
+    STAT_WHOLE_COSTUME = -2,     /**< the costume worn, or -1 for a mix */
+    STAT_COSTUME_PARTS = -6,     /**< parts owned, without the default costume */
+    STAT_COSTUMES = -7,          /**< whole costumes owned */
     STAT_ALL_STICKERS = -8,
     STAT_ALL_STICKER_SETS = -9,
     STAT_SPECIAL_STICKERS = -12,
@@ -143,9 +153,16 @@ struct PlayerState {
         int word = set >> 3;
         return ((stickers[word] >> ((set - (word << 3)) * 4)) & 0xf) == 0xf;
     }
-    bool HasSpecialStickerSet(int set) const {
+    u32 GetSpecialStickerSet(int set) const {
         int word = set >> 3;
-        return ((specialStickers[word] >> ((set - (word << 3)) * 4)) & 0xf) == 0xf;
+        return (specialStickers[word] >> ((set - (word << 3)) * 4)) & 0xf;
+    }
+    bool HasSpecialStickerSet(int set) const { return GetSpecialStickerSet(set) == 0xf; }
+    void ClearProgress(u32 flag) {
+        if (progress & flag) {
+            progress -= flag;
+            dirty = true;
+        }
     }
 
     int& RunStat(int stat) { return stat >= 0 ? runStats[stat] : runStateStats[~stat]; }
@@ -192,6 +209,15 @@ struct PlayerState {
         TotalStatFloat(stat) = value;
         dirty = true;
         SetMissionStat(stat, value);
+    }
+
+    void ResetRunStats() { memset(runStats, 0, sizeof(runStats) + sizeof(runStateStats)); }
+
+    /** The costume that all three parts worn belong to, or -1. */
+    int GetWholeCostume() const {
+        if (costumeWorn[0] == costumeWorn[1] && costumeWorn[0] == costumeWorn[2])
+            return costumeWorn[0];
+        return -1;
     }
 
     /** Saves when a milestone for collecting is passed. */

@@ -31,46 +31,47 @@ struct __attribute__((packed)) BMFontCommon {
     u16 scaleW, scaleH;
 };
 
-Font::Font(const void* data, u32 size, Texture* fontTexture) {
+Font::Font(const void* file, u32 size, Texture* fontTexture) {
     memset(this, 0, sizeof(*this));
     texture = fontTexture;
     valid = false;
-    const char* bytes = (const char*)data;
-    if (bytes[0] != 'B' || bytes[1] != 'M' || bytes[2] != 'F')
-        return;
-    u32 offset = 4;
-    while (offset < size) {
-        BlockType type;
-        u32 blockSize = GetBMFontBlockInfo(bytes, offset, type);
-        if (blockSize > size - offset)
-            blockSize = size - offset;
-        if (type == BLOCK_CHARS) {
-            const BMFontChar* chars = (const BMFontChar*)(bytes + offset);
-            u32 count = blockSize / sizeof(BMFontChar);
-            for (u32 i = 0; i < count; i++) {
-                const BMFontChar& letter = chars[i];
-                if (letter.id < 256) {
-                    Glyph& glyph = glyphs[letter.id];
-                    glyph.size.x = letter.width;
-                    glyph.size.y = letter.height;
-                    glyph.uv0.x = letter.x * recipTextureSize.x;
-                    glyph.uv0.y = letter.y * recipTextureSize.y;
-                    glyph.uv1.x = glyph.uv0.x + glyph.size.x * recipTextureSize.x;
-                    glyph.uv1.y = glyph.uv0.y + glyph.size.y * recipTextureSize.y;
-                    glyph.offset.x = letter.xOffset;
-                    glyph.offset.y = letter.yOffset;
-                    glyph.advance = letter.xAdvance;
+    const char* data = (const char*)file;
+    bool isFont = false;
+    if (data[0] == 'B' && data[1] == 'M' && data[2] == 'F') {
+        u32 offset = 4;
+        while (offset < size) {
+            BlockType type;
+            u32 blockSize = GetBMFontBlockInfo(data, offset, type);
+            if (blockSize > size - offset)
+                blockSize = size - offset;
+            if (type == BLOCK_COMMON) {
+                const BMFontCommon* common = (const BMFontCommon*)(data + offset);
+                float width = common->scaleW, height = common->scaleH, textHeight = common->lineHeight;
+                recipWidth = 1.0f / width;
+                recipHeight = 1.0f / height;
+                lineHeight = textHeight;
+            } else if (type == BLOCK_CHARS) {
+                const BMFontChar* chars = (const BMFontChar*)(data + offset);
+                u32 count = blockSize / sizeof(BMFontChar);
+                for (u32 i = 0; i < count; i++) {
+                    const BMFontChar& letter = chars[i];
+                    if (letter.id < 256) {
+                        float x = letter.x, y = letter.y, width = letter.width, height = letter.height;
+                        float xOffset = letter.xOffset, yOffset = letter.yOffset, xAdvance = letter.xAdvance;
+                        Glyph& glyph = glyphs[letter.id];
+                        glyph.size = FVec2(width, height);
+                        glyph.uv0 = FVec2(x * recipWidth, y * recipHeight);
+                        glyph.uv1 = FVec2(glyph.uv0.x + width * recipWidth, glyph.uv0.y + height * recipHeight);
+                        glyph.offset = FVec2(xOffset, yOffset);
+                        glyph.advance = xAdvance;
+                    }
                 }
             }
-        } else if (type == BLOCK_COMMON) {
-            const BMFontCommon* common = (const BMFontCommon*)(bytes + offset);
-            recipTextureSize.x = 1.0f / common->scaleW;
-            recipTextureSize.y = 1.0f / common->scaleH;
-            lineHeight = common->lineHeight;
+            offset += blockSize;
         }
-        offset += blockSize;
+        isFont = true;
     }
-    valid = true;
+    valid = isFont;
 }
 
 Font::~Font() { delete texture; }
