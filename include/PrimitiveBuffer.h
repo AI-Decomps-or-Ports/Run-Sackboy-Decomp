@@ -38,11 +38,11 @@ public:
         FVec2 uv;                /* 0x8 */
         UBNVec4 colour;          /* 0x10 */
 
-        void Set(const FVec2& newPosition, const FVec2& newUv, u32 newColour) {
-            position.x = newPosition.x;
-            position.y = newPosition.y;
-            uv.x = newUv.x;
-            uv.y = newUv.y;
+        void Set(float x, float y, float u, float v, u32 newColour) {
+            position.x = x;
+            position.y = y;
+            uv.x = u;
+            uv.y = v;
             colour.Set(newColour);
         }
     };
@@ -120,9 +120,9 @@ public:
         SetPrimType(PRIM_TRIANGLES);
         Vertex* vertex = &vertices[vertexCount];
         Command* current = GetCommand();
-        vertex[0].Set(p0, FVec2(0.0f, 0.0f), colour0);
-        vertex[1].Set(p2, FVec2(0.0f, 0.0f), colour2);
-        vertex[2].Set(p1, FVec2(0.0f, 0.0f), colour1);
+        vertex[0].Set(p0.x, p0.y, 0.0f, 0.0f, colour0);
+        vertex[1].Set(p2.x, p2.y, 0.0f, 0.0f, colour2);
+        vertex[2].Set(p1.x, p1.y, 0.0f, 0.0f, colour1);
         current->vertexCount += 3;
         vertexCount += 3;
     }
@@ -132,9 +132,9 @@ public:
         SetPrimType(PRIM_TRIANGLES);
         Vertex* vertex = &vertices[vertexCount];
         Command* current = GetCommand();
-        vertex[0].Set(p0, uv0, colour0);
-        vertex[1].Set(p2, uv2, colour2);
-        vertex[2].Set(p1, uv1, colour1);
+        vertex[0].Set(p0.x, p0.y, uv0.x, uv0.y, colour0);
+        vertex[1].Set(p2.x, p2.y, uv2.x, uv2.y, colour2);
+        vertex[2].Set(p1.x, p1.y, uv1.x, uv1.y, colour1);
         current->vertexCount += 3;
         vertexCount += 3;
     }
@@ -159,8 +159,10 @@ public:
             return;
         if (!(topLeft.x >= clipMin.x && topLeft.y >= clipMin.y && bottomRight.x < clipMax.x &&
               bottomRight.y < clipMax.y)) {
-            float width = bottomRight.x - topLeft.x;
             float uvWidth = uv1.x - uv0.x;
+            float width = bottomRight.x - topLeft.x;
+            float uvHeight = uv1.y - uv0.y;
+            float height = bottomRight.y - topLeft.y;
             if (topLeft.x < clipMin.x) {
                 uv0.x += uvWidth * ((clipMin.x - topLeft.x) / width);
                 topLeft.x = clipMin.x;
@@ -169,8 +171,6 @@ public:
                 uv1.x -= uvWidth * ((bottomRight.x - clipMax.x) / width);
                 bottomRight.x = clipMax.x;
             }
-            float height = bottomRight.y - topLeft.y;
-            float uvHeight = uv1.y - uv0.y;
             if (topLeft.y < clipMin.y) {
                 uv0.y += uvHeight * ((clipMin.y - topLeft.y) / height);
                 topLeft.y = clipMin.y;
