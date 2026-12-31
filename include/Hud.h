@@ -28,6 +28,8 @@ void AddScaledSprite(Texture* texture, PrimitiveBuffer* buffer, float x, float y
                      bool centre, u32 colour);
 void AddPartialSprite(Image image, PrimitiveBuffer* buffer, float x, float y, float width, float height, float partX,
                       float partY, float scaleX, float scaleY, bool centre, u32 colour);
+void AddScaledPieChart(Image image, PrimitiveBuffer* buffer, float x, float y, float scaleX, float scaleY, float from,
+                       float to, bool centre, u32 colour);
 void AddRotatedPartialSprite(Image image, PrimitiveBuffer* buffer, float x, float y, float scale, float angle,
                              float width, float height, float partX, float partY, u32 colour);
 void AddRotatedSprite(Image image, PrimitiveBuffer* buffer, float x, float y, float scale, float angle, u32 colour,
@@ -46,4 +48,8 @@ void AddStretchSpriteClip(Texture* texture, PrimitiveBuffer* buffer, float x, fl
                           u32 colour);
 void AddScaledSpriteClip(Texture* texture, PrimitiveBuffer* buffer, float x, float y, float scaleX, float scaleY,
                          u32 colour);
+void AddBorderSprite(Image image, PrimitiveBuffer* buffer, float x, float y, float width, float height, float border,
+                     u32 colour);
+void AddBorderSpriteClip(Image image, PrimitiveBuffer* buffer, float x, float y, float width, float height,
+                         float border, u32 colour);
 }

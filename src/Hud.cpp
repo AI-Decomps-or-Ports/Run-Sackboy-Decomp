@@ -5,6 +5,8 @@
 #include "PrimitiveBuffer.h"
 #include "Texture.h"
 
+#define PI 3.14159f
+
 /** Which atlas a picture is in. */
 struct HudFileData {
     const char* name;    /* 0x0, probably */
@@ -174,6 +176,72 @@ void Hud::AddScaledSprite(Texture* texture, PrimitiveBuffer* buffer, float x, fl
                     FVec2(drawX + scaledWidth, drawY + scaledHeight), FVec2(drawX, drawY + scaledHeight),
                     FVec2(0.0f, 0.0f),
                     FVec2(1.0f, 0.0f), FVec2(1.0f, 1.0f), FVec2(0.0f, 1.0f), colour, colour, colour, colour);
+}
+
+/** Draws a slice of a picture, like a clock hand's path. from and to: 0 is up, 1 is once around clockwise. */
+void Hud::AddScaledPieChart(Image image, PrimitiveBuffer* buffer, float x, float y, float scaleX, float scaleY,
+                            float from, float to, bool centre, u32 colour) {
+    Texture* texture = GetTexture(image);
+    if (texture) {
+        const SubImage* subImage = texture->GetSubImage(GetTextureImageIndex(image));
+        if (subImage) {
+            float texelU = subImage->recipTextureWidth;
+            float texelV = subImage->recipTextureHeight;
+            float left = subImage->x;
+            float top = subImage->y;
+            float width = subImage->width;
+            float height = subImage->height;
+            float u0 = texelU * left;
+            float v0 = texelV * top;
+            float u1 = texelU * (left + width);
+            float v1 = texelV * (top + height);
+            float scaledWidth = width * scaleX;
+            float scaledHeight = height * scaleY;
+            float drawX, drawY;
+            if (centre == true) {
+                drawX = x - scaleX * 0.5f * width;
+                drawY = y - scaleY * 0.5f * height;
+            } else {
+                drawX = x + (1.0f - scaleX) * 0.5f * width;
+                drawY = y + (1.0f - scaleY) * 0.5f * height;
+            }
+            buffer->SetTexture(texture);
+            if (to < from)
+                to += 1.0f;
+            float middleU = (u0 + u1) * 0.5f;
+            float middleV = (v0 + v1) * 0.5f;
+            float radiusU = u1 - middleU;
+            float radiusV = v1 - middleV;
+            float radiusX = scaledWidth * 0.5f;
+            float radiusY = scaledHeight * 0.5f;
+            float middleX = radiusX + drawX;
+            float middleY = radiusY + drawY;
+            float lastSine = sinf(from * 2.0f * PI);
+            float lastCosine = cosf(from * 2.0f * PI);
+            float turn = from + 0.05f;
+            while (turn < to) {
+                float sine = sinf(turn * 2.0f * PI);
+                float cosine = cosf(turn * 2.0f * PI);
+                buffer->AddTriangle(FVec2(middleX, middleY),
+                                    FVec2(middleX + radiusX * lastSine, middleY - radiusY * lastCosine),
+                                    FVec2(middleX + radiusX * sine, middleY - radiusY * cosine), FVec2(middleU, middleV),
+                                    FVec2(middleU + radiusU * lastSine, middleV - radiusV * lastCosine),
+                                    FVec2(middleU + radiusU * sine, middleV - radiusV * cosine), colour, colour, colour);
+                lastSine = sine;
+                lastCosine = cosine;
+                turn += 0.05f;
+            }
+            if (turn > to)
+                turn = to;
+            float sine = sinf(turn * 2.0f * PI);
+            float cosine = cosf(turn * 2.0f * PI);
+            buffer->AddTriangle(FVec2(middleX, middleY),
+                                FVec2(middleX + radiusX * lastSine, middleY - radiusY * lastCosine),
+                                FVec2(middleX + radiusX * sine, middleY - radiusY * cosine), FVec2(middleU, middleV),
+                                FVec2(middleU + radiusU * lastSine, middleV - radiusV * lastCosine),
+                                FVec2(middleU + radiusU * sine, middleV - radiusV * cosine), colour, colour, colour);
+        }
+    }
 }
 
 /** Like AddScaledSprite, for a part of the picture. */
@@ -449,4 +517,127 @@ void Hud::AddScaledSpriteClip(Texture* texture, PrimitiveBuffer* buffer, float x
     buffer->SetTexture(texture);
     buffer->AddQuadClipFast(FVec2(x, y), FVec2(x + scaledWidth, y + scaledHeight), FVec2(0.0f, 0.0f),
                             FVec2(1.0f, 1.0f), colour, colour, colour, colour);
+}
+
+/** Draws a frame of any size: the corners of the picture keep their size (border), the edges and the middle stretch.
+ *  ORIGINAL BEHAVIOR: if there isn't enough room for the corners they get smaller, but still show the whole corner. */
+void Hud::AddBorderSprite(Image image, PrimitiveBuffer* buffer, float x, float y, float width, float height,
+                          float border, u32 colour) {
+    Texture* texture = GetTexture(image);
+    if (texture) {
+        const SubImage* subImage = texture->GetSubImage(GetTextureImageIndex(image));
+        if (subImage) {
+            float texelU = subImage->recipTextureWidth;
+            float texelV = subImage->recipTextureHeight;
+            float left = subImage->x;
+            float top = subImage->y;
+            float imageWidth = subImage->width;
+            float imageHeight = subImage->height;
+            buffer->SetTexture(texture);
+            float borderX = border;
+            float borderY = border;
+            if (width * 0.5f < borderX)
+                borderX = width * 0.5f;
+            if (height * 0.5f < borderY)
+                borderY = height * 0.5f;
+            float x1 = x + borderX;
+            float x2 = x1 + (width - (borderX + borderX));
+            float x3 = x + width;
+            float y1 = y + borderY;
+            float y2 = y1 + (height - (borderY + borderY));
+            float y3 = y + height;
+            float u0 = texelU * left;
+            float u1 = texelU * (left + border);
+            float u2 = texelU * (left + (imageWidth - border));
+            float u3 = texelU * (left + imageWidth);
+            float v0 = texelV * top;
+            float v1 = texelV * (top + border);
+            float v2 = texelV * (top + (imageHeight - border));
+            float v3 = texelV * (top + imageHeight);
+            buffer->AddQuad(FVec2(x1, y1), FVec2(x2, y1), FVec2(x2, y2), FVec2(x1, y2),
+                            FVec2(u1, v1), FVec2(u2, v1), FVec2(u2, v2), FVec2(u1, v2),
+                            colour, colour, colour, colour);
+            buffer->SetTexture(texture);
+            buffer->AddQuad(FVec2(x, y), FVec2(x1, y), FVec2(x1, y1), FVec2(x, y1),
+                            FVec2(u0, v0), FVec2(u1, v0), FVec2(u1, v1), FVec2(u0, v1),
+                            colour, colour, colour, colour);
+            buffer->AddQuad(FVec2(x1, y), FVec2(x2, y), FVec2(x2, y1), FVec2(x1, y1),
+                            FVec2(u1, v0), FVec2(u2, v0), FVec2(u2, v1), FVec2(u1, v1),
+                            colour, colour, colour, colour);
+            buffer->AddQuad(FVec2(x2, y), FVec2(x3, y), FVec2(x3, y1), FVec2(x2, y1),
+                            FVec2(u2, v0), FVec2(u3, v0), FVec2(u3, v1), FVec2(u2, v1),
+                            colour, colour, colour, colour);
+            buffer->AddQuad(FVec2(x, y1), FVec2(x1, y1), FVec2(x1, y2), FVec2(x, y2),
+                            FVec2(u0, v1), FVec2(u1, v1), FVec2(u1, v2), FVec2(u0, v2),
+                            colour, colour, colour, colour);
+            buffer->AddQuad(FVec2(x2, y1), FVec2(x3, y1), FVec2(x3, y2), FVec2(x2, y2),
+                            FVec2(u2, v1), FVec2(u3, v1), FVec2(u3, v2), FVec2(u2, v2),
+                            colour, colour, colour, colour);
+            buffer->AddQuad(FVec2(x, y2), FVec2(x1, y2), FVec2(x1, y3), FVec2(x, y3),
+                            FVec2(u0, v2), FVec2(u1, v2), FVec2(u1, v3), FVec2(u0, v3),
+                            colour, colour, colour, colour);
+            buffer->AddQuad(FVec2(x1, y2), FVec2(x2, y2), FVec2(x2, y3), FVec2(x1, y3),
+                            FVec2(u1, v2), FVec2(u2, v2), FVec2(u2, v3), FVec2(u1, v3),
+                            colour, colour, colour, colour);
+            buffer->AddQuad(FVec2(x2, y2), FVec2(x3, y2), FVec2(x3, y3), FVec2(x2, y3),
+                            FVec2(u2, v2), FVec2(u3, v2), FVec2(u3, v3), FVec2(u2, v3),
+                            colour, colour, colour, colour);
+        }
+    }
+}
+
+void Hud::AddBorderSpriteClip(Image image, PrimitiveBuffer* buffer, float x, float y, float width, float height,
+                              float border, u32 colour) {
+    Texture* texture = GetTexture(image);
+    if (texture) {
+        const SubImage* subImage = texture->GetSubImage(GetTextureImageIndex(image));
+        if (subImage) {
+            float texelU = subImage->recipTextureWidth;
+            float texelV = subImage->recipTextureHeight;
+            float left = subImage->x;
+            float top = subImage->y;
+            float imageWidth = subImage->width;
+            float imageHeight = subImage->height;
+            buffer->SetTexture(texture);
+            float borderX = border;
+            float borderY = border;
+            if (width * 0.5f < borderX)
+                borderX = width * 0.5f;
+            if (height * 0.5f < borderY)
+                borderY = height * 0.5f;
+            float x1 = x + borderX;
+            float x2 = x1 + (width - (borderX + borderX));
+            float x3 = x + width;
+            float y1 = y + borderY;
+            float y2 = y1 + (height - (borderY + borderY));
+            float y3 = y + height;
+            float u0 = texelU * left;
+            float u1 = texelU * (left + border);
+            float u2 = texelU * (left + (imageWidth - border));
+            float u3 = texelU * (left + imageWidth);
+            float v0 = texelV * top;
+            float v1 = texelV * (top + border);
+            float v2 = texelV * (top + (imageHeight - border));
+            float v3 = texelV * (top + imageHeight);
+            buffer->AddQuadClipFast(FVec2(x1, y1), FVec2(x2, y2), FVec2(u1, v1), FVec2(u2, v2),
+                                    colour, colour, colour, colour);
+            buffer->SetTexture(texture);
+            buffer->AddQuadClipFast(FVec2(x, y), FVec2(x1, y1), FVec2(u0, v0), FVec2(u1, v1),
+                                    colour, colour, colour, colour);
+            buffer->AddQuadClipFast(FVec2(x1, y), FVec2(x2, y1), FVec2(u1, v0), FVec2(u2, v1),
+                                    colour, colour, colour, colour);
+            buffer->AddQuadClipFast(FVec2(x2, y), FVec2(x3, y1), FVec2(u2, v0), FVec2(u3, v1),
+                                    colour, colour, colour, colour);
+            buffer->AddQuadClipFast(FVec2(x, y1), FVec2(x1, y2), FVec2(u0, v1), FVec2(u1, v2),
+                                    colour, colour, colour, colour);
+            buffer->AddQuadClipFast(FVec2(x2, y1), FVec2(x3, y2), FVec2(u2, v1), FVec2(u3, v2),
+                                    colour, colour, colour, colour);
+            buffer->AddQuadClipFast(FVec2(x, y2), FVec2(x1, y3), FVec2(u0, v2), FVec2(u1, v3),
+                                    colour, colour, colour, colour);
+            buffer->AddQuadClipFast(FVec2(x1, y2), FVec2(x2, y3), FVec2(u1, v2), FVec2(u2, v3),
+                                    colour, colour, colour, colour);
+            buffer->AddQuadClipFast(FVec2(x2, y2), FVec2(x3, y3), FVec2(u2, v2), FVec2(u3, v3),
+                                    colour, colour, colour, colour);
+        }
+    }
 }
