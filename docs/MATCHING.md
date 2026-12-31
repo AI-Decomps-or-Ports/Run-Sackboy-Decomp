@@ -11,6 +11,9 @@ What has been learned about how the original was written and compiled. Add to th
 | `tools/vtable.py '<regex>'` | The virtual functions of a class, in order |
 | `tools/verify.py` | Build and compare everything |
 | `tools/verify.py --no-build --diff '<regex>'` | What still differs |
+| `tools/audit.py '<regex>'` | Wrong numbers, calls and members in functions that don't match |
+| `tools/verify_data.py` | Compare all variables, tables and vtables, with the values set at the start |
+| `tools/verify_data.py --show '<name>'` | The content of one variable in the original |
 | `tools/file_map.py [--check]` | Which source file of the original each function was in, and what is elsewhere here |
 | `tools/sort_functions.py src/X.cpp` | Puts the functions of a file in the original's order |
 

@@ -16,6 +16,7 @@ bool g_bFlyCam;
 FVec3 g_flyCamPos;
 FVec3 g_flyCamDir(0.0f, 0.0f, 1.0f);
 FVec3 g_flyCamSide(1.0f, 0.0f, 1.0f);
+bool Game::m_bEnableDrawDebug;
 
 void PrintNumber(int number, char* outText);
 int GetCachedLocalesFormatDecMark();
