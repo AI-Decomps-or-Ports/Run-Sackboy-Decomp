@@ -719,7 +719,7 @@ void Prefab::UpdateProps(float deltaTime, const FVec2& playerVelocity, float pla
                     prop->offset.x = 0.0f;
                     prop->offset.y = 0.0f;
                 } else if (behaviour->move == MOVE_SWING_Y) {
-                    prop->position.y += sinf((time + behaviour->phase) * behaviour->speed) * behaviour->amplitudeY;
+                    prop->position.y += sinf((time + behaviour->phase) * behaviour->speed) * behaviour->amplitudeX;
                     prop->offset.x = 0.0f;
                     prop->offset.y = 0.0f;
                 } else if (behaviour->move == MOVE_CIRCLE) {
@@ -1062,8 +1062,10 @@ void Prefab::UpdateProps(float deltaTime, const FVec2& playerVelocity, float pla
                     if (flags & PROP_FLAG_COLLECT) {
                         prop->visible = false;
                         for (int child = prop->firstChild; child >= 0; child = props[child].nextSibling) {
-                            if (props[child].unknownC == 0)
+                            if (props[child].unknownC == 0) {
                                 props[child].visible = false;
+                                props[child].active = false;
+                            }
                         }
                         if (prop->flags & PROP_FLAG_ENEMY) {
                             PopBrain(prop, true, AppMain::GetGame()->world->player->data.shieldTime > 0.0f);

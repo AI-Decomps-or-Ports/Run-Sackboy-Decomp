@@ -246,6 +246,15 @@ public:
             if (!(meshes[i].flags & 2) && (meshes[i].blendMode == 1 || meshes[i].blendMode == 2))
                 RenderMeshWithParams(i, program, clip, frame, nextFrame, frame2, nextFrame2, meshMask);
     }
+    /** Everything that needs what is behind it: the see-through meshes and those that refract. */
+    inline void RenderBlendedAndRefracting(Shaders::ProgramName program, const FrustumClip* clip = NULL, int frame = 0,
+        int nextFrame = -1, int frame2 = -1, int nextFrame2 = -1, u32 meshMask = 0xffffffff) {
+        if (pending)
+            return;
+        for (int i = 0; i < meshCount; i++)
+            if ((meshes[i].flags & 2) || meshes[i].blendMode == 1 || meshes[i].blendMode == 2)
+                RenderMeshWithParams(i, program, clip, frame, nextFrame, frame2, nextFrame2, meshMask);
+    }
     /** All of it at once. */
     inline void RenderAll(Shaders::ProgramName program, const FrustumClip* clip = NULL, int frame = 0, int nextFrame = -1,
         int frame2 = -1, int nextFrame2 = -1, u32 meshMask = 0xffffffff) {
