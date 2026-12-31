@@ -31,7 +31,66 @@ public:
         kHodographY, kHodographZ, COUNT
     };
 
+    /* Each fills the table up to one input, see ParamTable.cpp. */
+    struct _PREkTime;
+    struct _PREkWorld;
+    struct _PREkViewProj;
+    struct _PREkWorldViewProj;
+    struct _PREkShadowViewProj;
+    struct _PREkEyePos;
+    struct _PREkEyeDir;
+    struct _PREkLightDir;
+    struct _PREkLightCol;
+    struct _PREkExtrudeDir;
+    struct _PREkAmbientCol;
+    struct _PREkReflectAlpha;
+    struct _PREkDiffuse;
+    struct _PREkTint;
+    struct _PREkTex;
+    struct _PREkTex1;
+    struct _PREkTex2;
+    struct _PREkTex3;
+    struct _PREkShadowMap;
+    struct _PREkBloom;
+    struct _PREkSpecVec;
+    struct _PREkSpecLut;
+    struct _PREkNormCube;
+    struct _PREkRefMap;
+    struct _PREkCubeMap;
+    struct _PREkOffset;
+    struct _PREkScale;
+    struct _PREkScaleUV;
+    struct _PREkTranslate;
+    struct _PREkTranslateUV;
+    struct _PREkGlintX;
+    struct _PREkOutlineColour;
+    struct _PREkRecipScreen;
+    struct _PREkDisplacement;
+    struct _PREkBlend;
+    struct _PREkBlend2;
+    struct _PREkBlend3;
+    struct _PREkOrientUp;
+    struct _PREkOrientRight;
+    struct _PREkScaleBias2D;
+    struct _PREkScale3D;
+    struct _PREkBias3D;
+    struct _PREkScale3D1;
+    struct _PREkBias3D1;
+    struct _PREkScale3D2;
+    struct _PREkBias3D2;
+    struct _PREkScale3D3;
+    struct _PREkBias3D3;
+    struct _PREkBezierX;
+    struct _PREkBezierY;
+    struct _PREkBezierZ;
+    struct _PREkHodographX;
+    struct _PREkHodographY;
+    struct _PREkHodographZ;
+    struct _PRECOUNT;
+
     Parameter parameters[COUNT];
+
+    ParamTable();
 
     template <class T> void Set(Id id, const T* value) { parameters[id].value = value; }
 };
