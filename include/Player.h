@@ -131,7 +131,8 @@ public:
         UNKNOWN(0xe11, 0xe14);
         float unknownE14;            /* 0xe14 */
         float runTime;               /* 0xe18, probably: the auto shield is only offered in the first 3 seconds */
-        UNKNOWN(0xe1c, 0xe24);
+        float bubbleHeightSum;       /* 0xe1c: of the bubbles a little way ahead, for the arrow that shows the way */
+        int bubbleHeightCount;       /* 0xe20 */
         bool stuck;                  /* 0xe24: holds on to a sticky prop */
         bool unknownE25;             /* 0xe25 */
         bool unknownE26;             /* 0xe26 */
