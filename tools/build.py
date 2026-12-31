@@ -17,9 +17,10 @@ FLAGS += ["--sysroot=" + NDK + "/platforms/android-16/arch-arm"]
 for folder in ("include", "libs/armeabi-v7a/include"):
     FLAGS += ["-isystem", NDK + "/sources/cxx-stl/gnu-libstdc++/4.8/" + folder]
 
-# clang 3.5 stops duplicating loops (loop unswitching) when it has done it often enough in one source file. In the original the
-# menu pages seem to have been compiled together, with that limit already used up, so here they are compiled without it.
-FILE_FLAGS = {"src/Menu*.cpp": ["-mllvm", "-loop-unswitch-threshold=0"]}
+# clang 3.5 stops duplicating loops (loop unswitching) when it has done it often enough in one source file. In the original
+# AppMain.cpp and all menu pages were one file, and that limit was used up early, so here they are compiled without it.
+NO_LOOP_COPIES = ["-mllvm", "-loop-unswitch-threshold=0"]
+FILE_FLAGS = {"src/AppMain.cpp": NO_LOOP_COPIES, "src/Menu*.cpp": NO_LOOP_COPIES}
 
 
 def flags_for(src):

@@ -1203,39 +1203,8 @@ void DrawDebugLocator(const FVec3& position) {
     if (g_pLocator)
         g_pLocator->RenderAll(PROGRAM_OF_MESH);
 }
-/** Writes a number with the separators of the language, for example 12.345. */
-void FormatKNumberString(int number, char* outText) {
-    int digits = 1;
-    for (int rest = number; rest >= 10; rest /= 10)
-        digits++;
-    if (digits > 16)
-        return;
-    char plain[16];
-    sprintf(plain, "%d", number);
-    int format = GetCachedLocalesFormatDecMark();
-    char separator = ',';
-    if (format == 1)
-        separator = '.';
-    else if (format == 2 || format == 4)
-        separator = ' ';
-    /* Builds the text from its end. */
-    char reversed[20];
-    int group = 0;
-    int length = 0;
-    for (int i = digits; i > 0; i--) {
-        reversed[length++] = plain[i - 1];
-        group++;
-        if (group >= 3 && i - 1 > 0 && ((format == 4 && digits > 4) || format != 4 || group > 3)) {
-            reversed[length++] = separator;
-            group = 0;
-        }
-    }
-    reversed[length] = 0;
-    int written = 0;
-    while (length > 0)
-        outText[written++] = reversed[--length];
-    outText[written] = 0;
-}
+
+void FormatKNumberString(int number, char* outText);
 
 /** Asks whether the player wants to buy the smallest pack of bubbles that is enough. */
 const char* GetCantAffordNeedBubblesString(u32 needed, const char*& outProduct, int& outBubbles) {
