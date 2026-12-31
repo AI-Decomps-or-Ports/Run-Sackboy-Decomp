@@ -153,50 +153,45 @@ bool PrimitiveBuffer::Render(bool is3D, bool upload) {
         Shaders::ProgramInfo* glint = Shaders::GetProgram(Shaders::PRIM_BUFFER_TEX_GLINT_2D);
         Shaders::ProgramInfo* col = Shaders::GetProgram(Shaders::PRIM_BUFFER_COL_2D);
         u32 bindingGlint = bindingTexGlint2D;
-        u32 bindingCol, bindingTex;
+        u32 bindingTex = bindingTex2D;
+        u32 bindingCol = bindingCol2D;
         if (is3D == true) {
             tex = Shaders::GetProgram(Shaders::PRIM_BUFFER_TEX_3D);
             col = Shaders::GetProgram(Shaders::PRIM_BUFFER_COL_3D);
-            bindingCol = bindingCol3D;
             bindingTex = bindingTex3D;
-        } else {
-            bindingCol = bindingCol2D;
-            bindingTex = bindingTex2D;
+            bindingCol = bindingCol3D;
         }
         Program* texProgram = tex->program;
         Program* glintProgram = glint->program;
         Program* colProgram = col->program;
         ParamTable* parameters = tex->paramTable;
         parameters->Set(ParamTable::kGlintX, &g_glintX);
+        u32 i = 0;
         u8 lastBlendMode = 255;
-        for (u32 i = 0; i < vertexCount;) {
+        while (i < vertexCount) {
             Command* current = (Command*)&vertices[i];
             if (current->vertexCount == 0)
                 break;
-            if (current->blendMode != lastBlendMode && current->blendMode != BLEND_KEEP) {
-                if (current->blendMode == BLEND_NONE) {
-                    glDisable(GL_BLEND);
-                } else {
-                    glEnable(GL_BLEND);
-                    glEnable(GL_BLEND);
-                    switch (current->blendMode) {
-                    case BLEND_ALPHA:
-                    case BLEND_GLINT:
+            if (current->blendMode != lastBlendMode) {
+                if (current->blendMode != BLEND_KEEP) {
+                    if (current->blendMode == BLEND_NONE) {
+                        glDisable(GL_BLEND);
+                    } else {
+                        glEnable(GL_BLEND);
+                        glEnable(GL_BLEND);
+                    if (current->blendMode == BLEND_ALPHA || current->blendMode == BLEND_GLINT) {
                         glBlendEquation(GL_FUNC_ADD);
                         glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
-                        break;
-                    case BLEND_DEST_ALPHA:
+                    } else if (current->blendMode == BLEND_DEST_ALPHA) {
                         glBlendEquation(GL_FUNC_ADD);
                         glBlendFunc(GL_DST_ALPHA, GL_ONE_MINUS_DST_ALPHA);
-                        break;
-                    case BLEND_ADD:
+                    } else if (current->blendMode == BLEND_ADD) {
                         glBlendEquation(GL_FUNC_ADD);
                         glBlendFunc(GL_ONE, GL_ONE);
-                        break;
-                    case BLEND_ALPHA_ADD:
+                    } else if (current->blendMode == BLEND_ALPHA_ADD) {
                         glBlendEquation(GL_FUNC_ADD);
                         glBlendFunc(GL_SRC_ALPHA, GL_ONE);
-                        break;
+                    }
                     }
                 }
                 lastBlendMode = current->blendMode;
@@ -229,8 +224,8 @@ bool PrimitiveBuffer::Render(bool is3D, bool upload) {
             GenericMesh::m_metricsMeshCount++;
             i += current->vertexCount + 1;
         }
-        currentBuffer = (currentBuffer + 1) % bufferCount;
     }
+    currentBuffer = (currentBuffer + 1) % bufferCount;
     vertexCount = 1;
     command = 0;
     blendMode = BLEND_KEEP;
