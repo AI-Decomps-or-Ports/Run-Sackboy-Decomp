@@ -484,7 +484,7 @@ void ShopBubbles::OnBeginEnter() {
                     AppMain::g_playerState.dirty = true;
                     AppMain::g_analytics.SendCustomDimension((AnalyticsTracker)1, (AnalyticsDimensions)3, "Shoppit");
                     AppMain::g_analytics.SendCustomDimension((AnalyticsTracker)1, (AnalyticsDimensions)5, GameConfig::GetAnalyticsReportCode());
-                    char label[32];
+                    char label[64];
                     sprintf(label, "%u", chest);
                     AppMain::g_analytics.SendEvent((AnalyticsTracker)1, "Shoppit", "Chests", label, 1);
                     chestInfoButton->SetVisible(true);
@@ -513,12 +513,12 @@ void ShopBubbles::OnBeginEnter() {
         } else if (confirmPage.kind == 1) {
             /* Too few bubbles: the player agreed to buy the smallest pack that is enough. */
             int missing = 0;
-            if (confirmPageIndex == PAGE_CHESTS) {
-                chestInfoButton->SetVisible(true);
-                missing = AppMain::g_playerState.bubbles - AppMain::g_pGame->commerce.luckyChestPrice[confirmItem - ITEM_CHEST];
-            } else if (confirmPageIndex == PAGE_UPGRADES) {
+            if (confirmPageIndex == PAGE_UPGRADES) {
                 int level = AppMain::g_playerState.upgradeLevel[UPGRADE_ORDER[confirmItem - ITEM_UPGRADE]];
                 missing = AppMain::g_playerState.bubbles - AppMain::g_pGame->commerce.upgradePrice[level];
+            } else if (confirmPageIndex == PAGE_CHESTS) {
+                chestInfoButton->SetVisible(true);
+                missing = AppMain::g_playerState.bubbles - AppMain::g_pGame->commerce.luckyChestPrice[confirmItem - ITEM_CHEST];
             }
             int pack;
             const char* packProduct = AppMain::GetBubbleProduct(-missing, pack);
@@ -532,7 +532,7 @@ void ShopBubbles::OnBeginEnter() {
                     purchasePage.spinnerImage->SetImage((Hud::Image)(pack + 163));
                     purchasePage.specialImage = confirmPageIndex == -1 ? 0xffff : confirmPageIndex;
                     purchasePage.special = -1;
-                    purchasePage.SetBubbleHeartsStrImg(pack + 189, 196, (Hud::Image)(pack + 90), (Hud::Image)GetSeparatorImage());
+                    purchasePage.SetBubbleHeartsStrImg(pack + 189, 196, (Hud::Image)(pack + 90), (Hud::Image)GetPurchaseSeparatorImage());
                     purchasePage.productId = packProduct;
                     PushPage(&purchasePage, 0, true);
                     return;

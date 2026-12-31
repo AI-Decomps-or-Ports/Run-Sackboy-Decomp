@@ -647,51 +647,55 @@ void ShopCostumes::OnBeginEnter() {
 
     bool undress = true;
     bool buyBubbles = false;
-    if (storeStep == STORE_NONE) {
-        if (bubblesBought) {
-            bubblesBought = false;
-            if (purchasePage.succeeded) {
-                confirmPage.kind = 0;
-                PushPage(&confirmPage, 0, true);
-                confirmPage.confirmed = true;
-                confirmPage.InitCostumeAnim(true);
-                return;
+    switch (storeStep) {
+        case STORE_NONE:
+            if (bubblesBought) {
+                bubblesBought = false;
+                if (purchasePage.succeeded) {
+                    confirmPage.kind = 0;
+                    PushPage(&confirmPage, 0, true);
+                    confirmPage.confirmed = true;
+                    confirmPage.InitCostumeAnim(true);
+                    return;
+                }
+            } else if (purchaseKind != BUY_NOTHING && confirmPage.confirmed && !confirmPage.refused) {
+                if (confirmPage.kind == 1) {
+                    buyBubbles = true;
+                } else {
+                    if (confirmPage.kind == 0)
+                        PerformCostumePurchase();
+                    purchaseKind = BUY_NOTHING;
+                    undress = false;
+                }
             }
-        } else if (purchaseKind != BUY_NOTHING && confirmPage.confirmed && !confirmPage.refused) {
-            if (confirmPage.kind == 1) {
-                buyBubbles = true;
+            break;
+        case STORE_ASKED:
+            if (confirmPage.confirmed && !confirmPage.refused && Resource::IapRequestPurchase(Resource::IapFindProduct(product)) == true) {
+                storeStep = STORE_BUYING;
+                purchasePage.bubbles = -1;
+                purchasePage.oldHearts = 0;
+                purchasePage.hearts = 0;
+                purchasePage.productId = product;
+                purchasePage.spinnerImage->SetImage(confirmPage.previewImage->images[0]);
+                purchasePage.specialImage = -1;
+                purchasePage.special = -1;
+                purchasePage.SetBubbleHeartsStrImg(189, 196, (Hud::Image)0, (Hud::Image)0);
+                PushPage(&purchasePage, 0, true);
+                undress = false;
             } else {
-                if (confirmPage.kind == 0)
-                    PerformCostumePurchase();
-                purchaseKind = BUY_NOTHING;
+                storeStep = STORE_NONE;
+            }
+            break;
+        case STORE_BUYING:
+            storeStep = STORE_NONE;
+            if (purchasePage.succeeded) {
+                AppMain::TriggerPurchaseNewCostume();
+                AudioFX::Play((AudioFX::ID)15, 1.0f, 1.0f, false, false);
+                AppMain::ExplicitAwardPurchase(product);
+                AppMain::g_playerState.SaveState();
                 undress = false;
             }
-        }
-    } else if (storeStep == STORE_BUYING) {
-        storeStep = STORE_NONE;
-        if (purchasePage.succeeded) {
-            AppMain::TriggerPurchaseNewCostume();
-            AudioFX::Play((AudioFX::ID)15, 1.0f, 1.0f, false, false);
-            AppMain::ExplicitAwardPurchase(product);
-            AppMain::g_playerState.SaveState();
-            undress = false;
-        }
-    } else if (storeStep == STORE_ASKED) {
-        if (confirmPage.confirmed && !confirmPage.refused && Resource::IapRequestPurchase(Resource::IapFindProduct(product)) == true) {
-            storeStep = STORE_BUYING;
-            purchasePage.bubbles = -1;
-            purchasePage.oldHearts = 0;
-            purchasePage.hearts = 0;
-            purchasePage.productId = product;
-            purchasePage.spinnerImage->SetImage(confirmPage.previewImage->images[0]);
-            purchasePage.specialImage = -1;
-            purchasePage.special = -1;
-            purchasePage.SetBubbleHeartsStrImg(189, 196, (Hud::Image)0, (Hud::Image)0);
-            PushPage(&purchasePage, 0, true);
-            undress = false;
-        } else {
-            storeStep = STORE_NONE;
-        }
+            break;
     }
 
     if (retryPurchase) {
@@ -710,7 +714,7 @@ void ShopCostumes::OnBeginEnter() {
                 purchasePage.spinnerImage->SetImage((Hud::Image)(pack + 163));
                 purchasePage.specialImage = -1;
                 purchasePage.special = -1;
-                purchasePage.SetBubbleHeartsStrImg(pack + 189, 196, (Hud::Image)(pack + 90), (Hud::Image)GetSeparatorImage());
+                purchasePage.SetBubbleHeartsStrImg(pack + 189, 196, (Hud::Image)(pack + 90), (Hud::Image)GetPurchaseSeparatorImage());
                 purchasePage.productId = packProduct;
                 PushPage(&purchasePage, 0, true);
                 bubblesBought = true;
