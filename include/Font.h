@@ -24,7 +24,7 @@ enum BlockType {
 class Font {
 public:
     bool valid;              /* 0x0 */
-    FVec2 recipTextureSize;  /* 0x4 */
+    float recipWidth, recipHeight;  /* 0x4: 1 / size of the texture */
     float lineHeight;        /* 0xc */
     Glyph glyphs[256];       /* 0x10 */
     Texture* texture;        /* 0x2410 */

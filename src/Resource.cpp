@@ -396,11 +396,11 @@ Texture* LoadCubeMap(const char* name) {
     return texture;
 }
 
-GenericModel* LoadModel(const char* name, bool setUnknown26, bool noTextures, bool setUnknown25,
+GenericModel* LoadModel(const char* name, bool plainTexture, bool bumpMapped, bool alwaysReflect,
                         AsyncFile::Priority priority) {
     char path[256];
     sprintf(path, "%s.%s", name, "adrenomodel");
-    GenericModel* model = new GenericModel(path, setUnknown26, noTextures, setUnknown25, priority);
+    GenericModel* model = new GenericModel(path, plainTexture, bumpMapped, alwaysReflect, priority);
     if (model->meshCount <= 0 && model->request == -1) {
         sprintf(path, "Failed to load model: %s", name);
         delete model;

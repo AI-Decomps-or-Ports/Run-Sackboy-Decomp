@@ -57,10 +57,10 @@ void MenuLuckyChest::OnBeginEnter() {
 
 int MenuLuckyChest::OnUpdate(float deltaTime) {
     if (AppMain::g_pFrontEnd) {
-        if (AppMain::g_pFrontEnd->chestAnimState == 2) {
+        if (AppMain::g_pFrontEnd->chestState == 2) {
             openTime = 0.00001f;
             return 0;
-        } else if (AppMain::g_pFrontEnd->chestAnimState == 1) {
+        } else if (AppMain::g_pFrontEnd->chestState == 1) {
             if (waitTime < 0.5f)
                 waitTime += deltaTime;
             else
