@@ -33,3 +33,14 @@ What has been learned about how the original was written and compiled. Add to th
 - **Two copies of a destructor** (`D2` and `D0`) come from one virtual destructor.
 - **Local statics** without an exported name are reached as `GOTOFF`; several in one file are merged into one block, so
   all of the file's statics have to be declared, in the right order, before those functions match.
+- **The order of `a + b` and `a * b` for floats** is set by the compiler, not only by the source: what became known first goes
+  to the left. Every load, call and division counts one further, every calculation is one more than its latest input. Only a
+  tie keeps the source order. If operands are the wrong way round, a load is in the wrong place, or a value is stored and
+  read again (`p.x += scroll; old = p; ... p += step`).
+- **`x -= y * 5.0f`** comes out as `x + y * -5.0f` with `x` first; `x += y * -5.0f` puts the product first.
+- **`vld1.64 {..}, [r:0x80]` on a global** (instead of `vld1.32`) means that the file defines the global, not only declares it.
+- **Why something was or wasn't inlined:** compile the file with `-Rpass-analysis=inline`; it prints the cost and the limit of
+  every call. `inline` raises the limit, one block without branches raises it, and so do many vector instructions.
+- **Two struct copies of one value** (`a = m; b = m`) load it again; copied row by row they don't.
+- **A clamp and a branch on one comparison** come from `if (x >= 1) x = 1; if (x >= 1) ...`.
+- **Unnamed functions of the standard library:** `tools/library_names.py` finds out which one an address is.
