@@ -120,7 +120,7 @@ What has been learned about how the original was written and compiled. Add to th
 - **A named matrix and a temporary one are not the same:** big named variables get their own place on the stack for a limited
   time. Which one of two matrices has a name, and which is made first, decides the whole stack layout.
 - **`static` variables that nothing in a file reads** still take their place among the others if they come from a header whose
-  inline functions read them: see the menu colours at the top of `src/Player.cpp`.
+  inline functions read them: see `include/MenuColours.h`, which `Player.cpp` and `GameConfig.cpp` include.
 - **Copying a matrix row by row** (`a.Row(0) = b.Row(0); ...`) loads and stores in turns; `a = b` loads several rows first.
 - **A clamp with a second result** (`fade > 1` also sets `alpha = 255`): the value is worked out first and overwritten in the
   `if`. With an `else` the compiler moves everything that depends on it into the two branches.
@@ -231,6 +231,10 @@ What follows from this:
   function doesn't use are still passed (the compiler drops them for normal functions, not for inline ones).
 - **The colours are objects with a constructor** (`static Colour COLOUR_BLUE(51, 166, 253);`), not numbers: unused ones
   would be gone otherwise. A copy of such an object is a small memcpy, as in `SetWidgetColour`.
+- **`include/MenuColours.h`** has the list of all colours once. `Player.cpp` and `GameConfig.cpp` get separate objects from it, and
+  the start-up function of `GameConfig.cpp` then fills them at the same places as the original's. AppMain.cpp and the pages
+  share one block (`g_menuColours`, the hidden member of a template, so that the linker keeps only one). The colour of the
+  string is not a menu colour: it stands in `Tether.h`, and every file that includes that has a copy.
 - **AppMain.cpp shares its variables with the pages.** Here `MenuColours` stands for the block. In the original they are
   separate private variables. Tried in a scratch copy with all pages in one file (the colours as objects, the
   functions of AppMain.cpp in the original order by `tools/sort_functions.py`), the whole block comes out right, with one
@@ -250,3 +254,10 @@ What follows from this:
   matching: Program with Shaders, Prefab with PrefabProps, Player with Negativitron.
 - **A register that is not set again in one branch of a loop** is a variable declared outside the loop (the colour in
   `Game::RenderSpecialsSelection2D`). Such a thing is a difference in behaviour, not only in registers.
+
+## What the comparison with the emulator showed
+
+- **Look at the code that no run has reached.** In the menu pages two real mistakes were left in exactly those places after 400
+  equal runs (the order of the stars of a mission with three, a line that started at the wrong place).
+- **A `bool` that is neither 0 nor 1** gives false alarms: the original tests one bit (`tst #1`), ours the whole byte.
+- **Two calls that only one side makes** at the end of a run usually mean that both ran into a bad pointer, one a little later.
