@@ -169,6 +169,13 @@ inline void ResumeAudio() {
 inline void StopAudio() { AudioManager::g_audioManager.Stop(); }
 
 
+/** Leaves for another screen; takes the pointer itself because it is read late. */
+template <class T> inline void RequestScreen(T* const& screen) {
+    StartTransition();
+    g_pPendingScreen = screen;
+    g_bScreenChangeRequested = true;
+}
+
 /** Ends the run; the credits are left by starting the game screen again. */
 inline void EndRun() {
     if (g_pGame->creditsActive) {

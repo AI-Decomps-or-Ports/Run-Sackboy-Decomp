@@ -40,7 +40,7 @@ public:
         Config();
     };
 
-    Menu::Main menu;             /* 0x4 */
+    Menu::MainStorage menu;      /* 0x4 */
     Parallax* parallax;          /* 0x35f8 */
     Player* player;              /* 0x35fc */
     /* Requests from the menu pages, handled by UpdateFrame. */
