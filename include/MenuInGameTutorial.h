@@ -78,9 +78,12 @@ struct InGameTutorial : Page {
     void Close() {
         doneTime = 0;
         state = TUTORIAL_CLOSING;
+        ShrinkAll();
+    }
+    void ShrinkAll() {
         panelAnim.speed = 2.4f;
-        panelAnim.phase = PopAnim::SHRINK;
         ticksAnim.speed = 2.4f;
+        panelAnim.phase = PopAnim::SHRINK;
         ticksAnim.phase = PopAnim::SHRINK;
     }
     void UpdatePanel(float deltaTime) {
@@ -129,9 +132,9 @@ struct InGameTutorial : Page {
     static float GetFade(float scale) {
         float fade = (scale - 0.25f) * 2.0f;
         if (fade > 1.0f)
-            return 1.0f;
-        if (fade < 0)
-            return 0;
+            fade = 1.0f;
+        else if (fade < 0)
+            fade = 0;
         return fade;
     }
 };

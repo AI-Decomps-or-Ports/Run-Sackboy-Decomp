@@ -72,7 +72,10 @@ int InGameTutorial::OnUpdate(float deltaTime) {
         u32 earned = state == TUTORIAL_TRUNDLE ? trundleCount : world->tutorialTriggerCount;
         if (earned > count) {
             count = earned;
-            AudioFX::Play((AudioFX::ID)(earned == wanted ? 0x57 : 0x2d), 1.0f, 1.0f, false, true);
+            if (earned == wanted)
+                AudioFX::Play((AudioFX::ID)0x57, 1.0f, 1.0f, false, true);
+            else
+                AudioFX::Play((AudioFX::ID)0x2d, 1.0f, 1.0f, false, true);
         }
         if (state != TUTORIAL_CLOSING)
             StartTicks(earned);
@@ -106,7 +109,7 @@ int InGameTutorial::OnUpdate(float deltaTime) {
                                 TutorialOnTrundleUpdate(deltaTime);
                                 break;
                             case TUTORIAL_CLOSING:
-                                if (!AppMain::g_pGame->creditsActive & AppMain::g_pGame->world->tutorialActive) {
+                                if (AppMain::g_pGame->world->tutorialActive & ~(int)AppMain::g_pGame->creditsActive & 1) {
                                     SetState(TUTORIAL_IDLE);
                                 } else {
                                     ring.widget->SetVisible(false);
@@ -222,7 +225,7 @@ void InGameTutorial::TutorialStateExtraUpdate(float deltaTime) {
     }
     UpdatePanel(deltaTime);
     extraTime += deltaTime;
-    int degrees = (int)(extraTime * 57.2958f);
+    int degrees = (int)(extraTime * (180.0f / 3.14159f));
     float glow = sinf(extraTime);
     degrees *= 2;
     if (degrees >= 120) {
@@ -334,7 +337,8 @@ void InGameTutorial::SetState(InGameTutorialState newState) {
         return;
     doneTime = 0;
     if (newState == TUTORIAL_CLOSING) {
-        Close();
+        state = TUTORIAL_CLOSING;
+        ShrinkAll();
         return;
     }
     needsInit = true;
@@ -359,8 +363,10 @@ void InGameTutorial::SetState(InGameTutorialState newState) {
         panel->SetVisible(true);
         if (wanted == 1)
             text.widget->SetText(0x1f0);
+        else if (wanted == 2)
+            text.widget->SetText(0x1ef);
         else
-            text.widget->SetText(wanted == 2 ? 0x1ef : 0x97);
+            text.widget->SetText(0x97);
         finished = false;
         text.widget->SetFont(0x15);
         confettiArmed = true;
@@ -448,11 +454,11 @@ void InGameTutorial::TicksComeInUpdate(float deltaTime) {
         return;
     ticksAnim.Update(deltaTime);
     tickPanel->SetScale(ticksAnim.scale);
-    u32 colour = ((int)(GetFade(ticksAnim.scale) * 255.0f) << 24) & 0x7f000000;
+    float fade = GetFade(ticksAnim.scale);
     for (u32 i = 0; i < wanted; i++) {
         AttachedWidget& shadow = ticks[i].shadow;
         shadow.widget->SetScale(shadow.scale * shadow.parent->scale);
-        shadow.widget->colour = colour;
+        shadow.widget->colour = ((int)(fade * 255.0f) << 24) & 0x7f000000;
     }
 }
 
