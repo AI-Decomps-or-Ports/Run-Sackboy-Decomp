@@ -944,7 +944,7 @@ void Game::RenderFrame2D(PrimitiveBuffer* buffer) {
         } else if (shieldShown < shieldBubblesNeeded) {
             Hud::AddScaledSprite((Hud::Image)154, buffer, 60.0f, height - 60.0f, 1.0f, 1.0f, true, 0xffffffff);
             if (shieldShown < shieldBubbles)
-                shieldShown += 100.0f / 60.0f;
+                shieldShown += 100.0f * (1.0f / 60.0f);
             if (shieldShown > shieldBubbles)
                 shieldShown = shieldBubbles;
             Hud::AddScaledPieChart((Hud::Image)155, buffer, 60.0f, height - 60.0f, -1.0f, 1.0f, 1.0f - shieldShown / shieldBubblesNeeded,
