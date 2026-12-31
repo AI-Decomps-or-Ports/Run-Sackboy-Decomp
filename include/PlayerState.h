@@ -87,7 +87,8 @@ struct PlayerState {
     int unknown38;               /* 0x38, starts at -1 */
     u32 progress;                /* 0x3c, ProgressFlag bits */
     u32 flags;                   /* 0x40, PlayerFlag bits */
-    UNKNOWN(0x44, 0x51);
+    UNKNOWN(0x44, 0x50);
+    u8 quality;                  /* 0x50: 0 to 2, set on the options page; what it changes is not known yet */
     u8 wolfTokens;               /* 0x51: for the wolf costume, found in lucky chests */
     UNKNOWN(0x52, 0x5c);
     int stats[99];               /* 0x5c, PlayerStat; negative ones are not counted */

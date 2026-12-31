@@ -22,6 +22,7 @@ struct AudioManager {
     void Init();
     void Pause();
     void Resume();
+    void SetMasterGain(float gain);
     void Stop();
 };
 
