@@ -109,10 +109,10 @@ u32 Manager::CreateEffect(const char* path) {
 void Manager::UpdateDependencies() {
     for (int i = 0; i < effectCount; i++) {
         Effect* effect = effects[i];
-        if (effect->params.hasDependency > 0) {
+        if (effect->params.spawnCount > 0) {
             for (int j = 0; j < effectCount; j++) {
-                if (effects[j]->params.unknown24 == effect->params.dependencyName) {
-                    effect->params.dependency = j;
+                if (effects[j]->params.effectName == effect->params.spawnEffectName) {
+                    effect->params.spawnEffect = j;
                     break;
                 }
             }

@@ -2,14 +2,15 @@
 #include <math.h>
 #include <stdlib.h>
 
+#include "Crc.h"
 #include "SerialiseObject.h"
+#include "Texture.h"
 #include "VertexFormat.h"
 #include "types.h"
 
 class IndexBuffer;
 class Texture;
 class VertexBuffer;
-struct SubImage;
 
 /** Lists whose items carry their own next and prev pointers. */
 template <class T> inline void ListAdd(T*& first, T* item) {
@@ -87,22 +88,45 @@ struct SpriteFrames {
     int count;               /* 0x0 */
     Frame* frames;           /* 0x4 */
 
-    void Init(SubImage* image, int columns, int rows);
+    SpriteFrames() : frames(NULL) {}
+    void Init(SubImage* image, int columns, int rows) {
+        count = columns * rows;
+        frames = new Frame[count];
+        float left = image->u0, top = 1.0f - image->v0;
+        float width = (image->u1 - left) / columns;
+        float height = (1.0f - image->v1 - top) / rows;
+        for (int row = 0; row < rows; row++) {
+            for (int column = 0; column < columns; column++) {
+                float u = left + width * column, v = top + height * row;
+                int frame = row * columns + column;
+                frames[frame].uv[0] = FVec2(u, v);
+                frames[frame].uv[1] = FVec2(u + width, v);
+                frames[frame].uv[2] = FVec2(u + width, v + height);
+                frames[frame].uv[3] = FVec2(u, v + height);
+            }
+        }
+    }
     ~SpriteFrames() { delete[] frames; }
 };
 
-/** The settings of one kind of effect, from its text file. */
+/** The settings of one kind of effect, from its text file in Config/Particles. */
 class EffectParams : public SerialiseObject {
 public:
-    std::string textureName;     /* 0x20, probably */
-    std::string unknown24;       /* 0x24 */
-    std::string effectName;      /* 0x28 */
-    int columns;                 /* 0x2c: pictures of the animation in the texture */
+    std::string filePath;        /* 0x20 */
+    std::string effectName;      /* 0x24 */
+    std::string imageName;       /* 0x28: in the texture with all pictures */
+    int columns;                 /* 0x2c: pictures of the animation in the image */
     int rows;                    /* 0x30 */
     int additive;                /* 0x34 */
     int randomFrame;             /* 0x38 */
     int randomRotation;          /* 0x3c */
-    UNKNOWN(0x40, 0x60);
+    int loop;                    /* 0x40 */
+    int wrapX, wrapY;            /* 0x44: particles that leave the area come back on the other side */
+    float fade;                  /* 0x4c: part of the life in which a particle fades */
+    float stretch;               /* 0x50: in the direction of motion */
+    float gravity;               /* 0x54 */
+    float airResistance;         /* 0x58 */
+    float framesPerSecond;       /* 0x5c */
     float lifetimeMin, lifetimeMax;              /* 0x60 */
     float sizeMin, sizeMax;                      /* 0x68 */
     float rotationSpeedMin, rotationSpeedMax;    /* 0x70 */
@@ -110,14 +134,77 @@ public:
     FVec3 velocity;                              /* 0x80 */
     FVec4 colour;                                /* 0x8c */
     float radiusMin, radiusMax;                  /* 0x9c: how far from the middle the particles start */
-    std::string unknownA4;       /* 0xa4 */
+    std::string emitterShape;    /* 0xa4: "sphere" or "box" */
     int shape;                   /* 0xa8: 1 is a box, otherwise round */
-    std::string dependencyName;  /* 0xac: another effect that this one starts */
-    int dependency;              /* 0xb0: its number */
-    int hasDependency;           /* 0xb4 */
+    std::string spawnEffectName; /* 0xac: another effect that a particle starts when it dies */
+    int spawnEffect;             /* 0xb0: its number */
+    int spawnCount;              /* 0xb4 */
     SpriteFrames spriteFrames;   /* 0xb8 */
 
-    EffectParams(const char* path, Texture* texture);
+    /** ORIGINAL BEHAVIOR: framesPerSecond has no default value, so every file has to set it. */
+    EffectParams(const char* name, Texture* texture)
+        : effectName(name), imageName("spark"), columns(1), rows(1), additive(0), randomFrame(0), randomRotation(0),
+          loop(1), wrapX(0), wrapY(0), fade(1.0f), stretch(0.0f), gravity(0.0f), airResistance(1.0f), lifetimeMin(1.0f),
+          lifetimeMax(2.0f), sizeMin(0.5f), sizeMax(0.5f), rotationSpeedMin(0.0f), rotationSpeedMax(0.0f), speedMin(0.0f),
+          speedMax(1.0f), velocity(0.0f, 0.0f, 0.0f), colour(1.0f, 1.0f, 1.0f, 1.0f), radiusMin(0.0f), radiusMax(0.0f),
+          emitterShape("sphere"), spawnEffectName(""), spawnEffect(0), spawnCount(0) {
+        const char* const SEPARATOR =
+            "////////////////////////////////////////////////////////////"
+            "/////////////////////////////////////////////////////////";
+        AddHeading(SEPARATOR);
+        AddHeading("Particle effect");
+        AddHeading(SEPARATOR);
+        AddHeading("");
+        Add(&effectName, "effectName", "Unique name for this effect");
+        Add(&imageName, "imageName", "Name of image within texture atlas");
+        Add(&columns, "sheetWidth", "Number of frames on one row of image");
+        Add(&rows, "sheetHeight", "Number of rows of frames in image");
+        Add(&framesPerSecond, "framesPerSecond", "Number of frames per second in animation");
+        Add(&additive, "additive", "Additive? (1=yes, 0=no)");
+        Add(&randomFrame, "randomFrame", "Randomise start frame? (1=yes, 0=no)");
+        Add(&randomRotation, "randomRotation", "Randomise start rotation (1=yes, 0=no)");
+        Add(&fade, "fade", "Fade duration (1.0 = fade over whole life, 0.0 = no fade)");
+        Add(&loop, "loop", "Loop animation? (1=yes, 0=no)");
+        Add(&wrapX, "wrapx", "X Position wrap? (1=yes, 0=no)");
+        Add(&wrapY, "wrapy", "Y Position wrap? (1=yes, 0=no)");
+        Add(&stretch, "stretch",
+            "Stretch in direction of motion? (0=no, >0.0=factor to stretch, 1.0 means use last frame pos)");
+        Add(&gravity, "gravity", "Gravity acceleration");
+        Add(&airResistance, "airResist",
+            "Factor controlling air resistance: 1.0 means no effect, < 1.0 slows over time");
+        Add(&lifetimeMin, "minLife", "Minimum life time for generated particles");
+        Add(&lifetimeMax, "maxLife", "Maximum life time for generated particles");
+        Add(&sizeMin, "minSize", "Minimum size for a particle");
+        Add(&sizeMax, "maxSize", "Maximum size for a particle");
+        Add(&rotationSpeedMin, "randomRotateVelocityMin", "degrees per second minimum rotation vel");
+        Add(&rotationSpeedMax, "randomRotateVelocityMax", "degrees per second maximum rotation vel");
+        Add(&speedMin, "randomVelocityMin",
+            "Scale for min random addition to initial velocity: 1.0 means from -1.0 to 1.0");
+        Add(&speedMax, "randomVelocityMax",
+            "Scale for max random addition to initial velocity: 1.0 means from -1.0 to 1.0");
+        Add(&velocity, "initialVelocity", "Initial velocity");
+        Add(&radiusMin, "initialOffsetMin", "Initial minimum offset to apply from emitter source");
+        Add(&radiusMax, "initialOffsetMax", "Initial maximum offset to apply from emitter source");
+        Add(&emitterShape, "emitterShape", "shape of emitter (sphere, box)");
+        Add(&colour, "rgba", "RGBA for generated particles");
+        Add(&spawnEffectName, "spawnEffectName", "Name of effect to spawn when a particle dies");
+        Add(&spawnCount, "spawnCount", "Number of particles to spawn when a particle dies");
+
+        filePath = "Config/Particles/" + effectName + ".txt";
+        SerialiseIn(filePath.c_str());
+        if (emitterShape == "sphere")
+            shape = 0;
+        if (emitterShape == "box")
+            shape = 1;
+        spriteFrames.Init(FindImage(texture, StringCrc32(imageName.c_str())), columns, rows);
+    }
+
+    static SubImage* FindImage(Texture* texture, u32 nameCrc) {
+        for (u32 i = 0; i < (u32)texture->subImageCount; i++)
+            if (texture->subImages[i].nameCrc == nameCrc)
+                return &texture->subImages[i];
+        return NULL;
+    }
 };
 
 class Manager {
