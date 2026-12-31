@@ -12,7 +12,7 @@ NDK = "toolchain/android-ndk-r10e"
 QSORT = "toolchain/shim/libwindows-qsort.so"      # the original was very probably compiled on Windows, see BUILD-TARGET.md
 CLANG = NDK + "/toolchains/llvm-3.5/prebuilt/linux-x86_64/bin/clang++"
 FLAGS = ("-target armv7-none-linux-androideabi -mfloat-abi=softfp -mfpu=neon -marm -mcpu=cortex-a8 -O3 "
-         "-fomit-frame-pointer -fpic -fno-exceptions -Iinclude -Wno-everything").split()
+         "-fomit-frame-pointer -fpic -fno-exceptions -fno-rtti -Iinclude -Wno-everything").split()
 FLAGS += ["--sysroot=" + NDK + "/platforms/android-16/arch-arm"]
 for folder in ("include", "libs/armeabi-v7a/include"):
     FLAGS += ["-isystem", NDK + "/sources/cxx-stl/gnu-libstdc++/4.8/" + folder]

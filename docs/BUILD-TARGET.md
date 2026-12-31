@@ -16,7 +16,7 @@ Worked out from the library itself and confirmed by functions that come out iden
 
 - **clang 3.5**, named in the library's `.comment` section. The copy in Android NDK r10e reproduces the code.
 - ARM (not Thumb) code for Cortex-A8 with NEON, soft-float calling convention, position independent, no frame pointer.
-- **`-O3`**, with run-time type information, without exceptions and without fast math. Settled in two rounds: 11 setups (`-O2`,
+- **`-O3`**, without run-time type information (the vtables of the original have none), without exceptions and without fast math. Settled in two rounds: 11 setups (`-O2`,
   `-O3`, one or two passes, link-time optimization) on about 900 matched functions, then 14 variations of `-O3` on 997. `-O3`
   in one pass came first both times. Only three functions preferred another setup, which points to their source.
 - **Very probably compiled on Windows.** clang sorts some lists with the `qsort` of the computer it runs on, and equal
