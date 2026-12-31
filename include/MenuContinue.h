@@ -102,8 +102,10 @@ inline Continue::Continue() {
     const u32 FROM_TOP = TRANSITION_FROM_TOP | TRANSITION_WHOLE_SCREEN;
     heartbeat = 0;
     tooFewHearts = false;
-    centreX = AppMain::GetLogicalWidth() * 0.5f;
-    centreY = AppMain::GetLogicalHeight() * 0.5f;
+    float screenWidth = AppMain::GetLogicalWidth();
+    float screenHeight = AppMain::GetLogicalHeight();
+    centreX = screenWidth * 0.5f;
+    centreY = screenHeight * 0.5f;
     panelWidth = 280.0f;
     panelHeight = 280.0f;
     unknown30fc = 280.0f;

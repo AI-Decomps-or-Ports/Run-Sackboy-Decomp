@@ -176,7 +176,7 @@ void MissionWidgets::Init(Page* newPage, float x, float y, bool allowSkip, u32 t
         PrintNumber(AppMain::CalcSkipCost(), c.skipCostString);
         c.skipButton.widget->SetText(c.skipCostString);
         c.skipButton.widget->SetWidth(c.skipButton.widget->textSize.x + 30.0f);
-        c.skipAlpha = i * -0.333333f + 1.0f;
+        c.skipAlpha = 1.0f - i * (1.0f / 3.0f);
 
         w = page->AddImage((Hud::Image)0xbe, origin, 0x146, transition);
         w->align = ALIGN_CENTRE;

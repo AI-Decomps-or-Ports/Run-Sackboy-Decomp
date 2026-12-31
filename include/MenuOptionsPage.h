@@ -88,11 +88,11 @@ struct MenuOptions : Page {
 };
 
 inline MenuOptions::MenuOptions() {
-    firstItemX = 0;
     float screenWidth = AppMain::GetLogicalWidth();
     float screenHeight = AppMain::GetLogicalHeight();
     float centreX = screenWidth * 0.5f;
     float centreY = screenHeight * 0.5f;
+    firstItemX = 0;
 
     Widget* w = AddText(FVec2(centreX - 200.0f, centreY), 1.0f, 0x90, TRANSITION_FADE);
     w->SetFont(0xc);
