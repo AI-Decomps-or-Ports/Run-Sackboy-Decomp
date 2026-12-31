@@ -87,7 +87,8 @@ void Player::RenderNegativitron() {
     } else {
         matrix = Matrix44::Translation(FVec3(data.negativitronPosition.x * AppMain::GetLogicalWidth() / 1136.0f,
                                              data.negativitronPosition.y + sackboy.halfHeight, negativitron.zDepth));
-        AppMain::SetModelMatrix(Matrix44::RotationZ(data.unknown17f0 * (3.14159f / 180.0f)) * matrix, 0.05f);
+        Matrix44 rotation = Matrix44::RotationZ(data.unknown17f0 * (3.14159f / 180.0f));
+        AppMain::SetModelMatrix(rotation * matrix, 0.05f);
     }
     negativitronAnim.Render(data.negativitronModel, data.negativitronData, 1, 0xffffffff);
 }
@@ -103,7 +104,8 @@ void Player::RenderAlphaNegativitron() {
     } else {
         matrix = Matrix44::Translation(FVec3(data.negativitronPosition.x * AppMain::GetLogicalWidth() / 1136.0f,
                                              data.negativitronPosition.y + sackboy.halfHeight, negativitron.zDepth));
-        AppMain::SetModelMatrix(Matrix44::RotationZ(data.unknown17f0 * (3.14159f / 180.0f)) * matrix, 0.05f);
+        Matrix44 rotation = Matrix44::RotationZ(data.unknown17f0 * (3.14159f / 180.0f));
+        AppMain::SetModelMatrix(rotation * matrix, 0.05f);
     }
     negativitronAnim.Render(data.negativitronModel, data.negativitronData, 6, 0xffffffff);
 }

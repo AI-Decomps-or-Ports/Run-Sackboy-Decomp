@@ -64,14 +64,32 @@ inline FVec2 Rotate(const FVec2& v, float angle) {
     float c = cosf(angle);
     return FVec2(v.x * c - v.y * s, v.x * s + v.y * c);
 }
-/** A row of a matrix. Like the original's it only needs the alignment of a float. */
-typedef float32x4_t MatrixRow __attribute__((aligned(4)));
+/** A row of a matrix as one NEON register. Unlike a plain float32x4_t it may lie at any float: the packed struct is what
+ *  makes the compiler use that alignment when it stores a row (World::RenderConfetti). */
+struct __attribute__((packed, aligned(4))) MatrixRow {
+    float32x4_t v;
+
+    operator float32x4_t() const { return v; }
+    MatrixRow& operator=(float32x4_t value) {
+        v = value;
+        return *this;
+    }
+};
+
+/** The rows of a matrix by number. They are floats underneath: with a member of the vector type the compiler would assume
+ *  a better alignment (World::RenderConfetti). */
+struct MatrixRows {
+    float m[4][4];
+
+    MatrixRow& operator[](int i) { return *(MatrixRow*)m[i]; }
+    const MatrixRow& operator[](int i) const { return *(const MatrixRow*)m[i]; }
+};
 
 /** A point is a row vector to the left of a matrix. */
 struct Matrix44 {
     union {
         float m[4][4];
-        MatrixRow row[4];
+        MatrixRows row;
     };
 
     void LookAt(const FVec3& eye, const FVec3& target, const FVec3& up);
@@ -119,23 +137,35 @@ struct Matrix44 {
         r.row[3] = (float32x4_t){0.0f, 0.0f, 0.0f, 1.0f};
         return r;
     }
+    /** Turns around X first, then Y, then Z. */
+    static Matrix44 Rotation(FVec3 radians) {
+        float sx = sinf(radians.x), cx = cosf(radians.x);
+        float sy = sinf(radians.y), cy = cosf(radians.y);
+        float sz = sinf(radians.z), cz = cosf(radians.z);
+        Matrix44 r;
+        r.row[0] = (float32x4_t){cy * cz, cy * sz, -sy, 0.0f};
+        r.row[1] = (float32x4_t){sx * sy * cz - cx * sz, sx * sy * sz + cx * cz, sx * cy, 0.0f};
+        r.row[2] = (float32x4_t){cx * sy * cz + sx * sz, cx * sy * sz - sx * cz, cx * cy, 0.0f};
+        r.row[3] = (float32x4_t){0.0f, 0.0f, 0.0f, 1.0f};
+        return r;
+    }
 };
-/** Multiplies the row vector by the matrix. ORIGINAL BEHAVIOR: takes the numbers of the vector out through memory. */
-inline float32x4_t TransformRow(const float32x4_t& vector, const float32x4_t (&matrix)[4]) {
-    const float* numbers = (const float*)&vector;
-    return vaddq_f32(vaddq_f32(vaddq_f32(vmulq_n_f32(matrix[0], numbers[0]), vmulq_n_f32(matrix[1], numbers[1])),
-                               vmulq_n_f32(matrix[2], numbers[2])),
-                     vmulq_n_f32(matrix[3], numbers[3]));
+/** A row vector times a matrix. */
+inline float32x4_t MultiplyRow(const float* row, const Matrix44& b) {
+    float x = row[0], y = row[1], z = row[2], w = row[3];
+    return vaddq_f32(vaddq_f32(vaddq_f32(vmulq_n_f32(b.row[0], x), vmulq_n_f32(b.row[1], y)), vmulq_n_f32(b.row[2], z)),
+                     vmulq_n_f32(b.row[3], w));
 }
 inline Matrix44 operator*(const Matrix44& a, const Matrix44& b) {
-    /* Copies, because Matrix44 has less alignment than the vector instructions want. */
-    float32x4_t first[4], second[4], product[4];
-    memcpy(first, &a, sizeof(first));
-    memcpy(second, &b, sizeof(second));
-    for (int i = 0; i < 4; i++)
-        product[i] = TransformRow(first[i], second);
+    float32x4_t row0 = MultiplyRow(a.m[0], b);
+    float32x4_t row1 = MultiplyRow(a.m[1], b);
+    float32x4_t row2 = MultiplyRow(a.m[2], b);
+    float32x4_t row3 = MultiplyRow(a.m[3], b);
     Matrix44 r;
-    memcpy(&r, product, sizeof(r));
+    r.row[0] = row0;
+    r.row[1] = row1;
+    r.row[2] = row2;
+    r.row[3] = row3;
     return r;
 }
 

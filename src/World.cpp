@@ -1,20 +1,45 @@
 #include "World.h"
 
 #include <GLES2/gl2.h>
+#include <GLES2/gl2ext.h>
 #include <math.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
+#include "AppMain.h"
 #include "Engine.h"
+#include "Game.h"
+#include "Hud.h"
 #include "Leaderboard.h"
 #include "Player.h"
 #include "PlayerState.h"
 #include "Prefab.h"
 #include "PrimitiveBuffer.h"
 
+void PrintNumber(int number, char* text);
+namespace AppMain {
+void FormatKNumberString(int number, char* out);
+bool TouchTestRect(const FVec2& position, const FVec2& size, FVec2* outPosition, bool allowHeld);
+void EndRun();
+}
+
+float g_clipFactorX = 1.25f;
+float g_clipFactorY = 0.8f;
+/** The part of the level that is on the screen. */
+FVec2 g_clipMin;
+FVec2 g_clipMax;
+
 PrefabQueue* World::g_pPrefabQueue;
 PrefabQueueData World::g_prefabQueueData;
 bool g_bTutorialWidthsInitialised;
+template <class T> static inline void SafeDelete(T*& pointer) {
+    if (pointer) {
+        delete pointer;
+        pointer = 0;
+    }
+}
+
 float g_tutorialPrefabWidth[16];
 bool World::g_bHardMode;
 
@@ -90,11 +115,11 @@ bool World::LoadCredits(const char* path, Credits& credits) {
         return false;
     credits.file = file;
     credits.lines = (CreditsLine*)(file + 2);
-    credits.afterLines = (char*)file + 8 + *file * sizeof(CreditsLine);
+    credits.text = (char*)file + 8 + *file * sizeof(CreditsLine);
     for (u32 i = 0; i < *credits.file; i++) {
         CreditsLine* line = &credits.lines[i];
         if (line->flags & 1)
-            line->text = FindString(line->hash);
+            line->text = (int)FindString(line->text);
     }
     return true;
 }
@@ -541,9 +566,9 @@ void World::ResetTutorial() {
 }
 
 /** Where the camera is before the run starts; it then moves to the player. */
-void World::SetGameStartCamera(const FVec3& focus, const FVec3& position) {
-    gameStartCameraFocus = focus;
+void World::SetGameStartCamera(const FVec3& position, const FVec3& focus) {
     gameStartCameraPos = position;
+    gameStartCameraFocus = focus;
 }
 
 void World::UpdateCameraPickupPause(float deltaTime) {
@@ -645,62 +670,62 @@ void World::StopPropAudio() {
 
 /** The player has collected enough bubbles in a row: shows how many, and then adds them to those for the shield. */
 void World::StartBubbleSequence(int bubbles) {
-    bubbleSequenceBlend = 0.0f;
-    bubbleSequenceGrowing = true;
-    bubbleSequenceTime = 0.0f;
-    bubbleSequenceShrinkTime = 0.0f;
-    bubbleSequenceAdded = false;
-    shieldFullGrowing = false;
-    shieldBubbles = bubbles << (int)((AppMain::GetPlayerState()->progress & PROGRESS_DOUBLE_BUBBLE) != 0);
-    bubbleSequenceSide = VeryRandom::GetRange(-1.0f, 1.0f) > 0.0f ? 1.0f : -1.0f;
-    bubbleSequenceActive = true;
-    bubbleSequenceHalfTime = AppMain::GetGame()->config.bubbleSequenceTimeSecs * 0.5f;
-    game->SetStat(-10, shieldBubbles);
+    bubbleSequence.blend = 0.0f;
+    bubbleSequence.growing = true;
+    bubbleSequence.time = 0.0f;
+    bubbleSequence.shrinkTime = 0.0f;
+    bubbleSequence.added = false;
+    bubbleSequence.iconGrowing = false;
+    bubbleSequence.bubbles = bubbles << (int)((AppMain::GetPlayerState()->progress & PROGRESS_DOUBLE_BUBBLE) != 0);
+    bubbleSequence.side = VeryRandom::GetRange(-1.0f, 1.0f) > 0.0f ? 1.0f : -1.0f;
+    bubbleSequence.active = true;
+    bubbleSequence.halfTime = AppMain::GetGame()->config.bubbleSequenceTimeSecs * 0.5f;
+    game->SetStat(-10, bubbleSequence.bubbles);
 }
 
 /** Shows the bubbles of the last sequence, adds them to those for the shield, and shows when that is ready. */
 void World::UpdateBubbleSequence(float deltaTime) {
-    if (bubbleSequenceActive && AppMain::GetGameRunning() == true) {
-        bubbleSequenceTime += deltaTime;
-        if (bubbleSequenceGrowing && bubbleSequenceBlend < bubbleSequenceHalfTime) {
-            bubbleSequenceBlend += deltaTime * 2.0f;
+    if (bubbleSequence.active && AppMain::GetGameRunning() == true) {
+        bubbleSequence.time += deltaTime;
+        if (bubbleSequence.growing && bubbleSequence.blend < bubbleSequence.halfTime) {
+            bubbleSequence.blend += deltaTime * 2.0f;
         } else {
-            bubbleSequenceShrinkTime += deltaTime;
-            bubbleSequenceBlend -= deltaTime * 2.0f;
-            bubbleSequenceGrowing = false;
+            bubbleSequence.shrinkTime += deltaTime;
+            bubbleSequence.blend -= deltaTime * 2.0f;
+            bubbleSequence.growing = false;
         }
-        if (!bubbleSequenceAdded && bubbleSequenceShrinkTime > 0.5f && player->data.shieldTime == 0.0f) {
-            bubbleSequenceAdded = true;
-            game->AddShieldBubbles(shieldBubbles);
+        if (!bubbleSequence.added && bubbleSequence.shrinkTime > 0.5f && player->data.shieldTime == 0.0f) {
+            bubbleSequence.added = true;
+            game->AddShieldBubbles(bubbleSequence.bubbles);
         }
-        if (!bubbleSequenceGrowing) {
-            if (bubbleSequenceBlend < 0.5f) {
-                if (!shieldFullGrowing && game->shieldBubbles < game->shieldBubblesNeeded && player->data.shieldTime == 0.0f) {
-                    shieldFullActive = true;
-                    shieldFullGrowing = true;
-                    shieldFullBlend = 0.0f;
+        if (!bubbleSequence.growing) {
+            if (bubbleSequence.blend < 0.5f) {
+                if (!bubbleSequence.iconGrowing && game->shieldBubbles < game->shieldBubblesNeeded && player->data.shieldTime == 0.0f) {
+                    bubbleSequence.iconActive = true;
+                    bubbleSequence.iconGrowing = true;
+                    bubbleSequence.iconBlend = 0.0f;
                 }
             }
-            if (bubbleSequenceBlend < 0.0f) {
+            if (bubbleSequence.blend < 0.0f) {
                 if (player->data.shieldTime == 0.0f)
-                    bubbleSequenceActive = false;
+                    bubbleSequence.active = false;
             }
         }
     } else {
-        bubbleSequenceBlend = 0.0f;
+        bubbleSequence.blend = 0.0f;
     }
-    if (shieldFullActive) {
-        if (shieldFullGrowing) {
-            shieldFullBlend += deltaTime * 2.0f;
-            if (shieldFullBlend > 1.0f) {
-                shieldFullBlend = 1.0f;
-                shieldFullGrowing = false;
+    if (bubbleSequence.iconActive) {
+        if (bubbleSequence.iconGrowing) {
+            bubbleSequence.iconBlend += deltaTime * 2.0f;
+            if (bubbleSequence.iconBlend > 1.0f) {
+                bubbleSequence.iconBlend = 1.0f;
+                bubbleSequence.iconGrowing = false;
             }
         } else {
-            shieldFullBlend -= deltaTime * 2.0f;
-            if (shieldFullBlend < 0.0f) {
-                shieldFullBlend = 0.0f;
-                shieldFullActive = false;
+            bubbleSequence.iconBlend -= deltaTime * 2.0f;
+            if (bubbleSequence.iconBlend < 0.0f) {
+                bubbleSequence.iconBlend = 0.0f;
+                bubbleSequence.iconActive = false;
             }
         }
     }
@@ -718,30 +743,23 @@ bool World::FacebookHasPermissions() { return facebookPermissions; }
 int World::GetCurrentLeaderboardPosition() { return leaderboardPosition; }
 
 void World::ResetNegitivitronTutorial() {
-    negativitronTutorial[0] = 0.0f;
-    negativitronTutorial[1] = 0.0f;
-    negativitronTutorialState = 0;
+    negativitronTutorial.step = 0;
+    negativitronTutorial.time = 0.0f;
+    negativitronTutorial.blend = 0.0f;
 }
 
 /** Gives the bubbles of a sequence that is still being shown. */
 void World::CleanUpBubbleSequence() {
-    if (bubbleSequenceActive) {
-        if (!bubbleSequenceAdded && player->data.shieldTime == 0.0f)
-            game->AddShieldBubbles(shieldBubbles);
-        bubbleSequenceActive = false;
+    if (bubbleSequence.active) {
+        if (!bubbleSequence.added && player->data.shieldTime == 0.0f)
+            game->AddShieldBubbles(bubbleSequence.bubbles);
+        bubbleSequence.active = false;
     }
 }
 
 void World::CheckParallaxTextures() {
     if (parallax)
         parallax->CheckInitTextures();
-}
-
-template <class T> static inline void SafeDelete(T*& pointer) {
-    if (pointer) {
-        delete pointer;
-        pointer = 0;
-    }
 }
 
 World::~World() {
@@ -753,14 +771,931 @@ World::~World() {
     SafeDelete(missileNoseModel);
     SafeDelete(gardensBoardModel);
     SafeDelete(facebookBoardModel);
-    SafeDelete(buffer25fc);
+    SafeDelete(boardBuffer);
     SafeDelete(confettiModel);
     SafeDelete(unknownModel25e4);
     SafeDelete(player);
     SafeDelete(parallax);
     SafeDelete(nextParallax);
-    SafeDelete(buffer25f8);
+    SafeDelete(markerBuffer);
     SafeDelete(buffer2604);
     SafeDelete(buffer2608);
-    SafeDelete(buffer2600);
+    SafeDelete(creditsBuffer);
+}
+
+/** Puts somebody on the board. ORIGINAL BEHAVIOR: the picture is that of the one who was on it before. */
+inline void World::ChooseBoard(int index) {
+    snprintf(boardName, 64, "%s", leaderboards->getLeaderboardName(0, index));
+    if (leaderboards->getLeaderboardEntryType(0, boardPosition) == 1)
+        boardAvatar = leaderboards->getLeaderboardAvatar(0, boardPosition);
+    else if (leaderboards->getLeaderboardEntryType(0, boardPosition) == 0)
+        boardAvatar = 0;
+    boardPosition = index;
+    boardMinDistance = 35;
+    boardScore = boardCandidateScore;
+    boardReady = true;
+}
+
+/** Everything moves towards Sackboy, who stays where he is. Returns how far. */
+float World::Update(float deltaTime) {
+    // The number of metres that stands in the level.
+    markerRise = (player->data.position.y + 2.0f - markerPosition.y) * 0.05f;
+    markerPosition.y += markerRise;
+    PlayerState* state = AppMain::GetPlayerState();
+    markerPosition.x = ((float)markerMetres - state->RunStatFloat(STAT_DISTANCE)) * 0.5f;
+    if (markerPosition.x < -30.0f || (markerPosition.x > 20.0f && markerPosition.x < 50.0f && boardState))
+        markerMetres += 250;
+
+    float distance = (player->data.unknownE08 ? 1.0f : themeBlend) * player->data.velocity.x;
+    float playerX = player->data.position.x;
+    int current = GetMostSuitablePrefabByPos(playerX);
+    if (!player->IsStopped()) {
+        if (themeBlend < 1.0f)
+            themeBlend += 0.0075f;
+        if (themeBlend > 1.0f)
+            themeBlend = 1.0f;
+        currentSlot = current;
+        pickupLastPosX -= distance;
+        for (int i = 0, slot = current; i < 4; i++) {
+            float x = slots[slot].x - distance;
+            float width = slots[slot].width;
+            slots[slot].x = x;
+            if (slot == current && playerX - x > width * 0.5f && sequence.names.size() == 0) {
+                if (slots[slot].theme > 0 && slots[slot].theme != theme) {
+                    state->themesReached++;
+                    if (state->themesReached >= 2) {
+                        state->progress |= PROGRESS_REACHED_THEMES;
+                        state->dirty = true;
+                    }
+                }
+                LoadTheme(slots[slot].theme, false);
+            }
+            slot = (slot + 1) % 4;
+        }
+        for (int i = current; i < current + 4; i++) {
+            int slot = i % 4;
+            if (slots[slot].x + slots[slot].width < -8.0f)
+                LoadPrefabSlot(slot, true);
+        }
+        unknown16c -= distance;
+        scroll[0] += distance;
+        if (scroll[0] > 444.4444f)
+            scroll[0] -= 444.4444f;
+        scroll[1] += distance;
+        if (scroll[1] > 166.66666f)
+            scroll[1] -= 166.66666f;
+        scroll[2] += distance;
+        if (scroll[2] > 33.333332f)
+            scroll[2] -= 33.333332f;
+        scroll[3] += distance;
+        if (scroll[3] > 22.222221f)
+            scroll[3] -= 22.222221f;
+        if (unknown16c < -10.8f)
+            unknown16c += 10.8f;
+        if (unknown16c > 10.8f)
+            unknown16c -= 10.8f;
+    }
+
+    // Moves the player on after he has come back, a little in every frame.
+    if (nudge > 0.0f) {
+        nudge -= 0.5f;
+        if (nudge < 0.0f)
+            nudge = 0.0f;
+    }
+    if (nudge < 0.0f) {
+        nudge += 0.5f;
+        if (nudge > 0.0f)
+            nudge = 0.0f;
+    }
+    if (nudge == 0.0f)
+        unknown188 = false;
+
+    player->Update(deltaTime);
+
+    float move = nudge;
+    if (!player->IsStopped()) {
+        if (move > 0.5f)
+            move = 0.5f;
+        if (move < -0.5f)
+            move = -0.5f;
+        if (!game->introScreenActive && !(tutorialActive & !AppMain::GetCreditsActive())) {
+            game->AddDistance(distance + move);
+            game->AddTime(deltaTime);
+        }
+        unknown16c -= move;
+        scroll[0] += move;
+        scroll[1] += move;
+        scroll[2] += move;
+        scroll[3] += move;
+        for (int i = 0, slot = current; i < 4; i++) {
+            slots[slot].x -= move;
+            slots[slot].prefab->x = slots[slot].x;
+            slot = (slot + 1) % 4;
+        }
+    }
+    if (unknown255c)
+        unknown255c = false;
+
+    if (leaderboardEntries != leaderboards->getLeaderboardNumEntries(0)) {
+        leaderboardEntries = leaderboards->getLeaderboardNumEntries(0);
+        // ORIGINAL BEHAVIOR: one behind the last entry, probably meant to be leaderboardPosition.
+        u32 index = leaderboardEntries;
+        leaderboardPosition = index - 1;
+        boardScore = leaderboards->getLeaderboardScore(0, (int)(index - 1) < 0 ? 0 : index);
+        boardCandidateScore = leaderboards->getLeaderboardScore(0, leaderboardPosition);
+        if (!topScore || !lastScore) {
+            topScore = leaderboards->getLeaderboardScore(0, 0);
+            lastScore = leaderboards->getLeaderboardScore(0, leaderboardPosition);
+        }
+    }
+
+    UpdateConfetti(player->IsStopped() ? 0.0f : -distance);
+    UpdateCamera(deltaTime);
+    UpdateBubbleSequence(deltaTime);
+    Prefab::UpdatePropRipple();
+    if (AppMain::GetPlayerState()->season == 1) {
+        if (AppMain::GetGame()->introScreenActive && !(lrand48() & 7))
+            AddIntroSnow(1);
+    } else {
+        AddRain(g_prefabQueueData.themes[theme].rain);
+    }
+
+    if (!AppMain::GetCreditsActive()) {
+        if ((leaderboardPosition > 0 || boardState) && !AppMain::GetTutorialActive() &&
+            AppMain::GetGame()->HasShownMissionDisplay() == true) {
+            // The board that swings in from above when somebody on the leaderboard is about to be beaten.
+            u32 score = game->score;
+            boardWait += deltaTime;
+            u32 metres = (boardScore - score) / game->GetCurrentMultiplier();
+            if (metres < (u32)boardMinDistance && boardState == 0 && boardReady && player->data.deathTicks <= 0) {
+                if ((markerPosition.x < 21.0f && markerPosition.x > -10.0f) || player->data.pickupTime[PICKUP_JETPACK] > 0.0f) {
+                    // Something is in the way.
+                    boardTimer = 3.0f;
+                    boardReady = false;
+                    boardTopTried = false;
+                } else {
+                    boardState = 1;
+                    boardAnim.SetClip(99, true);
+                    boardAnim.SetClip(99, true);
+                    boardTimer = 10.0f;
+                    boardReady = false;
+                    boardTopTried = false;
+                    boardY = game->camera.currentPosition.y + 10.0f;
+                    boardRise = 0.0f;
+                    boardLeaveSoundPlayed = false;
+                }
+            } else if (boardState == 0) {
+                boardTimer -= deltaTime;
+                if (!boardReady && boardTimer < 0.0f) {
+                    // Somebody a little ahead.
+                    if (leaderboardPosition >= 110)
+                        leaderboardPosition = 108;
+                    for (int i = leaderboardPosition; i > 0; i--) {
+                        boardCandidateScore = leaderboards->getLeaderboardScore(0, i);
+                        if (boardCandidateScore >= score) {
+                            u32 ahead = (boardCandidateScore - score) / game->GetCurrentMultiplier();
+                            u32 random = VeryRandom::Get();
+                            if (ahead > (u32)boardMinDistance && (random % 5 < 3 || boardWait > 10.0f)) {
+                                boardWait = 0.0f;
+                                ChooseBoard(i);
+                                boardShowsTop = false;
+                                break;
+                            }
+                        }
+                        if (i <= leaderboardPosition - 10)
+                            break;
+                    }
+                } else if (!boardTopTried) {
+                    if ((leaderboardPosition > unknown2334 - 2 &&
+                         leaderboardPosition < leaderboards->getMyLeaderboardPositon(0) + 2) || leaderboardPosition <= 2) {
+                        // The best one, or else another one.
+                        int index = 0;
+                        u32 candidate = leaderboards->getLeaderboardScore(0, 0);
+                        boardCandidateScore = candidate;
+                        int multiplier = game->GetCurrentMultiplier();
+                        if (score >= boardCandidateScore || (candidate - score) / multiplier >= (u32)boardMinDistance * 3) {
+                            candidate = leaderboards->getLeaderboardScore(0, unknown2334);
+                            boardCandidateScore = candidate;
+                            multiplier = game->GetCurrentMultiplier();
+                            if (score >= boardCandidateScore || (candidate - score) / multiplier >= (u32)boardMinDistance * 3) {
+                                boardTopTried = true;
+                                goto done;
+                            }
+                            index = unknown2334;
+                            boardWait = 0.0f;
+                        }
+                        boardTopTried = true;
+                        ChooseBoard(index);
+                        boardShowsTop = true;
+                    }
+                }
+            } else if (boardState != 3) {
+                boardY = game->camera.currentPosition.y - 3.1f;
+                if ((u32)boardScore < score)
+                    boardState = 3;
+            }
+            done:
+            if (boardState == 3) {
+                boardY = game->camera.currentPosition.y - 3.1f + boardRise;
+                if (!boardLeaveSoundPlayed) {
+                    if (boardAnim.to.ticks >> boardAnim.subFrameShift > 50 || boardAnim.to.clip != 99) {
+                        boardLeaveSoundPlayed = true;
+                        if (boardShowsTop)
+                            boardSound = AudioFX::Play((AudioFX::ID)115, 1.0f, 1.0f, false, true);
+                        else
+                            boardSound = AudioFX::Play((AudioFX::ID)116, 1.0f, 1.0f, false, true);
+                    }
+                }
+                if (boardLeaveSoundPlayed) {
+                    boardRise += deltaTime * 8.0f;
+                    if (boardY > 20.0f)
+                        boardState = 0;
+                }
+            }
+        }
+    }
+
+    int slot = currentSlot;
+    static int lastSlot;
+    if (!(AppMain::GetGame()->introScreenActive || slot == 0 || slot == lastSlot))
+        lastSlot = slot;
+    return distance + move;
+}
+
+/** Moves the camera: over the start position, behind Sackboy, or closer to him for a moment when he picks something up. */
+void World::UpdateCamera(float deltaTime) {
+    if (unknown2574 >= 1.0f) {
+        static float sway;
+        sway += deltaTime * 20.0f;
+        float x = game->config.cameraPos.x + sinf(sway * (3.14159f / 180.0f)) * 0.4f;
+        float y = game->config.cameraPos.y + cosf(sway * (3.14159f / 180.0f) * 1.6f) * 0.2f;
+        game->camera.position = FVec3(x, y, game->config.cameraPos.z);
+        game->camera.focus = game->config.cameraFocus;
+        game->camera.fovY = game->config.cameraFovY;
+        AppMain::SetShadowSize(10.0f, 8.0f);
+        AppMain::SetLightDirection(FVec3(0.25f, 1.0f, 0.5f), game->config.cameraFocus);
+    } else {
+        FVec3 focus;
+        FVec3 position;
+        if (AppMain::GetGame()->introScreenActive || AppMain::GetGame()->gameStart) {
+            static float sway;
+            sway += deltaTime * 20.0f;
+            float x = sinf(sway * (3.14159f / 180.0f));
+            float y = cosf(sway * (3.14159f / 180.0f) * 1.6f);
+            focus = FVec3(-4.0f, 2.0f, 0.0f);
+            position = focus + FVec3(x * 0.4f, y * 0.2f, 6.0f);
+            game->camera.fovY = game->config.cameraFovY;
+        } else {
+            float blend = player->data.unknownE08 ? 1.0f : themeBlend;
+            float speed = player->data.velocity.x;
+            float distanceMax = game->config.cameraDistRunMax;
+            float distanceFly = game->config.cameraDistFly;
+            float increment = game->config.cameraDistFrameIncrement;
+            if (!AppMain::GetGame()->introScreenActive && !AppMain::GetTutorialActive() && !AppMain::GetCreditsActive())
+                cameraDistanceTarget += increment;
+            if (cameraDistanceTarget > distanceMax)
+                cameraDistanceTarget = distanceMax;
+            float distance = cameraDistanceTarget;
+            if (player->data.pickupTime[PICKUP_JETPACK] > 0.0f)
+                distance = distanceFly;
+            if (player->data.spawnTime > 0.0f)
+                distance = Lerp(cameraDistance, distance, 0.02f);
+            else
+                distance = Lerp(cameraDistance, distance, 0.05f);
+            float lead = blend * speed * 20.0f + 0.0f;
+            cameraDistance = distance;
+
+            float climb = cameraHeightTarget - cameraHeight;
+            float rate = Abs(climb / 1.5f);
+            if (rate > 1.0f)
+                rate = 1.0f;
+            rate = rate * rate;
+            if (rate < 0.0f)
+                rate = 0.0f;
+            cameraHeight += climb * rate * 0.2f;
+
+            if (lead > 1.4f)
+                lead = 1.4f;
+            if (lead < -1.4f)
+                lead = -1.4f;
+            lead = AppMain::GetGame()->introScreenActive ? 2.0f : lead;
+            cameraLead += (lead - cameraLead) * 0.02f;
+            focus = FVec3(cameraLead + 1.25f, cameraHeight * 0.25f + cameraHeightTarget * 0.75f, 0.0f);
+            position = FVec3(cameraLead * -0.5f + 1.25f, focus.y, distance - 5.0f + 5.0f);
+
+            if (pickupPauseTime > 0.0f) {
+                pickupPauseBlend += game->config.cameraPickupPauseSpeed;
+                if (pickupPauseBlend > 1.0f)
+                    pickupPauseBlend = 1.0f;
+            } else {
+                pickupPauseBlend -= game->config.cameraPickupPauseSpeed;
+                if (pickupPauseBlend < 0.0f)
+                    pickupPauseBlend = 0.0f;
+            }
+            position = Lerp(position, FVec3(cameraLead * 0.45f, cameraHeightTarget, game->config.cameraPickupPauseDist),
+                            pickupPauseBlend);
+            focus = Lerp(focus, FVec3(cameraLead * 0.25f, cameraHeightTarget, 0.0f), pickupPauseBlend);
+        }
+        if (AppMain::GetGame()->gameStart) {
+            gameStartBlend += deltaTime;
+            if (gameStartBlend > 1.0f)
+                gameStartBlend = 1.0f;
+        } else {
+            gameStartBlend -= deltaTime;
+            if (gameStartBlend < 0.0f)
+                gameStartBlend = 0.0f;
+        }
+        position = position + (gameStartCameraPos - position) * gameStartBlend;
+        focus = focus + (gameStartCameraFocus - focus) * gameStartBlend;
+        game->camera.position = position;
+        game->camera.focus = focus;
+        AppMain::SetShadowSize(15.0f, 10.0f);
+        AppMain::SetLightDirection(FVec3(0.25f, 1.0f, 0.5f), focus);
+    }
+}
+
+/** Fills one of the four slots with the next prefab: one of a fixed sequence, one for the jetpack, one of the tutorial
+ *  or a random one from the current group of the theme. */
+void World::LoadPrefabSlot(int slot, bool async) {
+    int previous = slot - 1;
+    if (slot < 1)
+        previous = 3;
+    PrefabSlot& into = slots[slot];
+    const PrefabTheme* current = &g_prefabQueueData.themes[queueTheme];
+    const PrefabGroup* group = &g_prefabQueueData.groups[g_prefabQueueData.indices[current->firstGroup + queueGroup]];
+    u32 prefabCount = group->prefabCount;
+    float jetpackTime = player->data.pickupTime[PICKUP_JETPACK];
+    bool jetpack = false;
+    bool newTheme = false;
+    if (queueGroup >= current->groupCount - 1 && !AppMain::GetCreditsActive() && queueTheme < g_pPrefabQueue->themeCount - 1)
+        newTheme = true;
+    into.groupIndex = queueGroup;
+    into.prefabIndex = VeryRandom::Get() % prefabCount;
+    into.x = slots[previous].x + slots[previous].width;
+    if (jetpackTime > 0.0f) {
+        jetpack = true;
+        if (player->data.pickupTime[PICKUP_JETPACK] * 60.0f * player->jetpack.maxIncreasingSpeed < into.x)
+            jetpack = false;
+    }
+    player->UnloadPrefab(into.prefab);
+    SafeDelete(into.prefab);
+
+    char path[128];
+    if (sequence.names.size() != 0) {
+        sprintf(path, "Prefabs/%s/%s.pfb", g_prefabQueueData.Text(g_prefabQueueData.themes[sequence.theme].name),
+                sequence.names[sequence.current].c_str());
+        sequence.current++;
+        sequence.current %= (int)sequence.names.size();
+        into.prefab = new Prefab(path, into.x, false, false, false);
+        into.name = sequence.names[sequence.current].c_str();
+        into.prefabIndex = -1;
+        into.newTheme = false;
+    } else if (jetpack == true) {
+        into.name = "jetpack";
+        int number = VeryRandom::Get() % 5 + 1;
+        sprintf(path, "Prefabs/%s/Jumping/jetpack%d.pfb",
+                g_prefabQueueData.Text(g_prefabQueueData.themes[queueTheme].name), number);
+        into.prefab =
+            new Prefab(path, into.x, g_prefabQueueData.themes[queueTheme].alternative, async, false);
+        into.prefab->width = 25.4f;
+        into.prefab->diffuse = g_prefabQueueData.themes[queueTheme].diffuse;
+        into.prefab->ambient = g_prefabQueueData.themes[queueTheme].ambient;
+    } else if (tutorialActive && tutorialPrefabs) {
+        into.groupIndex = -1;
+        into.prefabIndex = tutorialStage;
+        into.name = "Tutorial";
+        int stage = tutorialStage;
+        if (stage > 3)
+            stage = 3;
+        char tutorialPath[128];
+        sprintf(tutorialPath, "Prefabs/Gardens/Jumping/prefab_tutorial_%d.pfb", stage);
+        into.prefab =
+            new Prefab(tutorialPath, into.x, g_prefabQueueData.themes[queueTheme].alternative, async, true);
+        into.prefab->width = g_tutorialPrefabWidth[stage];
+        into.prefab->diffuse = g_prefabQueueData.themes[queueTheme].diffuse;
+        into.prefab->ambient = g_prefabQueueData.themes[queueTheme].ambient;
+        switch (tutorialStage) {
+        case 0:
+            tutorialStage = 1;
+            break;
+        case 2:
+            tutorialPrefabCount++;
+            if (tutorialPrefabCount >= AppMain::GetGame()->GetTutorialMenu()->tickNum[4]) {
+                tutorialPrefabCount = 0;
+                tutorialStage++;
+            }
+            break;
+        case 3:
+            tutorialPrefabs = false;
+            queueGroup = -1;
+            break;
+        }
+    } else {
+        into.newTheme = newTheme;
+        const int* prefabs = &g_prefabQueueData.indices[group->firstPrefab];
+        into.name = g_prefabQueueData.Text(g_prefabQueueData.prefabs[prefabs[into.prefabIndex]].name);
+        sprintf(path, "Prefabs/%s.pfb", into.name);
+        into.prefab =
+            new Prefab(path, into.x, g_prefabQueueData.themes[queueTheme].alternative, async, false);
+        into.prefab->width = g_prefabQueueData.prefabs[prefabs[into.prefabIndex]].width;
+        into.prefab->diffuse = g_prefabQueueData.themes[queueTheme].diffuse;
+        into.prefab->ambient = g_prefabQueueData.themes[queueTheme].ambient;
+    }
+
+    into.width = into.prefab->width;
+    into.prefab->ResetProps();
+    into.theme = queueTheme;
+    into.unknownTheme10 = queueTheme;
+    if (sequence.names.size() == 0 && !(tutorialActive && tutorialPrefabs) && !jetpack) {
+        prefabsLoaded++;
+        queueGroup++;
+        if (queueGroup >= current->groupCount) {
+            queueTheme++;
+            if (queueTheme < g_pPrefabQueue->themeCount) {
+                queueGroup = 0;
+                if (newTheme == true)
+                    into.theme = queueTheme;
+                if (!nextParallax)
+                    nextParallax = new Parallax(g_prefabQueueData.Text(g_prefabQueueData.themes[queueTheme].name),
+                                                g_prefabQueueData.themes[queueTheme].alternative);
+            } else if (AppMain::GetCreditsActive() == true) {
+                queueTheme = 0;
+                queueGroup = 0;
+            } else {
+                queueTheme--;
+                queueGroup--;
+            }
+        }
+    }
+}
+
+/** Draws the props that can be seen through, on top of the rest of the level. */
+void World::RenderAlpha(float deltaTime) {
+    glDepthMask(GL_FALSE);
+    glEnable(GL_DEPTH_TEST);
+    if (game->creditsActive && creditsLoaded)
+        RenderCredits(deltaTime);
+    if (unknown2574 < 1.0f) {
+        if (slots[0].x < g_clipMax.x)
+            slots[0].prefab->RenderBlend(g_clipMin, g_clipMax);
+        if (slots[1].x < g_clipMax.x)
+            slots[1].prefab->RenderBlend(g_clipMin, g_clipMax);
+        if (slots[2].x < g_clipMax.x)
+            slots[2].prefab->RenderBlend(g_clipMin, g_clipMax);
+        if (slots[3].x < g_clipMax.x)
+            slots[3].prefab->RenderBlend(g_clipMin, g_clipMax);
+    } else {
+        AppMain::SetModelMatrix(Matrix44::Translation(FVec3(1.0f, 0.0f, -1.0f)), 1.0f);
+        unknownModel25e4->RenderBlended(PROGRAM_OF_MESH);
+        RenderResults(deltaTime);
+    }
+    glDisable(GL_BLEND);
+    glDepthMask(GL_TRUE);
+    glEnable(GL_DEPTH_TEST);
+}
+
+inline void LimitSize(float& size, float& height) {
+    if (size > 1.0f) {
+        size = 1.0f;
+        height = 1.0f;
+    }
+}
+
+/** What the player gets for collecting many bubbles in a row, first over Sackboy, then flying to the shield. */
+void World::RenderBubbleSequence() {
+    BubbleSequence& sequence = bubbleSequence;
+    if (sequence.active && AppMain::GetGameRunning() == true) {
+        float size = sequence.blend;
+        float height = size;
+        if (!sequence.growing) {
+            if (size < 0.0f) {
+                sequence.blend = 0.0f;
+                size = 0.0f;
+            }
+            height = 1.0f;
+        }
+        LimitSize(size, height);
+        float y = player->data.position.y;
+        float x = player->data.position.x;
+        float moveX = AppMain::GetLogicalWidth() / 400.0f;
+        float moveY = AppMain::GetLogicalHeight() / 100.0f;
+        if (!sequence.growing && game->shieldBubbles < game->shieldBubblesNeeded && player->data.shieldTime == 0.0f &&
+            !player->data.unknownE0a && player->data.deathTicks <= 0) {
+            y -= moveY * sequence.shrinkTime;
+            x -= moveX * sequence.shrinkTime;
+        }
+        AppMain::Project(FVec3(x, y + 1.0f + height * 1.3f, 0.0f), sequence.position);
+        PrimitiveBuffer* buffer = AppMain::GetPrimitiveBuffer();
+        buffer->SetBlendMode(PrimitiveBuffer::BLEND_ALPHA);
+        Hud::AddScaledSprite((Hud::Image)354, buffer, sequence.position.x, sequence.position.y, size * 1.3f,
+                             size * 1.3f, true, 0xeeffffff);
+        // The number, with its shadow.
+        sequence.position.x -= 5.0f;
+        int alpha = (int)(size * 127.0f);
+        if (alpha > 127)
+            alpha = 127;
+        if (alpha < 0)
+            alpha = 0;
+        buffer->PrintRotate(AppMain::GetTrueTypeFont((AppMain::FontStyle)1), sequence.position, 140, size,
+                            sequence.side * (45.0f - sequence.time * 50.0f), alpha << 24,
+                            TEXT_ALIGN_CENTRE | TEXT_ALIGN_MIDDLE, "%d", sequence.bubbles);
+        sequence.position.x += 5.0f;
+        alpha = (int)(size * 255.0f);
+        if (alpha > 255)
+            alpha = 255;
+        if (alpha < 0)
+            alpha = 0;
+        buffer->PrintRotate(AppMain::GetTrueTypeFont((AppMain::FontStyle)1), sequence.position, 140, size,
+                            sequence.side * (45.0f - sequence.time * 50.0f), alpha << 24 | 0xb7e200,
+                            TEXT_ALIGN_CENTRE | TEXT_ALIGN_MIDDLE, "%d", sequence.bubbles);
+    }
+    if (sequence.iconActive && !player->data.unknownE0a && player->data.deathTicks <= 0 && !game->paused) {
+        PrimitiveBuffer* buffer = AppMain::GetPrimitiveBuffer();
+        buffer->SetBlendMode(PrimitiveBuffer::BLEND_ALPHA);
+        float y = AppMain::GetLogicalHeight() - 60.0f;
+        float grow = sequence.bubbles / 100.0f;
+        if (grow > 0.6f)
+            grow = 0.6f;
+        float scale = grow + 1.0f;
+        Hud::AddScaledSprite((Hud::Image)156, buffer, 60.0f, y, scale, scale, true, (int)(sequence.iconBlend * 255.0f) << 24 | 0xb7e200);
+    }
+}
+
+/** Draws everything that throws a shadow. */
+void World::RenderShadowBuffer() {
+    float focusX = AppMain::GetGame()->camera.currentFocus.x;
+    float focusY = AppMain::GetGame()->camera.currentFocus.y;
+    float distance = AppMain::GetGame()->camera.currentPosition.z;
+    float aspect = (float)Resource::GetScreenWidth() / (float)Resource::GetScreenHeight();
+    float halfWidth = distance * g_clipFactorX * (aspect / 1.775f);
+    float halfHeight = distance * g_clipFactorY;
+    g_clipMin = FVec2(focusX - halfWidth - 1.0f, focusY - halfHeight);
+    g_clipMax = FVec2(focusX + halfWidth + 5.0f, focusY + halfHeight);
+    if (AppMain::GetGame()->gameStart)
+        g_clipMin.x -= 20.0f;
+    Matrix44 matrix;
+    if (unknown2574 < 1.0f) {
+        if (slots[0].x < g_clipMax.x)
+            slots[0].prefab->Render(g_clipMin, g_clipMax);
+        if (slots[1].x < g_clipMax.x)
+            slots[1].prefab->Render(g_clipMin, g_clipMax);
+        if (slots[2].x < g_clipMax.x)
+            slots[2].prefab->Render(g_clipMin, g_clipMax);
+        if (slots[3].x < g_clipMax.x)
+            slots[3].prefab->Render(g_clipMin, g_clipMax);
+    } else {
+        matrix = Matrix44::Translation(FVec3(1.0f, 0.0f, -1.0f));
+        AppMain::SetModelMatrix(matrix, 1.0f);
+        unknownModel25e4->RenderSolid(PROGRAM_OF_MESH);
+    }
+    if (!(unknown2574 >= 1.0f)) {
+        matrix = Matrix44::Translation(FVec3(3.0f, boardY, 1.85f));
+        AppMain::SetModelMatrix(matrix, 0.01935f);
+        if (!game->paused && boardState && !player->data.unknownE0a)
+            boardAnim.Render(facebookBoardModel, boardData, 255, 0xffffffff);
+    }
+    RenderConfetti();
+    if (!player->data.unknownE0a || unknown2574 >= 1.0f)
+        player->RenderShadow();
+}
+
+/** Two stars turn behind Sackboy while the camera looks at the pickup that he has collected. */
+void World::RenderPickupEffect(float deltaTime) {
+    static float angle;
+    if (!AppMain::GetGame()->paused)
+        angle += deltaTime * 2.0f;
+    ParamTable* table = AppMain::GetParamTable();
+    glDepthMask(GL_FALSE);
+    glDisable(GL_DEPTH_TEST);
+    FVec3 ambient(1.0f, 1.0f, 1.0f);
+    FVec3 light(0.0f, 0.0f, 0.0f);
+    table->Set(ParamTable::kLightCol, &light);
+    table->Set(ParamTable::kAmbientCol, &ambient);
+    FVec3 position(player->data.position.x, player->data.position.y + player->sackboy.halfHeight, 0.0f);
+    {
+        Matrix44 rotation = Matrix44::RotationZ(angle);
+        AppMain::SetModelMatrix(rotation * Matrix44::Translation(position), pickupPauseBlend * 0.05f * 3.0f);
+        pickupStarModel->RenderAll(PROGRAM_OF_MESH);
+    }
+    {
+        Matrix44 rotation = Matrix44::RotationZ(angle * -2.0f);
+        AppMain::SetModelMatrix(rotation * Matrix44::Translation(position), pickupPauseBlend * 0.05f * 2.0f);
+        pickupStarModel->RenderAll(PROGRAM_OF_MESH);
+    }
+    AppMain::SetDefaultLights();
+    glDepthMask(GL_TRUE);
+    glEnable(GL_DEPTH_TEST);
+}
+
+/** Shows how to dash away from the Negativitron. */
+void World::RenderNegitivitronTutorial(float deltaTime) {
+    PrimitiveBuffer* buffer = AppMain::GetPrimitiveBuffer();
+    buffer->SetBlendMode(PrimitiveBuffer::BLEND_ALPHA);
+    float width = AppMain::GetLogicalWidth();
+    float height = AppMain::GetLogicalHeight();
+    float panelWidth = (float)Hud::GetImageWidth((Hud::Image)208);
+    float panelHeight = (float)Hud::GetImageHeight((Hud::Image)208);
+    float middleWidth = (float)Hud::GetImageWidth((Hud::Image)209);
+    float middleHeight = (float)Hud::GetImageHeight((Hud::Image)210);
+    float x = width - (panelWidth * 2.0f + middleWidth) * 0.5f - 51.0f;
+    float y = height - (panelHeight * 2.0f + middleHeight) * 0.5f;
+    NegativitronTutorial& tutorial = negativitronTutorial;
+    Hud::AddScaledSprite((Hud::Image)371, buffer, x, y, 1.0f, 1.0f, true,
+                         (int)(tutorial.blend * 255.0f) << 24 | 0xffffff);
+    buffer->Print(AppMain::GetTrueTypeFont((AppMain::FontStyle)21), FVec2(x, y),
+                  AppMain::GetTrueTypeFontSize((AppMain::FontStyle)20), 1.0f,
+                  (int)(tutorial.blend * 255.0f) << 24 | 0xffffff, TEXT_ALIGN_CENTRE | TEXT_ALIGN_MIDDLE,
+                  GetLoc(155, Resource::GetLocale()));
+    if (tutorial.blend < 1.0f) {
+        tutorial.blend += deltaTime * 2.0f;
+        if (tutorial.blend > 1.0f)
+            tutorial.blend = 1.0f;
+    } else {
+        tutorial.time += deltaTime;
+    }
+    tutorial.fingerPosition = FVec2(x + tutorial.swipe, y + (Hud::GetImageHeight((Hud::Image)212) * 0.5f +
+                                                             Hud::GetImageHeight((Hud::Image)212) * 0.5f *
+                                                                 (tutorial.fingerScale - 1.0f)));
+    tutorial.touchPosition = FVec2(tutorial.fingerPosition.x + 0.0f, y + (Hud::GetImageHeight((Hud::Image)212) * 0.5f - 95.0f));
+    switch (tutorial.step) {
+    case 0:
+        tutorial.fingerAlpha = 0;
+        if (tutorial.time > 0.5f) {
+            tutorial.swipe = -120.0f;
+            tutorial.step = 1;
+            tutorial.time = 0.0f;
+        }
+        break;
+    case 1: {
+        float blend = tutorial.time / 0.6f;
+        if (blend >= 1.0f) {
+            blend = 1.0f;
+            tutorial.fingerDown = true;
+            tutorial.touchScale = 1.0f;
+            tutorial.touchAlpha = 255;
+            tutorial.step = 2;
+        }
+        tutorial.fingerScale = 2.0f - blend;
+        tutorial.fingerAlpha = (int)(blend * 255.0f);
+        break;
+    }
+    case 2:
+        tutorial.swipe += 30.0f;
+        tutorial.touchScale = 1.0f;
+        if (tutorial.swipe > 140.0f) {
+            tutorial.swipe = 140.0f;
+            tutorial.step = 3;
+            tutorial.time = 0.0f;
+        }
+        break;
+    case 3: {
+        float blend = 1.0f - tutorial.time / 0.4f;
+        if (blend <= 0.0f) {
+            blend = 0.0f;
+            tutorial.fingerDown = false;
+            tutorial.step = 0;
+            tutorial.time = 0.0f;
+        }
+        tutorial.fingerScale = 2.0f - blend;
+        tutorial.touchScale = (1.0f - blend) * 0.75f * 4.0f + 1.0f;
+        tutorial.fingerAlpha = (int)(blend * 255.0f / 3.0f);
+        tutorial.touchAlpha = (int)(blend * 255.0f);
+        break;
+    }
+    }
+    Hud::AddScaledSprite((Hud::Image)212, buffer, tutorial.fingerPosition.x, tutorial.fingerPosition.y, tutorial.fingerScale,
+                         tutorial.fingerScale, true, tutorial.fingerAlpha << 24 | 0xffffff);
+    Hud::AddScaledSprite((Hud::Image)211, buffer, tutorial.touchPosition.x, tutorial.touchPosition.y, tutorial.touchScale,
+                         tutorial.touchScale, true, tutorial.touchAlpha << 24 | 0xffffff);
+}
+
+/** Shows who is next on the leaderboard and how much is missing, or how much is missing to the player's own best. */
+void World::RenderNextLeaderboardScore(float x, float y) {
+    if (game->paused || game->introScreenActive || player->data.unknownE0a)
+        return;
+    int score = AppMain::GetPlayerState()->runStats[STAT_SCORE];
+    if (leaderboards->getLeaderboardNumEntries(0) > 0) {
+        if (leaderboardPosition >= 0) {
+            if ((int)leaderboards->getLeaderboardScore(0, leaderboardPosition) < score) {
+                leaderboardPosition--;
+                nextScoreAvatar = leaderboards->getLeaderboardAvatar(0, leaderboardPosition);
+            }
+            AppMain::FormatKNumberString(leaderboards->getLeaderboardScore(0, leaderboardPosition) - score, nextScoreText);
+            FreeTypeFont* font = AppMain::GetTrueTypeFont((AppMain::FontStyle)10);
+            AppMain::GetPrimitiveBuffer()->PrintRotate(font, FVec2(x + nextScoreSize / 2.2f, y + (nextScoreSize + 20.0f)),
+                                                       AppMain::GetTrueTypeFontSize((AppMain::FontStyle)0), 1.0f, 5.0f,
+                                                       0xffffffff, TEXT_ALIGN_CENTRE | TEXT_ALIGN_MIDDLE, "%s", nextScoreText);
+            if (!nextScoreAvatar && leaderboards->getLeaderboardEntryType(0, leaderboardPosition) == 1)
+                nextScoreAvatar = leaderboards->getLeaderboardAvatar(0, leaderboardPosition);
+            else if (!leaderboards->hasAvatar(0, leaderboardPosition))
+                nextScoreAvatar = 0;
+            if (leaderboards->getLeaderboardEntryType(0, leaderboardPosition) == 0 &&
+                (int)leaderboards->getLeaderboardAvatarID(0, leaderboardPosition) > 0 &&
+                (int)leaderboards->getLeaderboardAvatarID(0, leaderboardPosition) < Hud::IMAGE_COUNT) {
+                Hud::AddScaledSprite((Hud::Image)leaderboards->getLeaderboardAvatarID(0, leaderboardPosition),
+                                     AppMain::GetPrimitiveBuffer(), x + 30.0f, y + 32.0f, 1.0f, 1.0f, true, 0xffffffff);
+                Hud::AddScaledSprite((Hud::Image)70, AppMain::GetPrimitiveBuffer(), x + 30.0f, y + 32.0f, 1.0f, 1.0f, true,
+                                     0xffffffff);
+            } else if (nextScoreAvatar) {
+                AppMain::GetPrimitiveBuffer()->SetTexture(nextScoreAvatar);
+                AppMain::GetPrimitiveBuffer()->AddQuad(
+                    FVec2(x, y), FVec2(x + nextScoreSize, y + 4.0f), FVec2(x + (nextScoreSize - 4.0f), y + nextScoreSize),
+                    FVec2(x - 4.0f, y + (nextScoreSize - 4.0f)), FVec2(0.0f, 1.0f), FVec2(1.0f, 1.0f), FVec2(1.0f, 0.0f),
+                    FVec2(0.0f, 0.0f), 0xffffffff, 0xffffffff, 0xffffffff, 0xffffffff);
+                Hud::AddScaledSprite((Hud::Image)70, AppMain::GetPrimitiveBuffer(), x + 30.0f, y + 32.0f, 1.0f, 1.0f, true,
+                                     0xffffffff);
+            } else {
+                Hud::AddScaledSprite((Hud::Image)72, AppMain::GetPrimitiveBuffer(), x + 30.0f, y + 32.0f, 1.0f, 1.0f, true,
+                                     0xffffffff);
+            }
+        } else if (AppMain::GetPlayerState()->bestStats[STAT_SCORE].i > AppMain::GetPlayerState()->runStats[STAT_SCORE]) {
+            AppMain::FormatKNumberString(AppMain::GetPlayerState()->bestStats[STAT_SCORE].i - score, nextScoreText);
+            FreeTypeFont* font = AppMain::GetTrueTypeFont((AppMain::FontStyle)10);
+            AppMain::GetPrimitiveBuffer()->PrintRotate(font, FVec2(x + nextScoreSize / 2.2f, y + (nextScoreSize + 20.0f)),
+                                                       AppMain::GetTrueTypeFontSize((AppMain::FontStyle)0), 1.0f, -5.0f,
+                                                       0xffffffff, TEXT_ALIGN_CENTRE | TEXT_ALIGN_MIDDLE, "%s", nextScoreText);
+            Hud::AddScaledSprite((Hud::Image)72, AppMain::GetPrimitiveBuffer(), x + 30.0f, y + 35.0f, 1.1f, 1.1f, true,
+                                 0xffffffff);
+        }
+    } else if (AppMain::GetPlayerState()->bestStats[STAT_SCORE].i > AppMain::GetPlayerState()->runStats[STAT_SCORE]) {
+        AppMain::FormatKNumberString(AppMain::GetPlayerState()->bestStats[STAT_SCORE].i - score, nextScoreText);
+        FreeTypeFont* font = AppMain::GetTrueTypeFont((AppMain::FontStyle)10);
+        AppMain::GetPrimitiveBuffer()->PrintRotate(font, FVec2(x + nextScoreSize / 2.2f, y + (nextScoreSize + 20.0f)),
+                                                   AppMain::GetTrueTypeFontSize((AppMain::FontStyle)0), 1.0f, -5.0f,
+                                                   0xffffffff, TEXT_ALIGN_CENTRE | TEXT_ALIGN_MIDDLE, "%s", nextScoreText);
+        Hud::AddScaledSprite((Hud::Image)72, AppMain::GetPrimitiveBuffer(), x + 30.0f, y + 35.0f, 1.1f, 1.1f, true,
+                             0xffffffff);
+    }
+}
+
+/** Rolls the credits over a board in the level. Touching the screen makes them faster. */
+void World::RenderCredits(float deltaTime) {
+    float width = AppMain::GetLogicalWidth();
+    float height = AppMain::GetLogicalHeight();
+    creditsBuffer->SetClip(-400.0f, -350.0f, 400.0f, 300.0f);
+    FreeTypeFont* font = AppMain::GetTrueTypeFont((AppMain::FontStyle)28);
+    FreeTypeFont* headingFont = AppMain::GetTrueTypeFont((AppMain::FontStyle)27);
+    creditsBuffer->SetBlendMode(PrimitiveBuffer::BLEND_ALPHA);
+    Hud::AddScaledSpriteClip((Hud::Image)38, creditsBuffer, -125.0f, creditsScroll * -20.0f - 50.0f, 1.0f, 1.0f, 0xffffffff);
+    for (int i = 0; i < creditsLineCount; i++) {
+        CreditsLine* line = &credits.lines[i];
+        const char* text;
+        if (line->flags & 1)
+            text = GetLoc(line->text, Resource::GetLocale());
+        else
+            text = credits.text + line->text;
+        float y = (float)i * 35.0f + 300.0f + creditsScroll * -20.0f;
+        if (y > -350.0f && y < 300.0f) {
+            if (i == creditsLineCount - 1 && !creditsEnding) {
+                creditsEndTime = creditsScroll + 45.0f;
+                creditsEnding = true;
+            }
+            if (credits.lines[i].style == 2)
+                creditsBuffer->PrintClip(headingFont, FVec2(0.0f, y), AppMain::GetTrueTypeFontSize((AppMain::FontStyle)6), 1.0f,
+                                         0xfffda633, TEXT_ALIGN_CENTRE | TEXT_ALIGN_MIDDLE, text);
+            else if (credits.lines[i].style == 1)
+                creditsBuffer->PrintClip(headingFont, FVec2(0.0f, y), AppMain::GetTrueTypeFontSize((AppMain::FontStyle)7), 1.0f,
+                                         0xff00e2b7, TEXT_ALIGN_CENTRE | TEXT_ALIGN_MIDDLE, text);
+            else
+                creditsBuffer->PrintClip(font, FVec2(0.0f, y), AppMain::GetTrueTypeFontSize((AppMain::FontStyle)20), 1.0f,
+                                         0xffffffff, TEXT_ALIGN_CENTRE | TEXT_ALIGN_MIDDLE, text);
+        }
+    }
+    Hud::AddScaledSpriteClip((Hud::Image)38, creditsBuffer, -125.0f,
+                             (float)creditsLineCount * 35.0f + 600.0f + creditsScroll * -20.0f, 1.0f, 1.0f, 0xffffffff);
+    FVec3 position = creditsScoreboard->GetPosWorldSpace();
+    if (!AppMain::GetPaused()) {
+        if (!player->data.unknownE10) {
+            // The board has come to the middle of the screen: stop there.
+            FVec2 screen(0.0f, 0.0f);
+            AppMain::Project(position, screen);
+            if (screen.x <= AppMain::GetLogicalWidth() * 0.5f) {
+                player->data.unknownE10 = true;
+                float random = VeryRandom::GetRange(0.0f, 1.0f);
+                AddConfetti(FVec3(position.x - random, position.y - random, position.z - random));
+            }
+        } else {
+            float step;
+            if (AppMain::TouchTestRect(FVec2(0.0f, 0.0f), FVec2(width, height), 0, false) == true)
+                step = deltaTime * 12.0f;
+            else
+                step = deltaTime * 2.0f;
+            creditsTime += step;
+            if (creditsEnding && creditsTime > creditsEndTime)
+                AppMain::EndRun();
+            else if (creditsTime < creditsEndTime - 10.0f)
+                creditsScroll = creditsTime;
+            static u32 confettiCount;
+            if (!(VeryRandom::Get() & 1))
+                confettiCount++;
+            if (confettiCount >= 40) {
+                confettiCount = 0;
+                float x = VeryRandom::GetRange(-4.0f, 4.0f);
+                float y = cameraHeight + VeryRandom::GetRange(1.0f, 3.0f);
+                AddConfetti(FVec3(x, y, 1.0f));
+            }
+        }
+    }
+    glDisable(GL_CULL_FACE);
+    AppMain::SetModelMatrix(Matrix44::Translation(position), 0.007437501f);
+    creditsBuffer->Render(true, true);
+    glEnable(GL_CULL_FACE);
+}
+
+/** Draws what comes after the picture behind has been copied: what bends it, the numbers in the level and Sackboy. */
+void World::RenderAfterCopy(float deltaTime) {
+    glEnable(GL_DEPTH_TEST);
+    glDepthMask(GL_FALSE);
+    if (unknown2574 < 1.0f) {
+        if (slots[0].x < g_clipMax.x)
+            slots[0].prefab->RenderRefract(g_clipMin, g_clipMax);
+        if (slots[1].x < g_clipMax.x)
+            slots[1].prefab->RenderRefract(g_clipMin, g_clipMax);
+        if (slots[2].x < g_clipMax.x)
+            slots[2].prefab->RenderRefract(g_clipMin, g_clipMax);
+        if (slots[3].x < g_clipMax.x)
+            slots[3].prefab->RenderRefract(g_clipMin, g_clipMax);
+    }
+    player->RenderAlpha(deltaTime);
+
+    AppMain::SetModelMatrix(Matrix44::Translation(FVec3(markerPosition.x, markerPosition.y, 2.1f)), 0.1f * 0.1f);
+    PrintNumber(markerMetres, markerText);
+    markerBuffer->Print(AppMain::GetTrueTypeFont((AppMain::FontStyle)11), FVec2(-5.0f, 0.0f),
+                           AppMain::GetTrueTypeFontSize((AppMain::FontStyle)10), 1.0f, 0xffffffff, TEXT_ALIGN_CENTRE, "%s",
+                           markerText);
+    markerBuffer->Print(AppMain::GetTrueTypeFont((AppMain::FontStyle)11), FVec2(-5.0f, -25.0f),
+                           AppMain::GetTrueTypeFontSize((AppMain::FontStyle)0), 1.0f, 0xffffffff, TEXT_ALIGN_CENTRE,
+                           GetLoc(463, Resource::GetLocale()));
+    glDisable(GL_CULL_FACE);
+    markerBuffer->Render(true, !(unknown2574 >= 1.0f));
+
+    if (boardState && !player->data.unknownE0a) {
+        boardTextHeight = 0.384f;
+        AppMain::SetModelMatrix(boardMatrix * Matrix44::Translation(FVec3(2.9376001f, boardY + boardTextHeight * 0.4f, 1.86f)),
+                                0.009675f);
+        // Names that are too long for the board move from side to side.
+        FVec2 size(0.0f, 0.0f);
+        PrimitiveBuffer::PrintExtent(&size, AppMain::GetTrueTypeFont((AppMain::FontStyle)21),
+                                     AppMain::GetTrueTypeFontSize((AppMain::FontStyle)21), boardName);
+        float nameX;
+        if (size.x > 126.0f) {
+            float tooLong = size.x - 126.0f;
+            nameX = tooLong * 0.5f;
+            if (boardNameScrollsLeft) {
+                boardNameScroll -= deltaTime * 40.0f;
+                if (boardNameScroll < -tooLong) {
+                    boardNameScroll = -tooLong;
+                    boardNameScrollsLeft = false;
+                }
+            } else {
+                boardNameScroll += deltaTime * 40.0f;
+                if (boardNameScroll > 0.0f) {
+                    boardNameScroll = 0.0f;
+                    boardNameScrollsLeft = true;
+                }
+            }
+        } else {
+            nameX = 0.0f;
+        }
+        boardBuffer->SetClip(-70.0f, -70.0f, 70.0f, 70.0f);
+        PrintNumber(boardScore, boardScoreText);
+        boardBuffer->PrintClip(AppMain::GetTrueTypeFont((AppMain::FontStyle)21), FVec2(0.0f, -26.0f),
+                               AppMain::GetTrueTypeFontSize((AppMain::FontStyle)20), 1.0f, 0xffffffff, TEXT_ALIGN_CENTRE, "%s",
+                               boardScoreText);
+        boardBuffer->PrintClip(AppMain::GetTrueTypeFont((AppMain::FontStyle)21), FVec2(nameX + boardNameScroll, -3.0f),
+                               AppMain::GetTrueTypeFontSize((AppMain::FontStyle)21), 1.0f, 0xffffffff, TEXT_ALIGN_CENTRE,
+                               boardName);
+        if (!boardAvatar && leaderboards->getLeaderboardEntryType(0, boardPosition) == 1)
+            boardAvatar = leaderboards->getLeaderboardAvatar(0, boardPosition);
+        else if (!leaderboards->hasAvatar(0, boardPosition))
+            boardAvatar = 0;
+        if (leaderboards->getLeaderboardEntryType(0, boardPosition) == 0 &&
+            (int)leaderboards->getLeaderboardAvatarID(0, boardPosition) > 0 &&
+            (int)leaderboards->getLeaderboardAvatarID(0, boardPosition) < Hud::IMAGE_COUNT) {
+            Hud::AddScaledSprite((Hud::Image)leaderboards->getLeaderboardAvatarID(0, boardPosition), boardBuffer, -31.5f, -120.0f,
+                                 0.8f, 0.8f, false, 0xffffffff);
+            Hud::AddScaledSprite((Hud::Image)71, boardBuffer, -31.5f, -120.0f, 1.0f, 1.0f, false, 0xffffffff);
+        } else if (boardAvatar) {
+            boardBuffer->SetTexture(boardAvatar);
+            boardBuffer->AddQuad(FVec2(-23.5f, -112.0f), FVec2(-23.5f, -64.0f), FVec2(24.5f, -64.0f), FVec2(24.5f, -112.0f),
+                                 FVec2(0.0f, 1.0f), FVec2(0.0f, 0.0f), FVec2(1.0f, 0.0f), FVec2(1.0f, 1.0f), 0xffffffff,
+                                 0xffffffff, 0xffffffff, 0xffffffff);
+            Hud::AddScaledSprite((Hud::Image)71, boardBuffer, -31.5f, -120.0f, 1.0f, 1.0f, false, 0xffffffff);
+        } else {
+            Hud::AddScaledSprite((Hud::Image)73, boardBuffer, -31.5f, -120.0f, 1.0f, 1.0f, false, 0xffffffff);
+        }
+        boardBuffer->Render(true, !(unknown2574 >= 1.0f));
+    }
+    glEnable(GL_CULL_FACE);
+    if (pickupPauseBlend > 0.0f || (player->data.shieldFlash > 0.0f && player->data.shieldFlash < 1.0f))
+        RenderPickupEffect(deltaTime);
+    glDisable(GL_BLEND);
+    glDepthMask(GL_TRUE);
+    glEnable(GL_DEPTH_TEST);
+    player->Render(deltaTime);
+    glDepthMask(GL_FALSE);
+    player->RenderAlphaNegativitron();
+    glDisable(GL_BLEND);
+    glDepthMask(GL_TRUE);
+    glEnable(GL_DEPTH_TEST);
 }
