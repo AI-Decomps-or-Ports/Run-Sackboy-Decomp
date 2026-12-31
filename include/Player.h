@@ -83,7 +83,9 @@ public:
         bool unknownE00;             /* 0xe00 */
         UNKNOWN(0xe01, 0xe08);
         bool unknownE08;             /* 0xe08: the level stands still while set */
-        UNKNOWN(0xe09, 0xe0f);
+        UNKNOWN(0xe09, 0xe0a);
+        bool unknownE0a;             /* 0xe0a: set once the run is over for him, probably */
+        UNKNOWN(0xe0b, 0xe0f);
         bool unknownE0f;             /* 0xe0f */
         bool unknownE10;             /* 0xe10: the level stands still while set */
         UNKNOWN(0xe11, 0xe24);

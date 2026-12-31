@@ -1,6 +1,7 @@
 #pragma once
 #include <string.h>
 
+#include "CostumeInfo.h"
 #include "Mission.h"
 #include "types.h"
 
@@ -39,7 +40,8 @@ enum ProgressFlag {
 /** Bits of PlayerState::flags. */
 enum PlayerFlag {
     FLAG_COLLECTED_10000_BUBBLES = 1 << 3,
-    FLAG_COLLECTED_1000000_BUBBLES = 1 << 4
+    FLAG_COLLECTED_1000000_BUBBLES = 1 << 4,
+    FLAG_RAN_100000 = 1 << 7
 };
 
 /** Statistics that missions count. Most are kept twice: for the whole save game and for the current run. */
@@ -49,6 +51,7 @@ enum PlayerStat {
     STAT_BUBBLES_BY_MAGNET = 27,
     STAT_STICKERS = 50,
     STAT_DISTANCE = 57,          /**< a float */
+    STAT_JAMMER_OFFERS = 96,     /**< how often the missile jammer was offered as a boost, probably */
     STAT_MONEY_SPENT = 97,       /**< a float */
     STAT_DAILY_PLAY_DAY = 99,
     STAT_DAILY_PLAY_START = 100,
@@ -58,25 +61,6 @@ enum PlayerStat {
     STAT_SPECIAL_STICKERS = -12,
     STAT_SPECIAL_STICKER_SETS = -13,
     STATE_STAT_COUNT = 13        /**< numbered -1, -2, ...: these describe the moment, for example the costume worn */
-};
-
-enum { COSTUME_COUNT = 13 };
-
-/** Costumes by number, from the notes in the game's settings. */
-enum {
-    COSTUME_DEFAULT = 0,
-    COSTUME_HORSE_RIDER = 1,
-    COSTUME_PRINCESS = 2,
-    COSTUME_FOOTBALLER = 3,
-    COSTUME_YETI = 4,
-    COSTUME_SACKICORN = 5,
-    COSTUME_KANGAROO = 6,
-    COSTUME_MAYAN = 7,
-    COSTUME_CROCODILE = 8,
-    COSTUME_AVIATOR = 9,
-    COSTUME_SANTA = 10,
-    COSTUME_OWL = 11,
-    COSTUME_WOLF = 12
 };
 
 /** Everything that is remembered about the player. The first SAVED_SIZE bytes are the save game. */
@@ -104,9 +88,10 @@ struct PlayerState {
     int dailyPlayStart;          /* 0x1ec, in seconds since 1970 */
     int stat101;                 /* 0x1f0 */
     int stateStats[STATE_STAT_COUNT];  /* 0x1f4 */
-    UNKNOWN(0x228, 0x288);
-    int unknown288;              /* 0x288 */
-    UNKNOWN(0x28c, 0x434);
+    StatValue bestStats[STAT_COUNT];   /* 0x228: the most in a single run */
+    UNKNOWN(0x3c0, 0x3f4);
+    int chests[2];               /* 0x3f4: lucky chests waiting to be opened; real length unknown */
+    UNKNOWN(0x3fc, 0x434);
     u32 hearts;                  /* 0x434: Save-Me Hearts */
     int skipCount;               /* 0x438: missions skipped for bubbles, probably */
     UNKNOWN(0x43c, 0x440);
@@ -209,6 +194,16 @@ struct PlayerState {
             dirty = true;
             SaveState();
         }
+    }
+
+    bool OwnsDoubleBubble() const { return (progress & PROGRESS_DOUBLE_BUBBLE) != 0; }
+    void SpendBubbles(u32 amount) {
+        if (amount > bubbles)
+            amount = bubbles;
+        bubbles -= amount;
+        bubblesSpent += amount;
+        AddStat(STAT_BUBBLES_SPENT, amount);
+        dirty = true;
     }
 
     /** Puts a mission into one of the three places and clears its progress. */

@@ -1,6 +1,8 @@
 #pragma once
 #include "Screen.h"
 #include "SerialiseObject.h"
+#include "GameCamera.h"
+#include "PlayerState.h"
 #include "World.h"
 #include "types.h"
 
@@ -154,13 +156,7 @@ public:
     UNKNOWN(0x36, 0x38);
     bool unknown38;              /* 0x38 */
     bool unknown39;              /* 0x39 */
-    FVec3 cameraPos;             /* 0x3c */
-    FVec3 cameraFocus;           /* 0x48 */
-    float cameraFovY;            /* 0x54 */
-    FVec3 unknown58;             /* 0x58 */
-    UNKNOWN(0x64, 0x6c);
-    FVec3 unknown6c;             /* 0x6c */
-    FVec3 unknown78;             /* 0x78 */
+    GameCamera camera;           /* 0x3c: for the results */
     Config config;               /* 0x84 */
     CommerceConfig commerce;     /* 0x28c */
     u32 shieldBubblesNeeded;     /* 0x3ac: bubbles for a shield */
@@ -184,10 +180,34 @@ public:
     int bonusScore;              /* 0x3f0 */
     int continuesUsed;           /* 0x3f4, a continue costs one Save-Me Heart more than this */
     int multiplier;              /* 0x3f8 */
-    UNKNOWN(0x3fc, 0x4ac);
+    UNKNOWN(0x3fc, 0x41c);
+    /** The boosts offered when the run begins, drawn next to the start button. */
+    struct StartSpecials {
+        UNKNOWN(0x0, 0x84);
+        void Init();
+    } startSpecials;             /* 0x41c */
+    bool unknown4a0;             /* 0x4a0 */
+    UNKNOWN(0x4a1, 0x4a4);
+    int specialPressed;          /* 0x4a4: which of the two offers was taken, or -1 */
+    int unknown4a8;              /* 0x4a8 */
     bool isTutorialRun;          /* 0x4ac */
-    UNKNOWN(0x4ad, 0x425c);
+    int unknown4b0;              /* 0x4b0 */
+    char missionOverlay[0x44];   /* 0x4b4, the page; its real layout belongs to the menu, like the pages below */
+    char missionWidgets[0xb40];  /* 0x4f8 */
+    float missionOverlayTime;    /* 0x1038 */
+    char pausePage[0xf84];       /* 0x103c */
+    char pauseCreditsPage[0xc0]; /* 0x1fc0 */
+    char introScreenPage[0x21dc];  /* 0x2080 */
     bool runAgainMode;           /* 0x425c, inside the intro screen page */
+    UNKNOWN(0x425d, 0x5e04);
+    char continuePage[0x2b7c];   /* 0x5e04 */
+    StatValue bestDistance;      /* 0x8980: from the runs before this one */
+    UNKNOWN(0x8984, 0x8985);
+    bool unknown8985;            /* 0x8985: from Enter to EndRun */
+    UNKNOWN(0x8986, 0x8f44);
+    char tutorialPage[0x218];    /* 0x8f44, a Menu::InGameTutorial */
+    int tutorialMenuLastState;   /* 0x915c, inside the tutorial page, probably */
+    int tutorialState;           /* 0x9160 */
 
     static bool m_bEnableDrawDebug;
 
@@ -208,6 +228,7 @@ public:
     void PostSerialiseSyncConfigVars();
     void EndRun();
     void SetPaused(bool pause, bool unknown);
+    bool IsCounting();
     void SetIntroScreenActive(bool active);
     void SetPostRaceScreenActive(bool active);
     void SetGameStart(bool start);
