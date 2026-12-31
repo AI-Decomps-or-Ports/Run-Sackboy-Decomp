@@ -58,6 +58,8 @@ def compare(retail, obj, name, sec, start, size, statics):
     pending = {}
     for i in range(0, size, 4):
         mine, theirs = struct.unpack_from("<I", code, i)[0], retail.word(addr + i)
+        if theirs is None:
+            return "+0x%x is outside the original library" % i
         kind, sym = rel.get(start + i, (None, None))
         if kind is None:
             if mine != theirs:
