@@ -116,14 +116,16 @@ void ValidateBuildDate() {
 
     time_t now;
     time(&now);
-    tm built = *localtime(&now);
+    tm* today = localtime(&now);
+    tm built = *today;
     built.tm_hour = 0;
     built.tm_min = 0;
     built.tm_sec = 0;
     built.tm_mon = g_buildMonth;
     built.tm_mday = g_buildDay;
     built.tm_year = g_buildYear - 1900;
-    int hours = difftime(now, mktime(&built)) / 60.0 / 60.0;
+    time_t then = mktime(&built);
+    int hours = difftime(now, then) / 60.0 / 60.0;
     if (hours >= 31 * 24)
         for (;;) {}
 }
@@ -135,12 +137,14 @@ const char* engine_getExternalStorageDirectory() {
     HandleJNIException();
     jobject file = gEnv->CallStaticObjectMethod(environment, getDirectory);
     HandleJNIException();
-    jmethodID getPath = gEnv->GetMethodID(gEnv->FindClass("java/io/File"), "getPath", "()Ljava/lang/String;");
+    jclass fileClass = gEnv->FindClass("java/io/File");
+    jmethodID getPath = gEnv->GetMethodID(fileClass, "getPath", "()Ljava/lang/String;");
     HandleJNIException();
     jstring result = (jstring)gEnv->CallObjectMethod(file, getPath);
     HandleJNIException();
     const char* text = gEnv->GetStringUTFChars(result, 0);
-    strcpy(path, text);
+    int length = strlen(text);
+    memcpy(path, text, length + 1);
     gEnv->ReleaseStringUTFChars(result, text);
     return path;
 }
@@ -162,7 +166,8 @@ void engine_InitJavaClasses() {
     HandleJNIException();
     jclass nativeActivity = gEnv->FindClass("android/app/NativeActivity");
     jmethodID getClassLoader = gEnv->GetMethodID(nativeActivity, "getClassLoader", "()Ljava/lang/ClassLoader;");
-    jo_ClassLoader = gEnv->NewGlobalRef(gEnv->CallObjectMethod(gState->activity->clazz, getClassLoader));
+    jobject loader = gEnv->CallObjectMethod(gState->activity->clazz, getClassLoader);
+    jo_ClassLoader = gEnv->NewGlobalRef(loader);
     jclass classLoader = gEnv->FindClass("java/lang/ClassLoader");
     jmethodID loadClass = gEnv->GetMethodID(classLoader, "loadClass", "(Ljava/lang/String;)Ljava/lang/Class;");
     jstring className = gEnv->NewStringUTF(kStringJNIClassName);
@@ -348,7 +353,10 @@ const char* iap_GetProductPriceString(int product) {
     jstring result = (jstring)gEnv->CallStaticObjectMethod(jc_JNI, jm_iap_GetProductPriceString, product);
     HandleJNIException();
     const char* text = gEnv->GetStringUTFChars(result, 0);
-    strcpy(g_szRet, strlen(text) > 1 ? text : GetLoc(0x86, Resource::GetLocale()));
+    if (strlen(text) >= 2)
+        strcpy(g_szRet, text);
+    else
+        strcpy(g_szRet, GetLoc(0x86, Resource::GetLocale()));
     gEnv->ReleaseStringUTFChars(result, text);
     gEnv->DeleteLocalRef(result);
     return g_szRet;
@@ -1062,12 +1070,13 @@ void android_main(android_app* state) {
                 return;
             }
         }
-        if (engine.app->window && engine.animating && engine.display && !engine.graphicsLost &&
-            engine.app->activityState != APP_CMD_PAUSE) {
-            AppMain::UpdateFrame();
-            Resource::SetSystemFramebuffer();
-            AppMain::RenderFrame();
-            engine_draw_frame(&engine);
+        if (engine.app->window && engine.animating) {
+            if (engine.display && !engine.graphicsLost && engine.app->activityState != APP_CMD_PAUSE) {
+                AppMain::UpdateFrame();
+                Resource::SetSystemFramebuffer();
+                AppMain::RenderFrame();
+                engine_draw_frame(&engine);
+            }
         }
     }
 }
