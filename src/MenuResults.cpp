@@ -23,7 +23,7 @@ void Results::RenderFramePostMenu2D(PrimitiveBuffer* buffer) { stash.RenderFrame
 
 void Results::OnBeginEnter() {
     float width = AppMain::GetLogicalWidth();
-    float height = AppMain::GetLogicalHeight();
+    float centreY = AppMain::GetLogicalHeight() * 0.5f;
     purchase.stash.SetTransition(0);
     missions.confirm.stash.SetTransition(0);
     if (AppMain::g_pGame)
@@ -52,7 +52,7 @@ void Results::OnBeginEnter() {
     AppMain::Project(FVec3(AppMain::g_pGame->world->player->data.position.x, AppMain::g_pGame->world->player->data.position.y, 0), from);
     from.y += 150.0f;
     AppMain::GetPoppit()->Place(from, FVec2(0, 0));
-    AppMain::GetPoppit()->MoveTo(FVec2(width - 439.0f + 4.0f, height * 0.5f - 110.0f), FVec2(423.0f, 416.0f));
+    AppMain::GetPoppit()->MoveTo(FVec2(width - 439.0f + 4.0f, centreY - 110.0f), FVec2(423.0f, 416.0f));
     AppMain::g_pTether->Stabilise(200);
 
     frames = 0;
@@ -64,15 +64,15 @@ void Results::OnBeginEnter() {
         badges[i].widget->SetVisible(false);
         badges[i].ticks = i * 30;
     }
+    Widget* w = buttons[BUTTON_SHOP];
+    u32 colour = Colour(COLOUR_SPECIAL);
     if (AppMain::g_playerState.progress & 1 << 15) {
-        Widget* w = buttons[BUTTON_SHOP];
         w->textColour = COLOUR_WHITE;
-        w->colour = Colour(COLOUR_SPECIAL);
+        w->colour = colour;
         w->SetEnabled(true);
     } else {
-        Widget* w = buttons[BUTTON_SHOP];
         w->textColour = 0x50ffffff;
-        w->colour = Colour(COLOUR_SPECIAL) & 0x50ffffff;
+        w->colour = colour & 0x50ffffff;
         w->SetEnabled(false);
     }
     buttons[BUTTON_SHOP]->SetFlag(WIDGET_ADDITIVE, false);
@@ -154,6 +154,15 @@ void Results::OnBeginEnter() {
 /** The pictures of the play button. */
 static const int kPlayImages[3] = {0x2c, 0x2d, 0x2e};
 
+static inline void ShowPressed(Widget* button, Widget* pressed, MenuColour colour) {
+    if (button->flags & WIDGET_ENABLED) {
+        if (pressed == button)
+            pressed->colour = Colour(COLOUR_PINK);
+        else
+            button->colour = Colour(colour);
+    }
+}
+
 int Results::OnUpdate(float deltaTime) {
     if (DailyPlayTime::GetCanShowDailyPlay() == true && !GetPage(1))
         PushPage(&dailyPrize, 1, true);
@@ -164,14 +173,14 @@ int Results::OnUpdate(float deltaTime) {
         if (updatingAngle < 0)
             updatingAngle = 360.0f;
         else
-            updatingAngle += deltaTime * -500.0f;
+            updatingAngle -= deltaTime * 500.0f;
         updatingImage->SetVisible(true);
         updatingImage->SetRotation(updatingAngle);
     } else {
         updatingImage->SetVisible(false);
     }
 
-    dailyButton->colour = (pressedWidget == dailyButton ? Colour(COLOUR_PINK) : Colour(COLOUR_BLUE)) & stash.bubbleBox->colour;
+    SetWidgetColour(dailyButton, (pressedWidget == dailyButton ? Colour(COLOUR_PINK) : Colour(COLOUR_BLUE)) & stash.bubbleBox->colour);
     dailyImage->colour = stash.bubbleBox->colour;
     DailyPlayTime::RefreshCurrentDailyPlayTime();
     dailyImage->SetPosition(FVec2(stash.bubbleBox->position.x + stash.bubbleBox->size.x + 57.0f, stash.bubbleBox->position.y + stash.bubbleBox->size.y - 44.0f));
@@ -182,7 +191,7 @@ int Results::OnUpdate(float deltaTime) {
     if (pressedWidget == lbp3Button)
         lbp3Button->colour = Colour(COLOUR_PINK) & stash.bubbleBox->colour;
     else
-        lbp3Button->colour = Colour(COLOUR_SPECIAL) & stash.bubbleBox->colour;
+        lbp3Button->colour = Colour(COLOUR_BLUE) & stash.bubbleBox->colour;
 
     advertTimer += deltaTime;
     if (advertTimer > 1.0f) {
@@ -249,9 +258,8 @@ int Results::OnUpdate(float deltaTime) {
         missions.stateTime = 0;
         bool tapped = false;
         if (missions.box.phase == PopAnim::DONE) {
-            if (closing) {
-                tapped = true;
-            } else {
+            tapped = closing;
+            if (!tapped) {
                 missions.SetAllSkipButtonsEnabled(true);
                 missions.HideSkipBtnOnFinishedMissions();
             }
@@ -261,16 +269,16 @@ int Results::OnUpdate(float deltaTime) {
         int state = missions.UpdateMissionComplete(deltaTime, tapped, true);
         missions.OnUpdate(deltaTime);
         closeButton.parent = missions.background;
-        closeButton.offset.x = 295.0f;
-        closeButton.offset.y = missions.background->size.y * -0.5f + 5.0f;
+        closeButton.offset = FVec2(295.0f, missions.background->size.y * -0.5f + 5.0f);
         float fade = (missions.background->scale - 0.25f) * 2.0f;
         if (fade > 1.0f)
             fade = 1.0f;
         else if (fade < 0)
             fade = 0;
-        closeButton.Update((int)(fade * 255.0f));
+        u32 alpha = (int)(fade * 255.0f);
+        closeButton.Update(alpha);
         closeButton.widget->SetVisible(true);
-        shade->colour = 0x55000000;
+        shade->colour = alpha * 2 / 3 << 24;
         if (state == -1) {
             shade->SetVisible(false);
             mode = MODE_BUTTONS;
@@ -284,14 +292,12 @@ int Results::OnUpdate(float deltaTime) {
         closing = false;
         missions.CenterBackgroundX(true);
     } else {
-        for (int i = 0; i < BUTTONS; i++) {
-            if (buttons[i]->flags & WIDGET_ENABLED) {
-                if (pressedWidget == buttons[i])
-                    pressedWidget->colour = Colour(COLOUR_PINK);
-                else
-                    buttons[i]->colour = i == BUTTON_SHOP ? Colour(COLOUR_SPECIAL) : Colour(COLOUR_BLUE);
-            }
-        }
+        Widget* pressed = pressedWidget;
+        ShowPressed(buttons[BUTTON_RESTART], pressed, COLOUR_BLUE);
+        ShowPressed(buttons[BUTTON_MISSIONS], pressed, COLOUR_BLUE);
+        ShowPressed(buttons[BUTTON_STICKERS], pressed, COLOUR_BLUE);
+        ShowPressed(buttons[BUTTON_SHOP], pressed, COLOUR_SPECIAL);
+        ShowPressed(buttons[BUTTON_PLAY], pressed, COLOUR_BLUE);
         playImageTime += deltaTime;
         playImage.Update();
         if (playImageTime > 0.16f) {
@@ -302,12 +308,14 @@ int Results::OnUpdate(float deltaTime) {
 
         bool setComplete = AppMain::g_playerState.HasStickerSetToTake();
         badges[1].widget->SetVisible(setComplete);
-        badges[0].widget->SetVisible(!setComplete && AppMain::g_playerState.newSticker);
+        bool newSticker = !setComplete && AppMain::g_playerState.newSticker;
+        badges[0].widget->SetVisible(newSticker);
         badges[2].widget->SetVisible(AppMain::g_playerState.missionsDone != 0);
         for (int i = 0; i < 3; i++) {
             badges[i].Update();
             badges[i].scale = sinf(badges[i].ticks * PI_OVER_180) * 0.1f + 1.0f;
-            badges[i].ticks = (badges[i].ticks + 10) % 360;
+            badges[i].ticks += 10;
+            badges[i].ticks %= 360;
         }
     }
 
@@ -373,14 +381,7 @@ void Results::OnRelease(Widget* widget) {
     } else if (lbp3Button == widget) {
         ShowNag(NAG_LBP3, 0x255, 0x256, 2, true, 0x251, 0, 0x254);
     }
-    if (mode == MODE_MISSIONS) {
-        if (!missions.OnRelease(widget) && closeButton.widget == widget) {
-            stash.SetTransition(TRANSITION_FROM_TOP);
-            missions.SetAllSkipButtonsEnabled(false);
-            closing = true;
-            AppMain::g_playerState.missionsDone = 0;
-        }
-    } else if (mode == MODE_BUTTONS) {
+    if (mode == MODE_BUTTONS) {
         if (buttons[BUTTON_SHOP] == widget) {
             AppMain::GetPoppit()->SetVisible(false);
             PlaySound(2);
@@ -426,6 +427,13 @@ void Results::OnRelease(Widget* widget) {
             } else {
                 Resource::ShowSystemNoInternet();
             }
+        }
+    } else if (mode == MODE_MISSIONS) {
+        if (!missions.OnRelease(widget) && closeButton.widget == widget) {
+            stash.SetTransition(TRANSITION_FROM_TOP);
+            missions.SetAllSkipButtonsEnabled(false);
+            closing = true;
+            AppMain::g_playerState.missionsDone = 0;
         }
     }
     if (dailyButton == widget)
@@ -529,12 +537,9 @@ void Results::CheckNagStats() {
         PlaySound(0x57);
         state.SaveState();
     } else {
-        const int* price1 = AppMain::g_pGame->commerce.costumePrice[1];
-        const int* price3 = AppMain::g_pGame->commerce.costumePrice[3];
-        const int* price8 = AppMain::g_pGame->commerce.costumePrice[8];
-        u32 total1 = price1[0] + price1[1] + price1[2];
-        u32 total3 = price3[0] + price3[1] + price3[2];
-        u32 total8 = price8[0] + price8[1] + price8[2];
+        u32 total3 = (AppMain::g_pGame->commerce.costumePrice[3][0] + AppMain::g_pGame->commerce.costumePrice[3][1] + AppMain::g_pGame->commerce.costumePrice[3][2]);
+        u32 total1 = (AppMain::g_pGame->commerce.costumePrice[1][0] + AppMain::g_pGame->commerce.costumePrice[1][1] + AppMain::g_pGame->commerce.costumePrice[1][2]);
+        u32 total8 = (AppMain::g_pGame->commerce.costumePrice[8][0] + AppMain::g_pGame->commerce.costumePrice[8][1] + AppMain::g_pGame->commerce.costumePrice[8][2]);
         if (!(state.progress & 1 << 28) && AppMain::g_bPerformanceWarningTripped) {
             ShowNag(NAG_OPTIONS, 0x1e5, -1, 1, true, 0xd4, 0, 0x1e8);
             state.progress |= 1 << 28;
@@ -556,9 +561,9 @@ void Results::CheckNagStats() {
             state.dirty = true;
             state.SaveState();
         } else {
-            u32 low8 = (u32)(total8 * 0.6f), high8 = (u32)(total8 * 0.9f);
-            u32 low1 = (u32)(total1 * 0.6f), high1 = (u32)(total1 * 0.9f);
             u32 low3 = (u32)(total3 * 0.6f), high3 = (u32)(total3 * 0.9f);
+            u32 low1 = (u32)(total1 * 0.6f), high1 = (u32)(total1 * 0.9f);
+            u32 low8 = (u32)(total8 * 0.6f), high8 = (u32)(total8 * 0.9f);
             if (state.stats[98] > 0 && !(state.progress & PROGRESS_GROUP_STARTED)) {
                 ShowNag(NAG_STICKER_GROUP_STARTED, 0x20, 0x1f, 1, true, 0x3d, 0, 0x5e);
                 state.progress |= PROGRESS_GROUP_STARTED;
@@ -632,15 +637,19 @@ void Results::CheckNagStats() {
     }
 }
 
-/** How often something has to happen until it is announced again: 10, then 25, then 50 times. */
-static inline void RaiseLimit(int& limit) {
-    if (limit == 10)
-        limit = 25;
-    else if (limit == 25)
-        limit = 50;
-    else
-        limit = 10;
+static inline void SetCounter(int counter, int value) {
+    AppMain::g_playerState.stats[counter] = value;
     AppMain::g_playerState.dirty = true;
+}
+
+/** How often something has to happen until it is announced again: 10, then 25, then 50 times. */
+static inline void RaiseLimit(int counter) {
+    if (AppMain::g_playerState.stats[counter] == 10)
+        SetCounter(counter, 25);
+    else if (AppMain::g_playerState.stats[counter] == 25)
+        SetCounter(counter, 50);
+    else
+        SetCounter(counter, 10);
 }
 
 /** Announcements that come back after a number of runs. */
@@ -657,9 +666,8 @@ void Results::CheckNagStatsShowOnce() {
             HideBrag();
         }
     } else if (state.stats[83] >= state.stats[84]) {
-        RaiseLimit(state.stats[84]);
-        state.stats[83] = 0;
-        state.dirty = true;
+        RaiseLimit(84);
+        SetCounter(83, 0);
         ShowNag(NAG_5, 0x2a, -1, 1, true, 0xa5, 0, 0x29);
         HideBrag();
         if (canBuyCostume)
@@ -667,45 +675,38 @@ void Results::CheckNagStatsShowOnce() {
         else if (canBuyUpgrade)
             AppMain::g_pNagPage->openUpgrades = true;
     } else if (state.stats[73] >= state.stats[74]) {
-        RaiseLimit(state.stats[74]);
-        state.stats[73] = 0;
-        state.dirty = true;
+        RaiseLimit(74);
+        SetCounter(73, 0);
         ShowNag(NAG_MISSION_1, 0x37, -1, 0, false, -1, 0, 0x36);
         HideBrag();
     } else if (state.stats[75] >= state.stats[76]) {
-        RaiseLimit(state.stats[76]);
-        state.stats[75] = 0;
-        state.dirty = true;
+        RaiseLimit(76);
+        SetCounter(75, 0);
         ShowNag(NAG_MISSION_2, 0x37, -1, 0, false, -1, 0, 0x36);
         HideBrag();
     } else if (state.stats[77] >= state.stats[78]) {
-        RaiseLimit(state.stats[78]);
-        state.stats[77] = 0;
-        state.dirty = true;
+        RaiseLimit(78);
+        SetCounter(77, 0);
         ShowNag(NAG_MISSION_3, 0x37, -1, 0, false, -1, 0, 0x36);
         HideBrag();
     } else if (state.stats[85] >= state.stats[86]) {
         if (state.stats[86] == 20)
-            state.stats[86] = 50;
+            SetCounter(86, 50);
         else if (state.stats[86] == 50)
-            state.stats[86] = 100;
+            SetCounter(86, 100);
         else
-            state.stats[86] = 20;
-        state.dirty = true;
-        state.stats[85] = 0;
-        state.dirty = true;
+            SetCounter(86, 20);
+        SetCounter(85, 0);
         ShowNag(NAG_UPGRADES, 0x3b, -1, 1, true, 0xa5, 0x76, 0xb9);
         HideBrag();
     } else if (state.stats[79] >= 25 && Resource::IsInternetAvailable() == true && !state.OwnsDoubleBubble()) {
         if (Resource::IapFindProduct(AppMain::kProductDoubleBubbleString) != -1) {
-            state.stats[79] = 0;
-            state.dirty = true;
+            SetCounter(79, 0);
             ShowNag(NAG_DOUBLE_BUBBLE, 0x45, -1, 1, true, 0x166, 0xa3, 0x44);
             HideBrag();
         }
     } else if (state.stats[87] >= 4) {
-        state.stats[87] = 0;
-        state.dirty = true;
+        SetCounter(87, 0);
         if (!AppMain::g_pNagPage->active && !GetPage(1)) {
             AppMain::g_pNagPage->Setup(NAG_STICKERS, 0x3e, -1, 1, true, 0x3d, (Hud::Image)0x66, 0x3c, (Hud::Image)0, 0);
             PlaySound(0xc);
@@ -740,7 +741,7 @@ void Results::SendAnalytics() {
     const AnalyticsTracker TRACKER = (AnalyticsTracker)0;
     char text[128];
     sprintf(text, "%d", 1);
-    if (state.runStats[42] + state.runStats[41] > 0)
+    if (state.runStats[41] + state.runStats[42] > 0)
         analytics.SendCustomDimension(TRACKER, (AnalyticsDimensions)1, "Yes");
     else
         analytics.SendCustomDimension(TRACKER, (AnalyticsDimensions)1, "No");
@@ -780,7 +781,7 @@ void Results::SendAnalytics() {
     sprintf(text, "%u", state.playerLevel + 1);
     analytics.SendCustomDimension(TRACKER, (AnalyticsDimensions)16, text);
     analytics.SendCustomDimension(TRACKER, (AnalyticsDimensions)20, GameConfig::GetAnalyticsReportCode());
-    sprintf(text, "%d", state.multiplierBonus + state.multiplier + AppMain::GetCostumeMultiplier());
+    sprintf(text, "%d", state.multiplier + state.multiplierBonus + AppMain::GetCostumeMultiplier());
     analytics.SendCustomDimension(TRACKER, (AnalyticsDimensions)11, text);
     analytics.SendEvent(TRACKER, "Round", "Completed", "Score", state.runStats[24]);
 }

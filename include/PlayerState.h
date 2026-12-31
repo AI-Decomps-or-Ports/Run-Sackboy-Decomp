@@ -158,9 +158,11 @@ struct PlayerState {
     bool HasStickerSetToTake() const {
         for (u32 set = 0; set < 16; set++) {
             u32 count = 0;
-            for (; count < 4; count++)
-                if (!HasSticker(set * 4 + count))
+            for (u32 i = 0; i < 4; i++) {
+                if (!HasSticker(set * 4 + i))
                     break;
+                count++;
+            }
             if (count == 4 && !(stickers[16 + (set >> 5)] & (1 << (set - ((set >> 5) << 5)))))
                 return true;
         }
@@ -169,9 +171,11 @@ struct PlayerState {
     bool HasAnySpecialStickerSet() const {
         for (u32 set = 0; set <= 3; set++) {
             u32 count = 0;
-            for (; count < 4; count++)
-                if (!HasSpecialSticker(set * 4 + count))
+            for (u32 i = 0; i < 4; i++) {
+                if (!HasSpecialSticker(set * 4 + i))
                     break;
+                count++;
+            }
             if (count == 4)
                 return true;
         }
