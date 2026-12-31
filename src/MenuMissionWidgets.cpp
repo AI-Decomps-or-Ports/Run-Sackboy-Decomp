@@ -496,7 +496,7 @@ static inline bool IsTargetMet(const MissionInfo* mission, int value) {
 }
 
 /** Fills the list in. Later the box shows either all three missions or the finished ones one by one. */
-void MissionWidgets::OnBeginEnter(u32 finished) {
+EMIT inline void MissionWidgets::OnBeginEnter(u32 finished) {
     showFinished = finished;
     skipPie = false;
     for (int i = 0; i < MISSIONS; i++)
@@ -743,7 +743,7 @@ int MissionWidgets::UpdateMissionComplete(float deltaTime, bool tapped, bool aut
 }
 
 /** Puts everything in its place in the box and animates the stamps and skip buttons. */
-void MissionWidgets::OnUpdate(float deltaTime) {
+EMIT inline void MissionWidgets::OnUpdate(float deltaTime) {
     if (showFinished) {
         for (int i = 0; i < MISSIONS; i++)
             HideDoneStamp(i);
