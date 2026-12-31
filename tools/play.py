@@ -9,20 +9,25 @@ variables and the whole memory of the game.
 Not real here: shaders don't run and nothing is drawn; the clock goes on by 1/60 second with every frame; the second
 thread runs only while the first one waits. The archives are not part of this repository.
 
-usage: tools/play.py folder [--frames 600] [--touch script] [--android43] [--language en] [--country US] [--size 1280x720]
-                     [--friends] [--saves folder] [--only original|ours] [--logs folder]
+usage: tools/play.py folder [--frames 600] [--touch script | --touch player [--seed 1]] [--android43] [--language en] [--country US] [--size 1280x720]
+                     [--friends] [--saves folder] [--poke changes] [--reached file] [--only original|ours] [--logs folder]
+       tools/play.py --reached file      which functions no run with this file has reached
   folder    holds main.25.com.playstation.runsackboyrun.obb and patch.42....obb
   --touch   what the player does, by frame: "300:tap 640,360; 400:swipe 600,400 600,100; 500:down 10,10; 510:up; 520:back;
-            530:pause; 560:resume; 600:quit" ("auto" taps and swipes all the time, always in the same way)
+            530:pause; 560:resume; 600:quit" ("player" touches buttons and swipes by itself; --seed gives other games, --also adds steps of your own)
 Build first with scripts/link.sh."""
 import argparse
 import calendar
+import itertools
+import json
 import math
 import os
 import random
 import re
+import shutil
 import struct
 import sys
+import tempfile
 import time
 import zlib
 
@@ -30,7 +35,7 @@ from elftools.elf.elffile import ELFFile
 from unicorn import UC_ARCH_ARM, UC_HOOK_CODE, UC_MODE_ARM, Uc, UcError, arm_const as arm
 
 import build
-from elf import demangle
+from elf import Retail, demangle
 
 LIBRARIES = {"original": "game/libRSBR.so", "ours": "build/libRSBR.so"}
 BASE = 0x70000000
@@ -71,19 +76,23 @@ def java_functions(name):
 
 
 class Phone:
-    def __init__(self, path, options):
+    def __init__(self, path, options, list_path):
         self.options = options
+        self.list, self.calls = open(list_path, "w"), 0      # everything the game asks the system to do
         self.uc = Uc(UC_ARCH_ARM, UC_MODE_ARM)
         self.elf = ELFFile(open(path, "rb"))
         self.imports, self.number = [], {}
-        self.log, self.frame, self.ticks = [], 0, 0
+        self.frame, self.ticks = 0, 0
         self.heap, self.free_blocks, self.sizes = HEAP + 64, {}, {}
         self.files, self.open_files = {}, {}
+        if options.saves and os.path.isdir(options.saves):
+            for name in os.listdir(options.saves):
+                self.files["/data/save/" + name] = open(os.path.join(options.saves, name), "rb").read()
         self.java, self.methods, self.strings, self.unknown = {}, {}, {}, set()
         self.gl_names, self.shaders, self.programs = 0, {}, {}
         self.random = random.Random(1)
         self.threads, self.running, self.error, self.switch = [], None, None, False
-        self.pauses = 0
+        self.seen, self.busy, self.own_events, self.player = {}, 0, {}, random.Random(options.seed)
         self.load()
 
     # The library in memory
@@ -99,6 +108,8 @@ class Phone:
                 uc.mem_write(BASE + s["p_vaddr"], s.data())
         self.symbols = {s.name: (BASE + s["st_value"], s["st_size"], s["st_info"]["type"]) for s in symbols
                         if s["st_shndx"] != "SHN_UNDEF" and s.name}
+        data = [n for n, s in self.symbols.items() if s[2] == "STT_OBJECT"]
+        self.variables = {readable: self.symbols[n][0] for n, readable in zip(data, demangle(data))}
         self.places = sorted((a, z, n) for n, (a, z, _) in self.symbols.items() if z)
         for name in (".rel.dyn", ".rel.plt"):
             for r in self.elf.get_section_by_name(name).iter_relocations():
@@ -114,6 +125,14 @@ class Phone:
         uc.reg_write(arm.UC_ARM_REG_C1_C0_2, uc.reg_read(arm.UC_ARM_REG_C1_C0_2) | 0xF << 20)
         uc.reg_write(arm.UC_ARM_REG_FPEXC, 1 << 30)
         uc.hook_add(UC_HOOK_CODE, self.enter, begin=IMPORTS, end=IMPORTS + 0xFFFF)
+        self.reached, hooks = set(), {}
+        if self.options.reached:
+            def arrive(uc, address, size, _):                # only once for each function
+                if address in hooks:
+                    self.reached.add(address)
+                    uc.hook_del(hooks.pop(address))
+            for address in {a for a, z, kind in self.symbols.values() if kind == "STT_FUNC" and z}:
+                hooks[address] = uc.hook_add(UC_HOOK_CODE, arrive, begin=address, end=address)
 
     def stub(self, name):
         if name not in self.number:
@@ -177,10 +196,15 @@ class Phone:
                     return "%s+%d" % (name, word - start)
                 i -= 1
             return "library"
+        if IMPORTS <= word < IMPORTS + 8 * len(self.imports):
+            return self.imports[(word - IMPORTS) // 8][0]
+        if STACK <= word < STACK + 2 * STACK_SIZE:
+            return "stack"                                   # the compiler decides where on it
         return word
 
     def write(self, *parts):
-        self.log.append(" ".join(str(p) for p in parts))
+        self.calls += 1
+        self.list.write(" ".join(str(p) for p in parts) + "\n")
 
     # Calls
 
@@ -774,13 +798,70 @@ class Phone:
 
     def do_eglSwapBuffers(self):
         self.frame += 1
-        self.write("=== frame %d" % self.frame)
+        self.write("=== frame %d %s" % (self.frame, self.where()))
+        for place, size, value in self.options.pokes.get(self.frame, []):
+            name, _, distance = place.partition("+")
+            self.uc.mem_write(self.variables[name] + int(distance or "0", 0), value.to_bytes(size, "little"))
         self.events = self.plan(self.frame)
         if self.options.progress and self.frame % 60 == 0:
-            print("  frame %d, %d calls, %d MB" % (self.frame, len(self.log), (self.heap - HEAP) >> 20), file=sys.stderr, flush=True)
+            print("  frame %d, %d calls, %d MB" % (self.frame, self.calls, (self.heap - HEAP) >> 20), file=sys.stderr, flush=True)
         return 1
 
+    def where(self):
+        """The screen and the page in each layer, by the names of their classes."""
+        out = []
+        layers = self.symbols["_ZN4Menu8g_layersE"][0]
+        for pointer in (self.symbols["_ZN7AppMain16g_pCurrentScreenE"][0], layers + 0x80, layers + 140 + 0x80):
+            thing = self.word(pointer)
+            name = str(self.name_of(self.word(thing))) if thing else "-"
+            out.append(re.sub(r"^_ZTV(N4Menu)?\d+|E?\+8$", "", name))
+        self.seen[" ".join(out)] = self.seen.get(" ".join(out), 0) + 1
+        return " ".join(out)
+
+    def buttons(self):
+        """Where the things are that can be touched on the page in front. Offsets as in include/Menu.h."""
+        layers = self.symbols["_ZN4Menu8g_layersE"][0]
+        page = self.word(layers + 140 + 0x80) or self.word(layers + 0x80)
+        scale = 1.0 / to_float(self.word(self.symbols["_ZN7AppMain18g_resolutionScalarE"][0]))
+        out, widget = [], self.word(page + 0xC) if page else 0
+        while widget:
+            flags = self.word(widget)
+            low_x, low_y, high_x, high_y = struct.unpack("<4f", self.read(widget + 0x70, 16))
+            x, y = (low_x + high_x) / 2, (low_y + high_y) / 2
+            if flags & 1 << 9:                               # in a slider
+                slide = struct.unpack("<2f", self.read(self.word(widget + 0x120) + 0x1C, 8))
+                x, y = x + slide[0], y + slide[1]
+            x, y = x * scale, y * scale
+            if flags & 0x30 == 0x30 and flags & 0x401 and 0 <= x < self.options.width and 0 <= y < self.options.height:
+                out.append((int(x), int(y)))
+            widget = self.word(widget + 0x11C)
+        return out
+
+    def play(self, frame):
+        """--touch player: mostly touches something that can be touched, sometimes anything else."""
+        if frame < self.options.first or frame < self.busy:
+            return
+        r, buttons = self.player, self.buttons()
+        chance = r.random()
+        x, y = r.randrange(self.options.width), r.randrange(self.options.height)
+        if buttons and chance < 0.7:
+            x, y = r.choice(buttons)
+            steps = "%d:tap %d,%d" % (frame, x, y)
+        elif chance < 0.94:
+            move = r.choice(((300, 0), (-300, 0), (0, 300), (0, -300), (0, -300)))
+            steps = "%d:swipe %d,%d %d,%d" % (frame, x, y, x + move[0], y + move[1])
+        elif chance < 0.97:
+            steps = "%d:back" % frame
+        else:
+            steps = "%d:tap %d,%d" % (frame, x, y)
+        self.busy = frame + r.choice((14, 25, 40, 70))
+        for at, events in read_steps(steps).items():
+            self.own_events.setdefault(at, []).extend(events)
+
     def plan(self, frame):
+        if self.options.touch == "player":
+            self.play(frame)
+            return self.own_events.pop(frame, []) + self.options.events.get(frame, [])
         return list(self.options.events.get(frame, []))
 
     # OpenGL ES
@@ -1007,10 +1088,8 @@ class Phone:
         if kind == "queue" and number == 0:                  # Enqueue
             self.write("sound Enqueue", self.data(self.argument(1), self.argument(2)))
             return 0
-        if kind == "queue" and number == 3:                  # RegisterCallback: the address differs, the function must not
-            self.write("sound RegisterCallback", self.name_of(self.argument(1)))
-            return 0
-        self.write("sound", kind, number, signed(self.argument(1)) if number < 2 or kind != "other" else "")
+        value = self.name_of(self.argument(1))
+        self.write("sound", kind, number, signed(value) if isinstance(value, int) else value)
         return 0
 
     def interface(self, address):
@@ -1143,7 +1222,10 @@ class Phone:
         except Stop as error:
             end = str(error)
         self.write("END:", end)
-        return "%d frames, %d calls, %.0f seconds; %s" % (self.frame, len(self.log), time.time() - started, end)
+        self.list.close()
+        pages = ", ".join("%s: %d" % i for i in self.seen.items())
+        return "%d frames, %d calls, %.0f seconds; %s\n    frames in each screen and page: %s" % (
+            self.frame, self.calls, time.time() - started, end, pages)
 
 
 # Functions with nothing but numbers as arguments, and how many of them
@@ -1186,23 +1268,34 @@ _math2("atan2f", math.atan2)
 _math2("powf", math.pow)
 
 
-def read_script(text, options):
+def read_pokes(text):
+    """--poke "300:AppMain::g_bGodMode=1; 300:AppMain::g_playerState+0x8=50000/4": frame, variable, value and its size."""
+    pokes = {}
+    for step in text.split(";"):
+        if step.strip():
+            frame, what = step.strip().split(":", 1)
+            place, value = what.split("=")
+            value, _, size = value.partition("/")
+            pokes.setdefault(int(frame), []).append((place.strip(), int(size or 1), int(value, 0)))
+    return pokes
+
+
+def unreached(path):
+    """Which functions of the game no run has reached so far."""
+    retail = Retail(LIBRARIES["original"])
+    game, seen = retail.game_functions(), set(json.load(open(path)))
+    left = [a for a in sorted(game) if a not in seen]
+    print("%d of %d functions of the game were reached, not these:" % (len(game) - len(left), len(game)))
+    for a in left:
+        print("  %06x %5d  %s" % (a, game[a][0], game[a][2]))
+
+
+def read_steps(text):
     """The events by frame: ("touch", (action, x, y)), ("command", number), ("java", name) or ("quit", 0)."""
     events = {}
 
     def add(frame, kind, value):
         events.setdefault(frame, []).append((kind, value))
-    if text == "auto":
-        r = random.Random(options.seed)
-        frame, steps = options.first, []
-        while frame < options.frames:
-            x, y = r.randrange(options.width), r.randrange(options.height)
-            if r.random() < 0.5:
-                steps.append("%d:tap %d,%d" % (frame, x, y))
-            else:
-                steps.append("%d:swipe %d,%d %d,%d" % (frame, x, y, x + r.choice((-300, 0, 300)), y + r.choice((-250, 0, 250))))
-            frame += r.choice((12, 20, 35, 60))
-        text = ";".join(steps)
     for step in text.split(";"):
         if not step.strip():
             continue
@@ -1234,7 +1327,6 @@ def read_script(text, options):
             add(frame, "quit", 0)
         else:
             sys.exit("unknown step: " + step)
-    add(options.frames, "quit", 0)
     return events
 
 
@@ -1257,21 +1349,26 @@ def compare_memory(first, second):
         a, b = first.read(first.symbols[n][0], size), second.read(second.symbols[n][0], size)
         if a != b:
             words(a.ljust((size + 3) & ~3, b"\0"), b.ljust((size + 3) & ~3, b"\0"), readable[n], 0)
+    # Bytes that nobody has set: the tips' unused text is what was on the stack, and FreeType's work space is never read again.
+    found = [x for x in found if not x.startswith("AppMain::g_ToolTipManager")]
+    space = first.word(first.word(first.symbols["g_ftLibrary"][0]) + 0xA4) if first.word(first.symbols["g_ftLibrary"][0]) else 0
     if first.heap != second.heap:
         found.append("they used %d and %d bytes of memory" % (first.heap - HEAP, second.heap - HEAP))
     for at in range(HEAP, min(first.heap, second.heap), 0x10000):
         a, b = first.read(at, 0x10000), second.read(at, 0x10000)
         if a != b:
             words(a, b, "memory", at - HEAP)
+    found = [x for x in found if not (x.startswith("memory") and 0 <= int(x.split()[1][1:-1], 16) + HEAP - space < 0x4000)]
     return found
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("folder")
+    parser.add_argument("folder", nargs="?")
     parser.add_argument("--frames", type=int, default=600)
     parser.add_argument("--touch", default="")
-    parser.add_argument("--first", type=int, default=200, help="first frame of --touch auto")
+    parser.add_argument("--first", type=int, default=200, help="when --touch player begins")
+    parser.add_argument("--also", default="", help="steps to add to --touch player")
     parser.add_argument("--seed", type=int, default=1)
     parser.add_argument("--android43", action="store_true", help="a phone with OpenGL ES 3")
     parser.add_argument("--language", default="en")
@@ -1280,33 +1377,48 @@ def main():
     parser.add_argument("--extensions", default="GL_EXT_shadow_samplers GL_OES_depth_texture")
     parser.add_argument("--date", type=int, default=1430000000, help="seconds since 1970; the season depends on it")
     parser.add_argument("--friends", action="store_true", help="signed in to Facebook, with six friends")
+    parser.add_argument("--poke", default="", help="change variables while it runs, as in read_pokes")
+    parser.add_argument("--saves", help="a folder with the save files; they are read at the start and written at the end")
+    parser.add_argument("--reached", help="a file that collects which functions were reached; without a folder: list the others")
     parser.add_argument("--only", choices=list(LIBRARIES))
     parser.add_argument("--logs", help="where to put the two lists of calls (outside the repository)")
     parser.add_argument("--progress", action="store_true")
     options = parser.parse_args()
+    if not options.folder:
+        return unreached(options.reached)
+    options.pokes = read_pokes(options.poke)
     options.width, options.height = (int(v) for v in options.size.split("x"))
-    options.events = read_script(options.touch, options)
-    phones = {}
+    options.events = read_steps(options.touch if options.touch != "player" else options.also)
+    options.events.setdefault(options.frames, []).append(("quit", 0))
+    phones, lists = {}, options.logs or tempfile.mkdtemp()
+    os.makedirs(lists, exist_ok=True)
     for name in [options.only] if options.only else LIBRARIES:
-        phones[name] = Phone(LIBRARIES[name], options)
+        phones[name] = Phone(LIBRARIES[name], options, os.path.join(lists, name + ".txt"))
         print("%s: %s" % (name, phones[name].run()), flush=True)
-        if options.logs:
-            os.makedirs(options.logs, exist_ok=True)
-            open(os.path.join(options.logs, name + ".txt"), "w").write("\n".join(phones[name].log) + "\n")
+        if options.reached and name == "original":
+            before = json.load(open(options.reached)) if os.path.exists(options.reached) else []
+            json.dump(sorted(set(before) | {a - BASE for a in phones[name].reached}), open(options.reached, "w"))
+    if options.saves:
+        os.makedirs(options.saves, exist_ok=True)
+        for path, data in phones[name].files.items():
+            if path.startswith("/data/save/"):
+                open(os.path.join(options.saves, os.path.basename(path)), "wb").write(data)
     if options.only:
         return 0
     first, second = phones["original"], phones["ours"]
-    for i, (a, b) in enumerate(zip(first.log, second.log)):
-        if a != b:
-            frame = sum(line.startswith("===") for line in first.log[:i])
-            print("The calls differ from number %d on, in frame %d:" % (i, frame + 1))
-            print("   both      " + "\n   both      ".join(first.log[max(i - 4, 0):i]))
-            print("   original  %s\n   ours      %s" % (a[:300], b[:300]))
-            return 1
-    if len(first.log) != len(second.log):
-        print("One of them made more calls: %d and %d" % (len(first.log), len(second.log)))
-        return 1
-    print("All %d calls are the same." % len(first.log))
+    before, frame = [], 0
+    with open(os.path.join(lists, "original.txt")) as one, open(os.path.join(lists, "ours.txt")) as two:
+        for i, (a, b) in enumerate(itertools.zip_longest(one, two, fillvalue="nothing more")):
+            if a != b:
+                print("The calls differ from number %d on, after frame %d:" % (i, frame))
+                print("   both      " + "   both      ".join(x[:300].rstrip("\n") + "\n" for x in before))
+                print("   original  %s\n   ours      %s" % (a[:300].strip(), b[:300].strip()))
+                return 1
+            before = before[-4:] + [a]
+            frame += a.startswith("===")
+    if not options.logs:
+        shutil.rmtree(lists)
+    print("All %d calls are the same." % first.calls)
     found = compare_memory(first, second)
     print("\n".join("  " + x for x in found[:40]))
     print("%d differences in the memory at the end." % len(found) if found else "The memory at the end is the same.")

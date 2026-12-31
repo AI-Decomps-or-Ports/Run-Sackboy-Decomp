@@ -8,26 +8,14 @@
 #include <time.h>
 
 #include "Analytics.h"
+#include "BufferObject.h"
+#include "FreeTypeFont.h"
 #include "Resource.h"
+#include "Shaders.h"
+#include "Texture.h"
 
 /* The Android side of the game: the calls into the Java class com.playstation.runsackboyrun.JNI and the main loop. */
 
-// Parts of other modules that are used here. Their own headers describe them in full.
-class BufferObject {
-public:
-    static void AllLost();
-    static void RestoreAll();
-};
-class Texture {
-public:
-    static void AllLost();
-    static void RestoreAll();
-};
-class FreeTypeFont {
-public:
-    static void InvalidateCache();
-};
-namespace Shaders { void ReleasePrograms(); }
 namespace Menu { void UpdateLayout(); }
 namespace AppMain {
 Analytics* GetAnalytics();

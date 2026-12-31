@@ -9,6 +9,16 @@
 
 namespace Menu {
 
+inline void ShopCostumes::RefreshCostume() {
+    if (AppMain::g_pFrontEnd)
+        AppMain::g_pFrontEnd->RefreshCostume();
+    FVec2 scroll = slider->GetScroll();
+    InitLayout(false);
+    savedScroll = slider->GetScroll();
+    scrollBack = true;
+    slider->SetScroll(scroll);
+}
+
 EMIT static ShopCostumes* CreateShopCostumes() { return new ShopCostumes; }
 
 /** The Santa costume is sold from the 1st of December to the 6th of January. */

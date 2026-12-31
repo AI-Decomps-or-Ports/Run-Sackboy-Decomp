@@ -654,10 +654,10 @@ bool NetRequestVoucherBegin(const char* text1, const char* text2) {
 }
 
 // The constants of the string ids are not named yet.
-bool FacebookShare(int type, const char* text1, const char* text2, const char* text3) {
+bool FacebookShare(int type, const char* title, const char* text, const char* picture) {
     const char* text4 = GetLoc(0xc9, g_currentLocale);
     const char* text5 = GetLoc(0xca, g_currentLocale);
-    facebook_Share(type, text1, text2, text3, text4, text5);
+    facebook_Share(type, title, text, picture, text4, text5);
     return true;
 }
 

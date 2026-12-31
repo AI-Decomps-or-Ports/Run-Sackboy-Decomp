@@ -41,16 +41,16 @@ void Player::InitialiseNegativitron() {
 
 /** Stops its voice, and plays another sound. */
 void Player::PlayNegativatronAudio(AudioFX::ID sound) {
-    if (data.negativitronVoice && data.negativitronVoiceId == data.negativitronVoice->playId)
+    if (data.negativitronVoice && data.negativitronVoiceEffect == data.negativitronVoice->effect)
         data.negativitronVoice->Stop();
     data.negativitronVoice = AudioFX::Play(sound, 1.0f, 1.0f, false, false);
-    data.negativitronVoiceId = data.negativitronVoice ? data.negativitronVoice->playId : 0;
+    data.negativitronVoiceEffect = data.negativitronVoice ? data.negativitronVoice->effect : 0;
 }
 
 void Player::ResetNegativitron(bool reset) {
     data.negativitronState = NEGATIVITRON_OFF;
     if (reset == true) {
-        if (data.negativitronVoice && data.negativitronVoiceId == data.negativitronVoice->playId) {
+        if (data.negativitronVoice && data.negativitronVoiceEffect == data.negativitronVoice->effect) {
             data.negativitronVoice->Stop();
             data.negativitronVoice = 0;
         }

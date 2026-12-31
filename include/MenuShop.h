@@ -1,5 +1,7 @@
 #pragma once
-#include "AppMainInline.h"
+#include "AppMainBase.h"
+#include "Game.h"
+#include "Locale.h"
 #include "MenuConfirmPurchase.h"
 #include "MenuDisplayOffer.h"
 #include "MenuLuckyChest.h"
@@ -7,12 +9,10 @@
 #include "MenuNagPage.h"
 #include "MenuParts.h"
 #include "MenuPurchase.h"
-#include "PrintNumber.h"
+#include "ShopKinds.h"
 
 extern float g_feCameraOffset;  /* of the main menu, moved by dragging in the shop */
 
-namespace AppMain {
-}
 namespace Resource {
 const char* IapGetProductPriceString(int product);
 int IapGetProductCount();

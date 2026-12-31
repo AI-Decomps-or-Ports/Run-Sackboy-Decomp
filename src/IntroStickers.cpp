@@ -10,13 +10,10 @@
 #include "ParamTable.h"
 #include "Shaders.h"
 #include "Texture.h"
+#include "VeryRandom.h"
 
 namespace Resource { Texture* LoadTexture(const char* path, bool unknown1, bool unknown2); }
 namespace AppMain { void SetModelMatrix(const Matrix44& matrix, float scale); }
-namespace VeryRandom {
-u32 Get();
-inline float GetRange(float low, float high) { return (float)(Get() & 0x7fff) * (1.0f / 32767.0f) * (high - low) + low; }
-}
 
 static IntroStickers::Vertex* s_pVertices;
 

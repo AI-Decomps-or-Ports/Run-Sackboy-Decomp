@@ -1,9 +1,6 @@
 #include "AppMainInline.h"
 #include "MenuMain.h"
 
-enum FESceneFocus { SCENE_FOCUS_MAIN };
-void FrontendSetSceneFocus(FESceneFocus focus);
-
 namespace Menu {
 
 EMIT static Main* CreateMain() { return new Main; }

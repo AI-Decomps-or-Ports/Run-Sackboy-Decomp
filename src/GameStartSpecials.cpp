@@ -7,13 +7,11 @@
 #include "Hud.h"
 #include "Menu.h"
 #include "PrimitiveBuffer.h"
+#include "VeryRandom.h"
 
 #include <math.h>
 
-namespace VeryRandom { u32 Get(); }
-class AudioSource;
 namespace AppMain { bool IsTouching(); }
-namespace AudioFX { AudioSource* Play(ID sound, float volume, float pitch, bool loop, bool unknown); }
 namespace Menu {
 void PushPage(Page* page, int layer, bool immediately);
 void PopPage(int layer, bool immediately);

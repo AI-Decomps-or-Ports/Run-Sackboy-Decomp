@@ -3,8 +3,8 @@
 #include <stdio.h>
 
 #include "Encrypt.h"
+#include "VeryRandom.h"
 
-namespace VeryRandom { u32 Get(); }
 namespace Resource {
 const char* GetUniqueDeviceID();
 char* DocumentFileLoad(const char* name, u32* outSize);
