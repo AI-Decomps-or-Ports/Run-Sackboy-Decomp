@@ -2,6 +2,7 @@
  * menu pages. */
 #include "AppMain.h"
 #include "Font.h"
+#include "FreeTypeFont.h"
 #include "GameConfig.h"
 #include "GenericMesh.h"
 #include "Hud.h"
@@ -14,6 +15,7 @@
 #include "Prefab.h"
 #include "PrimitiveBuffer.h"
 #include "Texture.h"
+#include "ToolTipManager.h"
 
 #include <GLES2/gl2.h>
 #include <string.h>
@@ -27,6 +29,7 @@ void ClearState();
 void Flush(bool immediately, int layer);
 void UpdateLayout();
 int UpdatePage(float deltaTime, u32 layer);
+void RenderPage(PrimitiveBuffer* buffer, u32 layer);
 }
 namespace Resource {
 void Init();
@@ -54,16 +57,24 @@ FVec2 TouchGetPosition(int touch);
 FVec2 TouchGetDragDelta(int touch);
 bool TouchIsRear(int touch);
 int GetMaxTouch();
+int OneSecondInTicks();
 }
 
 namespace AppMain {
+bool InitialiseStep(int& step);
+void EndTransition();
+void UpdateTransition();
+void RenderTransition(PrimitiveBuffer* buffer);
+void Render3D(bool renderScreen);
+int GetTransitionTicks();
 extern Vectormath::Aos::Matrix4 g_worldviewproj, g_projectviewproj, g_world;
 extern PrimitiveBuffer* g_pPrimBufferCopy;
-extern Texture *g_pParticleTex, *g_pHudTex0, *g_pRefractTex, *g_pLoadingBackTex;
+extern Texture *g_pParticleTex, *g_pHudTex0, *g_pRefractTex, *g_pLoadingBackTex, *g_pSplashTex;
 extern float g_nearZ, g_farZ;
 extern FVec3 g_lightdir, g_extrudedir;
 extern Matrix44 g_shadowBias;
 extern u32 g_frameOutCounter;
+extern int g_loadTip;
 
 /* The group of special stickers that the player last found one of, and the one last finished. */
 static int s_latestGroupCollected;
@@ -1428,6 +1439,144 @@ void Render2D(bool renderScreen) {
     }
     if (renderScreen == true)
         g_pCurrentScreen->RenderFrame2D(g_pPrimBuffer);
+}
+
+template <class T> static inline void SafeDelete(T*& pointer) {
+    if (pointer) {
+        delete pointer;
+        pointer = 0;
+    }
+}
+
+/** Draws everything, and takes care of the start of the app and the loading of the next screen. */
+void RenderFrame() {
+    float width = GetLogicalWidth();
+    float height = GetLogicalHeight();
+    g_ticks++;
+    if (!g_bInitialised || g_ticks <= 1) {
+        g_bInitialised = InitialiseStep(g_initStep);
+        if (g_bInitialised == true && g_ticks != 0) {
+            /* The app starts with a run, not with the main menu. */
+            StartTransition();
+            g_pPendingScreen = g_pGame;
+            BeginUpdateHandler();
+            StartTransition();
+        }
+    } else {
+        bool changing = true;
+        if (g_bLoaded) {
+            bool entering = IsEnteringTransition();
+            changing = IsInTransition();
+            if (entering)
+                changing = true;
+        }
+        if (changing == true && !Menu::GetPage(0)) {
+            if (!IsEnteringTransition())
+                g_bLoaded = g_pCurrentScreen->LoadStep(g_loadStep++);
+            if (g_bLoaded && !IsEnteringTransition()) {
+                if (IsInTransition() == true) {
+                    /* The loading screen stays for at least a second. */
+                    if ((u32)GetTransitionTicks() > Resource::OneSecondInTicks()) {
+                        EndTransition();
+                        if (!g_bHaveEntered) {
+                            g_pCurrentScreen->Enter();
+                            g_bHaveEntered = true;
+                        }
+                    }
+                } else if (!g_bHaveEntered) {
+                    g_pCurrentScreen->Enter();
+                    g_bHaveEntered = true;
+                }
+            }
+        }
+    }
+    bool loading = false;
+    if (g_bLoaded && g_bHaveEntered) {
+        Render3D(true);
+        glDepthMask(GL_FALSE);
+        glDisable(GL_DEPTH_TEST);
+        Render2D(true);
+        g_loadTip = VeryRandom::Get() % 10;
+    } else {
+        glDisable(GL_BLEND);
+        glDisable(GL_CULL_FACE);
+        float light = g_bInitialised ? 1.0f : 0.0f;
+        glClearColor(light, light, light, 1.0f);
+        glStencilMask(0xff);
+        glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT | GL_STENCIL_BUFFER_BIT);
+        glDepthMask(GL_FALSE);
+        glDisable(GL_DEPTH_TEST);
+        Render2D(false);
+        bool noPage = Menu::GetPage(0) == 0;
+        bool haveTexture = g_pLoadingTex != 0;
+        loading = noPage & haveTexture;
+    }
+    Menu::RenderPage(g_pPrimBuffer, 0);
+    Menu::RenderPage(g_pPrimBuffer, 1);
+    if (g_pCurrentScreen)
+        g_pCurrentScreen->RenderFramePostMenu2D(g_pPrimBuffer);
+    g_ToolTipManager.Render(g_pPrimBuffer);
+    if (g_pPoppit && !Menu::GetPage(0))
+        g_pPoppit->SetVisible(false);
+    RenderTransition(g_pPrimBuffer);
+    UpdateTransition();
+    if (g_bHaveEntered)
+        SafeDelete(g_pSplashTex);
+    if (loading == true) {
+        FVec2 centre(width * 0.5f, height * 0.5f);
+        if (g_pSplashTex) {
+            /* The logos of the publisher and of the game, on black. */
+            g_pPrimBuffer->SetTexture(0);
+            g_pPrimBuffer->SetBlendMode(PrimitiveBuffer::BLEND_NONE);
+            g_pPrimBuffer->AddQuad(FVec2(0.0f, 0.0f), FVec2(width, 0.0f), FVec2(width, height), FVec2(0.0f, height), 0, 0, 0, 0);
+            u32 textureWidth = g_pSplashTex->width;
+            u32 textureHeight = g_pSplashTex->height;
+            FVec2 half(textureWidth * 0.5f, textureHeight * 0.5f);
+            g_pPrimBuffer->SetTexture(g_pSplashTex);
+            g_pPrimBuffer->AddQuad(FVec2(centre.x - half.x, centre.y - half.y), FVec2(centre.x + half.x, centre.y - half.y),
+                                   FVec2(centre.x + half.x, centre.y + half.y), FVec2(centre.x - half.x, centre.y + half.y),
+                                   FVec2(0.0f, 0.0f), FVec2(1.0f, 0.0f), FVec2(1.0f, 1.0f), FVec2(0.0f, 1.0f), 0xffffffff,
+                                   0xffffffff, 0xffffffff, 0xffffffff);
+        } else {
+            if (g_bBackPressed)
+                g_bBackPressed = false;
+            g_pPrimBuffer->SetBlendMode(PrimitiveBuffer::BLEND_ALPHA);
+            g_pPrimBuffer->SetTexture(g_pLoadingBackTex);
+            g_pPrimBuffer->AddQuad(FVec2(centre.x - 65.0f, centre.y - 65.0f), FVec2(centre.x + 65.0f, centre.y - 65.0f),
+                                   FVec2(centre.x + 65.0f, centre.y + 65.0f), FVec2(centre.x - 65.0f, centre.y + 65.0f),
+                                   FVec2(0.0f, 0.0f), FVec2(1.0f, 0.0f), FVec2(1.0f, 1.0f), FVec2(0.0f, 1.0f), 0xffffffff,
+                                   0xffffffff, 0xffffffff, 0xffffffff);
+            g_pPrimBuffer->SetClip(0.0f, 0.0f, width, height);
+            RenderLoadingTexture(centre, 32.0f);
+            /* ORIGINAL BEHAVIOR: looks whether font 16 is there, but writes with font 15. */
+            if (g_pTrueTypeFont[16] && g_loadStep >= 5) {
+                const char* tip = GetLoc(g_loadTip + 472, Resource::GetLocale());
+                g_pPrimBuffer->Print(g_pTrueTypeFont[15], FVec2(centre.x + 0.0f, centre.y + 100.0f), g_trueTypeFontSize[15], 1.0f,
+                                     0xff000000, 5, tip);
+            }
+        }
+    }
+    glDepthMask(GL_FALSE);
+    glDisable(GL_DEPTH_TEST);
+    glDisable(GL_BLEND);
+    glDisable(GL_CULL_FACE);
+    if (g_pPrimBuffer)
+        g_pPrimBuffer->Render(false, g_bRender2d);
+    if (g_pParticle) {
+        g_pParticle->Render2D();
+        g_pParticle->Advance();
+    }
+    glDisable(GL_BLEND);
+    glDepthMask(GL_TRUE);
+    glEnable(GL_DEPTH_TEST);
+    glEnable(GL_CULL_FACE);
+    glDepthFunc(GL_LEQUAL);
+    glStencilMask(0xff);
+    if (g_bReversed)
+        glCullFace(GL_FRONT);
+    else
+        glCullFace(GL_BACK);
+    FreeTypeFont::UpdateCache();
 }
 
 /** One frame: the touches, the current screen, the player's account, and the change to another screen. */
