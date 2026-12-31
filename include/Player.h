@@ -36,8 +36,14 @@ enum { FACE_BOY = 1, FACE_GIRL = 2 };
 
 /** States of the Negativitron, the monster that chases the player. */
 enum NegativitronState {
-    NEGATIVITRON_INTRO = 0,       /* probably */
-    NEGATIVITRON_OFF = 7
+    NEGATIVITRON_INTRO = 0,       /* waiting out of sight until Sackboy gets into goo */
+    NEGATIVITRON_GAME_START = 1,  /* he stands behind Sackboy when a run begins */
+    NEGATIVITRON_COMING = 2,
+    NEGATIVITRON_CHASING = 4,
+    NEGATIVITRON_SUCKING = 5,     /* so near that he pulls Sackboy in */
+    NEGATIVITRON_OFF = 7,         /* gives up and falls back */
+    NEGATIVITRON_CATCHING = 8,
+    NEGATIVITRON_CAUGHT = 9
 };
 
 /** What the fairy of the auto shield does. */
@@ -92,10 +98,7 @@ public:
         AnimData spawnData;          /* 0xe4 */
         Ribbon* ribbons[2];          /* 0x740 */
         Texture* contrailTexture;    /* 0x748 */
-        GenericModel* gliderModel;   /* 0x74c */
-        GenericModel* magnetModel;   /* 0x750 */
-        int unknown754;              /* 0x754 */
-        GenericModel* jetpackModel;  /* 0x758 */
+        GenericModel* pickupModels[4];  /* 0x74c, by CostumePickup. The zapper has none */
         GenericModel* magnetRingModel;       /* 0x75c */
         GenericModel* magnetRingLayer2Model; /* 0x760 */
         GenericModel* shieldModel;           /* 0x764 */
@@ -108,43 +111,48 @@ public:
         World* world;                /* 0xdd4 */
         AudioSource* soundDd8;       /* 0xdd8 */
         AudioSource* soundDdc;       /* 0xddc */
-        float unknownDe0;            /* 0xde0, starts at 1 */
+        float unknownDe0;            /* 0xde0, starts at 1: how high the jetpack sounds */
         AudioSource* soundDe4;       /* 0xde4 */
         AudioSource* soundDe8;       /* 0xde8 */
         AudioSource* soundDec;       /* 0xdec */
-        UNKNOWN(0xdf0, 0xe00);
-        bool unknownE00;             /* 0xe00 */
-        UNKNOWN(0xe01, 0xe03);
-        bool unknownE03[2];          /* 0xe03 */
-        bool unknownE05;             /* 0xe05 */
+        bool starting;               /* 0xdf0: the camera is flying to him at the beginning of a run */
+        float startTicks;            /* 0xdf4: frames that this still lasts */
+        int touchTicks;              /* 0xdf8: frames that the finger has been on the screen */
+        int runClip;                 /* 0xdfc: which of the three running animations, by speed */
+        bool unknownE00;             /* 0xe00: a touch does nothing until the finger is lifted, probably */
+        bool unknownE01;             /* 0xe01, probably: this touch cannot start a jump any more */
+        bool unknownE02;             /* 0xe02, probably: the touch was used */
+        bool jumping;                /* 0xe03: going up while the finger is held */
+        bool jumpUsed;               /* 0xe04: this touch started a jump */
+        bool jumpFinished;           /* 0xe05: held as long as it can be, without the glider */
         bool jetpackOn;              /* 0xe06, probably */
-        UNKNOWN(0xe07, 0xe08);
-        bool unknownE08;             /* 0xe08: the level stands still while set */
+        bool thrusting;              /* 0xe07: the jetpack is burning */
+        bool bounced;                /* 0xe08: thrown by a bounce pad, until he lands */
         bool unknownE09;             /* 0xe09 */
         bool unknownE0a;             /* 0xe0a: nothing can hurt him while set */
-        bool unknownE0b;             /* 0xe0b */
-        bool unknownE0c;             /* 0xe0c */
-        bool unknownE0d;             /* 0xe0d */
+        bool touchHeld;              /* 0xe0b */
+        bool onGround;               /* 0xe0c */
+        bool gliding;                /* 0xe0d: right now, not just wearing the glider */
         bool unknownE0e;             /* 0xe0e */
         bool unknownE0f;             /* 0xe0f */
         bool unknownE10;             /* 0xe10: the level stands still while set */
         UNKNOWN(0xe11, 0xe14);
         float unknownE14;            /* 0xe14 */
-        float runTime;               /* 0xe18, probably: the auto shield is only offered in the first 3 seconds */
+        float runTime;               /* 0xe18: not a time, but where the pod is that he came out of; it stays behind when he runs */
         float bubbleHeightSum;       /* 0xe1c: of the bubbles a little way ahead, for the arrow that shows the way */
         int bubbleHeightCount;       /* 0xe20 */
         bool stuck;                  /* 0xe24: holds on to a sticky prop */
-        bool unknownE25;             /* 0xe25 */
-        bool unknownE26;             /* 0xe26 */
-        UNKNOWN(0xe27, 0xe2c);
-        Prop* standingOn;            /* 0xe2c, probably */
+        bool unknownE25;             /* 0xe25: he cannot jump off it */
+        bool unknownE26;             /* 0xe26: he has stopped, and is carried along */
+        float standingOnX;           /* 0xe28: where it was then */
+        Prop* standingOn;            /* 0xe2c: the sticky prop, probably */
         bool unknownE30;             /* 0xe30: the level stands still while set */
         float spawnTime;             /* 0xe34: seconds until he can run after coming back */
         bool usedContinue;           /* 0xe38 */
         bool leaving;                /* 0xe39, probably: the spawn animation runs backwards */
-        bool unknownE3a;             /* 0xe3a */
+        bool inGoo;                  /* 0xe3a */
         bool unknownE3b;             /* 0xe3b */
-        int dashTicks;               /* 0xe3c, probably: frames that the dash still lasts */
+        int dashTicks;               /* 0xe3c: frames that the dash still lasts */
         int deathTicks;              /* 0xe40, probably: above 0 while dying */
         int deathType;               /* 0xe44, DeathType */
         int unknownE48;              /* 0xe48 */
@@ -153,21 +161,26 @@ public:
         bool spiked;                 /* 0xe4e */
         bool died;                   /* 0xe4f */
         bool caught;                 /* 0xe50: by the Negativitron */
-        UNKNOWN(0xe51, 0xe5c);
+        UNKNOWN(0xe51, 0xe54);
+        int jumpTicks;               /* 0xe54: frames that the jump has been held */
+        int airTicks;                /* 0xe58: frames since he left the ground; for 14 of them he can still jump */
         int jumpClip;                /* 0xe5c, AnimClipID, probably: chosen at random */
-        UNKNOWN(0xe60, 0xe78);
+        float magnetRingAngles[4];   /* 0xe60, in radians */
+        float magnetRingSpeeds[2];   /* 0xe70: the first is for angles 0 and 1, the second for the others */
         float shieldFlash;           /* 0xe78, probably */
-        UNKNOWN(0xe7c, 0xe84);
+        float swoop;                 /* 0xe7c: the glider goes up and down, from 0 to 1 */
+        float glideAngle;            /* 0xe80, in degrees */
         float speedMax;              /* 0xe84 */
         float warmUp;                /* 0xe88: part of the full speed, after a head start or losing a pickup */
         int pickupCount;             /* 0xe8c */
         int lastPickup;              /* 0xe90, CostumePickup */
         float pickupTime[4];         /* 0xe94: seconds left of the glider, the magnet, the zapper (probably) and the jetpack */
-        UNKNOWN(0xea4, 0xfb4);
+        int pickupBlink[4];          /* 0xea4: frames; in its last two seconds a pickup is drawn for 4 frames out of 8 */
+        Matrix44 pickupMatrices[4];  /* 0xeb4: where they hang on Sackboy */
         float shieldTime;            /* 0xfb4: seconds left */
         UNKNOWN(0xfb8, 0xfbc);
-        int unknownFbc;              /* 0xfbc */
-        int unknownFc0;              /* 0xfc0 */
+        float unknownFbc;            /* 0xfbc: how far the shield has rolled, in radians */
+        float unknownFc0;            /* 0xfc0: the speed that it grows with */
         int autoShieldState;         /* 0xfc4, FairyState */
         float unknownFc8;            /* 0xfc8 */
         FVec2 fairyOffset;           /* 0xfcc: from Sackboy; she flies in from the left, and out again */
@@ -198,13 +211,14 @@ public:
         float negativitronGooTime;   /* 0x116c: seconds in goo before he speeds up */
         UNKNOWN(0x1170, 0x1174);
         AnimData negativitronData;   /* 0x1174 */
-        UNKNOWN(0x17d0, 0x17e0);
+        UNKNOWN(0x17d0, 0x17dc);
+        float suckTime;              /* 0x17dc: seconds until he has him */
         int negativitronState;       /* 0x17e0, NegativitronState */
         AudioSource* negativitronVoice;   /* 0x17e4: only ours while its playId is negativitronVoiceId */
         u32 negativitronVoiceId;          /* 0x17e8 */
         AudioSource* negativitronLoop;    /* 0x17ec */
         float unknown17f0;
-        bool unknown17f4;
+        bool roaring;                /* 0x17f4 */
         float unknown17f8;
         int sparksBone;              /* 0x17fc: "trSkel_body_sparksR" */
 
@@ -235,6 +249,7 @@ public:
     void RenderAlpha(float deltaTime);
     void RenderShadow();
 
+    bool HasPickup(CostumePickup kind) const { return data.pickupTime[kind] > 0.0f; }
     /** Whether the level stands still. */
     bool IsStopped() const { return data.deathTicks > 0 || data.unknownE30 || data.unknownE10; }
 

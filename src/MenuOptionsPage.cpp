@@ -36,7 +36,9 @@ EMIT inline int MenuOptions::OnUpdate(float deltaTime) {
         static u32 uUpdate = 0;
         if (uUpdate++ >= 60) {
             uUpdate = 0;
-            switch (Resource::IapGetRestorePurchaseState()) {
+            int purchase = Resource::IapGetRestorePurchaseState();
+            bool early = restoreTime < 1.0f;
+            switch (purchase) {
                 case 0:
                     restoring = false;
                     restoreTime = 0;
@@ -190,10 +192,8 @@ void MenuOptions::ToggleSetting(int setting) {
             if (AppMain::g_playerState.quality > 2)
                 AppMain::g_playerState.quality = 0;
             ShowQuality();
-            if (!((AppMain::g_playerState.quality < 2) & (AppMain::g_playerState.progress >> 28)))
-                AppMain::g_playerState.progress |= 1 << 28;
-            else
-                AppMain::g_playerState.progress -= 1 << 28;
+            u32 progress = AppMain::g_playerState.progress;
+            AppMain::g_playerState.progress = ((AppMain::g_playerState.quality < 2) & (progress >> 28)) ? progress - (1 << 28) : progress | (1 << 28);
             AppMain::g_playerState.dirty = true;
             break;
         }
@@ -227,11 +227,10 @@ void MenuOptions::OptionItem::Enable(bool enabled, float alpha) {
     button->SetEnabled(enabled);
     u32 level = (u32)(alpha * 255.0f);
     text.widget->textColour = (level << 24) | 0xffffff;
-    u8 alphaByte = level;
-    ((u8*)&button->colour)[3] = alphaByte;
-    ((u8*)&icon.widget->colour)[3] = alphaByte;
-    ((u8*)&box.widget->colour)[3] = alphaByte;
-    ((u8*)&tick.widget->colour)[3] = alphaByte;
+    button->colour = (button->colour & 0xffffff) | (level << 24);
+    icon.widget->colour = (icon.widget->colour & 0xffffff) | (level << 24);
+    box.widget->colour = (box.widget->colour & 0xffffff) | (level << 24);
+    tick.widget->colour = (tick.widget->colour & 0xffffff) | (level << 24);
 }
 
 void MenuOptions::InitLayout() {
@@ -279,7 +278,7 @@ EMIT inline void MenuOptions::UpdateButtons() {
     } else if (Abs(scrollSpeed) > 1.5f) {
         scrollSpeed *= 0.9f;
         for (int i = 0; i < ITEMS; i++)
-            items[i].button->SetX(items[i].button->position.x + scrollSpeed);
+            items[i].button->SetX(scrollSpeed + items[i].button->position.x);
     } else {
         for (u32 i = 0; i < ITEMS; i++) {
             float distance = centreX - items[i].button->position.x;
@@ -306,12 +305,14 @@ EMIT inline void MenuOptions::UpdateButtons() {
         statusText->textColour = ((u32)(((fade - 0.2f) / -0.8f + 1.0f) * 255.0f) << 24) | 0xffffff;
         if (restoring) {
             bool waiting = false;
-            switch (Resource::IapGetRestorePurchaseState()) {
+            int purchase = Resource::IapGetRestorePurchaseState();
+            bool early = restoreTime < 1.0f;
+            switch (purchase) {
                 case 1:
                     waiting = true;
                     break;
                 case 2:
-                    if (restoreTime < 1.0f) {
+                    if (early) {
                         waiting = true;
                     } else {
                         statusText->SetText(0xe1);
@@ -319,7 +320,7 @@ EMIT inline void MenuOptions::UpdateButtons() {
                     }
                     break;
                 case 3:
-                    if (restoreTime < 1.0f) {
+                    if (early) {
                         waiting = true;
                     } else {
                         statusText->SetText(0x1ed);
@@ -327,7 +328,7 @@ EMIT inline void MenuOptions::UpdateButtons() {
                     }
                     break;
                 case 4:
-                    if (restoreTime < 1.0f) {
+                    if (early) {
                         waiting = true;
                     } else {
                         statusText->SetText(0x1ed);
@@ -335,7 +336,7 @@ EMIT inline void MenuOptions::UpdateButtons() {
                     }
                     break;
                 case 5:
-                    if (restoreTime < 1.0f) {
+                    if (early) {
                         waiting = true;
                     } else {
                         statusText->SetText(0x1fa);
@@ -372,7 +373,7 @@ EMIT inline void MenuOptions::UpdateButtons() {
     u32 faded = (alpha << 24) | 0xffffff;
     for (int i = 0; i < BUTTONS; i++) {
         buttons[i].text->textColour = faded;
-        ((u8*)&buttons[i].image->colour)[3] = alpha;
+        buttons[i].image->colour = WithAlpha(buttons[i].image->colour, alpha);
         buttons[i].button->SetEnabled(!restoring);
         buttons[i].button->colour = WithAlpha(pressed == buttons[i].button ? Colour(COLOUR_PINK) : Colour(COLOUR_BLUE), alpha);
     }
@@ -390,20 +391,30 @@ EMIT inline void MenuOptions::UpdateButtons() {
     for (int i = 0; i < ITEMS; i++) {
         OptionItem& item = items[i];
         if (!restoring) {
-            u32 on = item.box.widget == pressed || item.button == pressed ? Colour(COLOUR_OFF) : Colour(COLOUR_ON);
-            item.SetTickOrCross(((on ^ item.tick.widget->colour) & 0xffffff) == 0);
+            bool on;
+            if (item.box.widget == pressed || item.button == pressed)
+                on = ((item.tick.widget->colour ^ Colour(COLOUR_OFF)) & 0xffffff) == 0;
+            else
+                on = ((item.tick.widget->colour ^ Colour(COLOUR_ON)) & 0xffffff) == 0;
+            item.SetTickOrCross(on);
         }
         item.Enable(!restoring, fade);
-        if (item.button->position.x < -itemDistance)
-            item.button->SetX((i == 0 ? items[ITEMS - 1] : items[i - 1]).button->position.x + itemDistance);
-        else if (item.button->position.x > width + itemDistance)
-            item.button->SetX((i == ITEMS - 1 ? items[0] : items[i + 1]).button->position.x - itemDistance);
-        float distance = Abs(centreX - item.button->position.x);
+        FVec2 position = item.button->GetPosition();
+        if (position.x < -itemDistance) {
+            Widget* neighbour = i != 0 ? items[i - 1].button : items[ITEMS - 1].button;
+            position.x = itemDistance + neighbour->position.x;
+            item.button->SetPosition(position);
+        } else if (position.x > width + itemDistance) {
+            Widget* neighbour = i != ITEMS - 1 ? items[i + 1].button : items[0].button;
+            position.x = neighbour->position.x - itemDistance;
+            item.button->SetPosition(position);
+        }
+        float distance = Abs(centreX - position.x);
         float scale;
         if (distance < nearDistance) {
+            scale = (1.0f - distance / nearDistance) * 0.4f + 0.6f;
             item.box.widget->SetEnabled(true);
             item.button->SetEnabled(true);
-            scale = (1.0f - distance / nearDistance) * 0.4f + 0.6f;
         } else {
             item.box.widget->SetEnabled(false);
             item.button->SetEnabled(false);

@@ -1017,7 +1017,11 @@ void IntroScreen::SetState(IntroState newState) {
         Poppit* poppit = AppMain::GetPoppit();
         poppit->hiddenPosition = hiddenPosition;
         poppit->hiddenSize = FVec2(0, 0);
-        poppit->MoveTo(panelPosition, panelSize);
+        poppit->moveTime = 0;
+        poppit->targetPosition = panelPosition;
+        poppit->targetSize = panelSize;
+        poppit->movePosition = poppit->targetPosition - poppit->position;
+        poppit->moveSize = poppit->targetSize - poppit->size;
         poppit->image = 4;
         poppit->SetVisible(true);
         AppMain::g_pTether->Stabilise(200);

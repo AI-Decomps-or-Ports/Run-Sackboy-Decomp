@@ -448,19 +448,23 @@ void MissionComplete::SetState(u32 newState) {
 
 /** What is on the stone panel: 0 the level and its stars, 1 the reward. */
 void MissionComplete::ShowStoneDialogContents(int contents) {
-    float x = (starCount + 1) * -80.0f * 0.5f;
-    bool level = contents == 0;
-    bool showReward = contents == 1;
+    FVec2 place((starCount + 1) * -80.0f * 0.5f, 38.0f);
+    bool level = false;
+    bool showReward = false;
+    if (contents == 0)
+        level = true;
+    else if (contents == 1)
+        showReward = true;
     u32 earned = AppMain::g_playerState.levelStars;
     u16 alpha = (int)(GetFade(box.scale) * 255.0f);
     for (u32 i = 0; i < STARS; i++) {
-        bool showStar = level & (i < earned);
-        bool showBack = level & (i < starCount);
+        bool showBack = (i < starCount) & level;
+        bool showStar = (i < earned) & level;
         if (showBack) {
-            x += 80.0f;
-            stars[i].offset = FVec2(x, 38.0f);
+            place.x += 80.0f;
+            stars[i].offset = place;
             stars[i].Update(alpha);
-            starBacks[i].offset = FVec2(x, 38.0f);
+            starBacks[i].offset = place;
             starBacks[i].Update(alpha);
         }
         stars[i].widget->SetVisible(showStar);

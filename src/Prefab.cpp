@@ -199,7 +199,7 @@ float Prefab::GetCollisionPos(const FVec2& from, const FVec2& to, Prop*& outProp
         outProp = 0;
     }
     if (outIntersection)
-        *(int*)outIntersection = side;
+        *outIntersection = (BoxIntersection)side;
     return result;
 }
 
