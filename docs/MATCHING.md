@@ -257,5 +257,14 @@ What follows from this:
 
 - **Look at the code that no run has reached.** In the menu pages two real mistakes were left in exactly those places after 400
   equal runs (the order of the stars of a mission with three, a line that started at the wrong place).
+- **A test is only worth what it finds when a mistake is planted.** Three mistakes in functions of the shop that came out "same" 300
+  times of 300 before: `GetPickupTime(i + 1)` instead of `(i)` was only visible in the number after
+  a format from `GetLoc`; comparing those arguments finds it, other made-up memory alone does not. A `length = 0` that was missing
+  after a space was not found because the emulator's `snprintf` wrote nothing; now it writes texts, some with a space, a hyphen or
+  an end of line. `-2` instead of `-1` was found with the old memory as well.
+- **Steer the test to the code it has not seen**: `--set` with the fields and results that the branch before it reads,
+  `--again 5` for static counters, `--through 'Matrix44::LookAt' --behind 1` for `AppMain::Render3D` (the original calls LookAt, ours
+  has it inline, and a parameter keeps the address of one float on the stack). A difference that stays is a false alarm if the number
+  that caused it can't occur: an index outside its table (`ShopCostumes::OnRelease` with `1520` above 12).
 - **A `bool` that is neither 0 nor 1** gives false alarms: the original tests one bit (`tst #1`), ours the whole byte.
 - **Two calls that only one side makes** at the end of a run usually mean that both ran into a bad pointer, one a little later.

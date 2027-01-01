@@ -4,15 +4,24 @@ usage: tools/emulate.py REGEX [--runs N] [--seed S] [-v FAILURES] [options below
 "same" proves only the part that was seen: look at "not seen" by hand, or steer the test there with --set.
 
 Memory gets its values when it is first read: pointers, small numbers, floats, bools, depending on how the original reads it,
-often numbers that the function compares with, so that many branches are taken.
+often numbers that the function compares with, so that many branches are taken. In half of the runs (seed 2 and 3 of every 4)
+some words are four small bytes (levels, flags and counters next to each other) and some floats are as large as positions.
+In these runs the texts (char* arguments, what GetLoc returns, what sprintf writes) contain characters the function looks for.
+In every second run most words and results get a value that the code behind the load or the call compares them with.
+The arguments of sprintf and snprintf are found with their format. When the format is made up too (a text from GetLoc), the
+registers behind it and the stack words written for the call are compared: a register that holds something left over can then
+be a false alarm.
 --set 26dc=0,1a0=1|2.5|x : values of fields of `this` by hex offset, one of them per run (x: made up). `e0a=b1` sets one byte,
   `7c=h-1` two bytes. `dd4>90=0.0` goes through a pointer, `AppMain::GetGame>28=b0` starts from what a function returns.
   `arg3=0.0|x` is the fourth word of the arguments (`this` is the first), `@a300004=1` an address.
   `World::CollideVertical()=1.0|x` is what a function returns, `World::CollideVertical#4=0|43` what it writes to its argument 4,
   and `#4+8` 8 bytes behind that; VCALL#1+8 does it for calls through a table of virtual functions.
 --one SEED --all: one run with every call printed. --havoc 15: calls change 15% of the memory. --limit: basic blocks per run.
+--unmatched: only functions that tools/verify.py found not to match (it must have run before).
 --strings runs the functions of std::string for real, --through REGEX others.
 --cover FILE adds up the code seen by several tests. --replay FILE.pkl runs the failures of the last test again, --nth one of them,
+--again 5: calls the function five times more on the same memory (for static variables that count something).
+--behind 1: how many words are compared behind an address of the stack that is stored (4 if left out).
 --watch 1234,5678 prints every write to these addresses."""
 
 import sys, os, re, struct, random, glob, hashlib, math
@@ -167,6 +176,29 @@ def i2f(x):
     return struct.unpack("<f", struct.pack("<I", x & 0xFFFFFFFF))[0]
 
 
+_ignores = {}
+
+
+def ignores_this(name):
+    """True if the original function overwrites r0 before it reads it: a caller in the same file can then pass anything."""
+    if name not in _ignores:
+        _ignores[name] = False
+        if name in retail.funcs:
+            a, z = retail.funcs[name]
+            for i in _dis(Cs(CS_ARCH_ARM, CS_MODE_ARM), a, min(z, 80)):
+                o = i.op_str.split(", ", 1)
+                if i.mnemonic[0] == "b" and i.mnemonic[:3] != "bic":
+                    break
+                if re.search(r"\br0\b", i.op_str):
+                    _ignores[name] = (
+                        o[0] == "r0"
+                        and i.mnemonic in ("mov", "movw", "mvn", "add", "sub", "rsb", "ldr", "and", "orr", "lsl", "ldrb")
+                        and not re.search(r"\br0\b", o[1])
+                    )
+                    break
+    return _ignores[name]
+
+
 class Stop(Exception):
     pass
 
@@ -194,6 +226,8 @@ class Plan:
         md.detail = False
         md.skipdata = True
         L = list(md.disasm(retail.bytes(a, z), a))
+        s.at = {i.address: i for i in L}
+        s.near = {}
         for i in L:
             m = re.match(r"cm[pn]\w*$", i.mnemonic)
             k = re.search(r"#(-?0x[0-9a-f]+|-?\d+)$", i.op_str)
@@ -213,6 +247,22 @@ class Plan:
                 if abs(v) < 1e7 and v == v:
                     s.floats += [v, v * 1.01, v * 0.99]
         for n, i in enumerate(L):
+            if i.mnemonic.startswith(("ldrb", "ldrsb")):
+                # a byte that is counted with or used as an index is no bool
+                r = i.op_str.split(",")[0]
+                for j in L[n + 1 : n + 30]:
+                    if j.mnemonic.startswith(("tst", "cmp", "str", "b")) or re.match(r"%s\b" % r, j.op_str):
+                        if not re.search(r"\b%s\b" % r, j.op_str):
+                            continue
+                        k = re.search(r"#(-?0x[0-9a-f]+|-?\d+)$", j.op_str)
+                        if j.mnemonic.startswith("cmp") and k and int(k[1], 0) not in (0, 1):
+                            s.hint[i.address] = "bytes"
+                        break
+                    if re.search(r", %s\b" % r, j.op_str):
+                        if j.mnemonic.startswith(("add", "sub", "rsb", "mul", "mla", "lsl", "ldr", "vmov", "uxt")):
+                            s.hint[i.address] = "bytes"
+                        break
+                continue
             if not i.mnemonic.startswith("ldr") or i.mnemonic[3:4] in ("b", "h", "s", "d", "e"):
                 continue
             r = i.op_str.split(",")[0]
@@ -248,6 +298,81 @@ class Plan:
                 if re.match(r"%s\b" % r, o) and not j.mnemonic.startswith(("str", "cmp", "b", "v")):
                     break
 
+    def compared(s, place, reg):
+        """The numbers that the value in this register is compared with from here on."""
+        if (place, reg) not in s.near:
+            found = []
+            todo = [(place, frozenset([reg]), None)]
+            done = set()
+            while todo and len(done) < 120:
+                x, regs, less = todo.pop(0)
+                known = {}  # registers that hold a number
+                while x in s.at and (x, regs) not in done and len(done) < 120:
+                    done.add((x, regs))
+                    i = s.at[x]
+                    m, o = i.mnemonic, i.op_str.split(", ")
+                    x += 4
+                    k = re.match(r"#(-?0x[0-9a-f]+|-?\d+)$", o[-1])
+                    k = int(k[1], 0) if k else known.get(o[-1]) if m.startswith("cmp") else None
+                    if m in ("mov", "movw"):
+                        known[o[0]] = k
+                    if m.startswith(("cmp", "cmn")) and len(o) == 2 and k is not None:
+                        if o[0] in regs:
+                            k = -k if m.startswith("cmn") else k
+                            found += [k, k + 1, k - 1, k]
+                        elif less and o[0] == less[0]:  # a jump table
+                            found += range(less[1], less[1] + min(k, 60) + 2)
+                        continue
+                    if m.startswith("tst") and o[0] in regs and k is not None:
+                        found += [k, 0]
+                        continue
+                    if m[0] == "b" and m[:3] not in ("bic", "bfc", "bfi"):
+                        if m.startswith("bl") and m not in ("ble", "blt", "blo", "bls"):
+                            regs = regs - {"r0", "r1", "r2", "r3", "ip", "lr"}
+                        elif o[0][0] == "#":
+                            todo.append((int(o[0][1:], 16), regs, less))
+                            if m == "b":
+                                break
+                        else:
+                            break
+                        if not regs:
+                            break
+                        continue
+                    if m.startswith(("str", "vstr", "stm", "push", "pop", "vcmp", "vpush", "vst")):
+                        continue
+                    if m == "mov" and len(o) == 2 and o[1] in regs:
+                        regs = regs | {o[0]}
+                    elif m == "sub" and len(o) == 3 and o[1] in regs and k is not None:
+                        less = (o[0], k)
+                        regs = regs - {o[0]}
+                    elif o[0] in regs and len(m) < 5 and m[-2:] not in ("eq", "ne", "lt", "gt", "le", "ge", "hi", "lo"):
+                        regs = regs - {o[0]}
+                    if not regs and not less:
+                        break
+            s.near[place, reg] = found
+        return s.near[place, reg]
+
+
+def sometext(seed, key, plan):
+    """A text with the characters that the function looks for, numbers and letters."""
+    rnd = random.Random(H(seed, key, "text"))
+    pool = sorted({v for v in plan.ints if 9 <= v < 256}) or [32]
+    out = bytearray()
+    want = rnd.choice((0, 3, 8, 30, 80, 200))
+    while len(out) < want:
+        k = rnd.random()
+        if k < 0.35:
+            out.append(rnd.choice(pool))
+        elif k < 0.6:
+            out += b"%d" % rnd.choice((0, 5, 12, 40, 64, 256, 1000))
+        else:
+            out += bytes(rnd.choice(b"abcdefghijklmnopqrstuvwxyzABCXYZ") for _ in range(rnd.choice((1, 2, 5))))
+    return bytes(out)
+
+
+def istext(t):
+    return re.sub(r"\bconst\b", "", t).split() in (["char*"], ["char", "*"], ["unsigned", "char*"], ["unsigned", "char", "*"])
+
 
 class World:
     """Values of made-up memory for one run: shared by both sides."""
@@ -257,13 +382,18 @@ class World:
         s.plan = plan
         s.mat = {}
         s.over = {}
+        s.rets = {}  # what calls gave back to the original
+        s.near = {}  # words and results, with the numbers they are compared with
         s.used = {}
         s.argv = None
+        s.argb = set()  # which of them are bools
         s.bools = set()
         s.vals = set()
 
     def get(s, key, kind):
         v = s.over.get(key)
+        if v is None:
+            v = s.rets.get(key)
         if v is None:
             v = s.value(key, kind)
         if kind == "bool1":
@@ -279,14 +409,25 @@ class World:
         c.over = dict(s.used)
         c.bools = set(s.bools)
         c.argv = list(s.argv)
+        c.argb = s.argb
+        c.near = dict(s.near)
         rnd = random.Random(n)
         for _ in range(rnd.choice((1, 1, 1, 2, 2, 3, 5))):
+            if c.near and rnd.random() < 0.5:
+                k = rnd.choice(list(c.near))
+                D, shift, mask, near = c.near[k]
+                D = c.over if D else c.mat
+                if k in D:
+                    D[k] = (D[k] & ~(mask << shift) | (rnd.choice(near) & mask) << shift) & 0xFFFFFFFF
+                    continue
             where = rnd.random()
             D = c.over if where < 0.25 and c.over else c.mat
             if where > 0.95 and c.argv or not D:
                 i = rnd.randrange(len(c.argv)) if c.argv else 0
                 if c.argv and not 0x0C000000 <= c.argv[i] < 0x0F000000 and not ARENA <= c.argv[i] < ARENA + 0x20000000:
                     c.argv[i] = c.value(rnd.getrandbits(40), rnd.choice(("int", "float")))
+                    if i in s.argb:
+                        c.argv[i] &= 1
                 continue
             k = rnd.choice(list(D))
             old = D[k]
@@ -322,11 +463,27 @@ class World:
             D[k] = v
         return c
 
+    def write(s, at, b):
+        """Puts bytes into the made-up memory."""
+        b += bytes(-len(b) % 4)
+        for k in range(0, len(b), 4):
+            s.mat.setdefault(at + k, struct.unpack("<I", b[k : k + 4])[0])
+
     def value(s, addr, kind, salt=0):
         h = H(s.seed, addr, kind, salt)
         q = (h >> 8) % 100
         c = h >> 20
         P = s.plan
+        if s.seed % 4 > 1 and not salt:
+            # the other half of the runs: four small bytes in a word, and floats as large as positions on the screen or in the run
+            e = H(s.seed, addr, "mix")
+            few = 4 if s.seed % 4 == 2 else 6
+            if kind == "bytes" or e % 100 < {"int": 35, "any": 12}.get(kind, 0):
+                return sum((e >> (8 + 8 * i)) % few << (8 * i) for i in range(4))
+            if kind in ("float", "num", "any") and e % 100 < 65 - 20 * (kind == "any"):
+                return f2i((e >> 8) % 16000 / 4.0 - 500.0)
+        if kind == "bytes":
+            kind = "bool"
         if kind == "spill":
             kind = "ptr" if q < 70 else "int"
         if kind == "mix":
@@ -431,12 +588,15 @@ class Own:
     """An address of one side's own data, compared by what lies there. The same number on both sides is also the same: then
     it was a made-up value that only looks like an address."""
 
-    def __init__(s, raw, what):
+    def __init__(s, raw, what, words=None):
         s.raw = raw
         s.what = what
+        s.words = words  # what looks like a text can be numbers
 
     def __eq__(s, o):
-        return isinstance(o, Own) and (s.raw == o.raw or s.what == o.what)
+        return isinstance(o, Own) and (
+            s.raw == o.raw or s.what == o.what or s.what[0] != o.what[0] and s.words == o.words
+        )
 
     def __ne__(s, o):
         return not s == o
@@ -445,6 +605,8 @@ class Own:
 
 
 class Side:
+    original = False
+
     def __init__(s, world, limit):
         s.w = world
         s.limit = limit
@@ -457,6 +619,7 @@ class Side:
         s.exc = set()
         s.skip = set()
         s.low = False
+        s.given = set()  # stack words written since the last call
 
     def setup(s):
         u = s.u = Uc(UC_ARCH_ARM, UC_MODE_ARM)
@@ -504,7 +667,7 @@ class Side:
             v = s.w.mat.get(wd)
             if v is None:
                 if size == 1:
-                    k = "bool"
+                    k = "bytes" if pc and s.w.plan.hint.get(pc - BASE) == "bytes" else "bool"
                 elif size == 2:
                     k = "half"
                 elif size > 4:
@@ -513,7 +676,22 @@ class Side:
                     k = s.kind(pc)
                 if size == 1:
                     s.w.bools.add(wd)
-                v = s.w.mat[wd] = s.w.value(wd, k)
+                v = s.w.value(wd, k)
+                if pc and s.original and size <= 4 and wd == addr & ~3:
+                    i = s.w.plan.at.get(pc - BASE)
+                    e = H(s.w.seed, wd, "near")
+                    if i and i.mnemonic.startswith("ldr"):
+                        near = s.w.plan.compared(i.address + 4, i.op_str.split(",")[0])
+                        if size == 1 and set(near) <= {-1, 0, 1, 2}:
+                            near = [0, 1] if near else near
+                        sh = 8 * (addr & 3)
+                        mask = (1 << 8 * size) - 1
+                        if near:
+                            s.w.near[wd] = (False, sh, mask, near)
+                        if near and s.w.seed % 2 and e % 100 < 65:
+                            n = near[(e >> 8) % len(near)] & mask
+                            v = (v & ~(mask << sh) | n << sh) & 0xFFFFFFFF
+                s.w.mat[wd] = v
             s.w.vals.add(v)
             p = wd & ~0xFFF
             if p not in s.pages and not BASE <= wd < ITOP:
@@ -543,6 +721,8 @@ class Side:
             s.mat(addr, size, u.reg_read(UC_ARM_REG_PC))
 
     def write(s, u, acc, addr, size, val, ud):
+        if STACK <= addr < STACK + STKSZ:
+            s.given.update(range(addr & ~3, addr + size, 4))
         if any(w not in s.seen for w in range(addr & ~3, addr + size, 4)):
             s.mat(addr, size, None)
         if addr < 0x10000 or addr & 3 and size == 4:
@@ -611,8 +791,9 @@ class Side:
                 return ("func:" if s.osyms[v][1] else "data:") + s.osyms[v][0]
             c = s.cstr(v)
             if len(c) >= 1 and all(32 <= x < 127 or x in (10, 13) or x >= 0x80 for x in c):
-                return Own(v, ("str", c))
-            return Own(v, ("static", s.words(v, size or 4, depth)))
+                return Own(v, ("str", c), s.words(v, size or 4, depth))
+            w = s.words(v, size or 4, depth)
+            return Own(v, ("static", w), w)
         return v
 
     def words(s, p, size, depth=0):
@@ -632,7 +813,7 @@ class Side:
             v = struct.unpack("<I", s.u.mem_read(w, 4))[0]
             old = s.cur.get(w, s.w.mat.get(w))
             if v != old:
-                out.append((w, "part of an address" if w in s.skip else s.canon(v, 16)))
+                out.append((w, "part of an address" if w in s.skip else s.canon(v, 4 * BEHIND)))
                 s.cur[w] = v
         s.dirty = {}
         return tuple(out)
@@ -763,6 +944,9 @@ class Side:
             if nm.startswith("SRET"):
                 shown.append("sret")
                 continue
+            if nm == "this" and names[0] == "this" and ignores_this(name):
+                shown.append("unused")
+                continue
             t = nm.replace("const", "").strip()
             ptr = t.endswith(("*", "&"))
             t2 = t.rstrip("*& ").strip()
@@ -788,6 +972,7 @@ class Side:
             for nm, v in zip(names, A):
                 if "char const*" in nm or "const char*" in nm:
                     fmt = s.cstr(v[0])
+                    made = not s.own(v[0]) and b"%" not in fmt
             for sp in re.findall(rb"%[-+ 0#\d.*]*(?:ll|l|h)?([a-zA-Z%])", fmt or b""):
                 if sp == b"%":
                     continue
@@ -802,6 +987,16 @@ class Side:
                 else:
                     shown.append(g(wi))
                     wi += 1
+            while made and (wi < 4 or s.sp + 4 * (wi - 4) in s.given):
+                x = g(wi)
+                c = s.canon(x)
+                if x >> 16 == 0xDEAD:
+                    c = "left over"
+                elif isinstance(c, (str, tuple)) and c != "nan":
+                    c = ("str", s.cstr(x))
+                shown.append(c)
+                wi += 1
+        s.given = set()
         s.log.append(("CALL", d, tuple(shown), s.flush()))
         # what it gives back
         for ni, (nm, v) in enumerate(zip(names, A)):
@@ -839,8 +1034,16 @@ class Side:
                     s.mat(v[0], 1, None)
                     u.mem_write(v[0], bytes([H(s.w.seed, key) & 1]))
                     s.mark(v[0], 1)
-                elif t2 == "char" and base in ("sprintf", "strcpy", "strcat", "Pak::strcpy"):
-                    b = b"text%d\0" % (n % 7)
+                elif t2 == "char" and base in ("sprintf", "snprintf", "vsprintf", "vsnprintf", "strcpy", "strcat", "Pak::strcpy"):
+                    b = b"text%d" % (n % 7)
+                    if s.w.seed % 4 > 1:
+                        # some code splits a text where it finds a space, a hyphen or an end of line
+                        b = (b, b"a text%d" % (n % 7), b"two-text%d" % (n % 7), b"one\ntext %d" % (n % 7))[
+                            H(s.w.seed, key, "text") % 4
+                        ]
+                        if H(s.w.seed, key, "other") % 3 == 0:
+                            b = sometext(s.w.seed, key, s.w.plan)[:100]
+                    b = (b[: max(0, A[1][0] - 1)] if base in ("snprintf", "vsnprintf") else b) + b"\0"
                     s.touch(v[0], len(b))
                     s.mat(v[0], len(b), None)
                     u.mem_write(v[0], b)
@@ -866,6 +1069,13 @@ class Side:
                     s.cur[w] = nv
         if ret is None and SETS:
             ret = wanted(s.w, base + "()", n)
+        if ret is None and rk in ("int", "bool") and s.original:
+            e = H(s.w.seed, key, "near")
+            near = s.w.plan.compared(u.reg_read(UC_ARM_REG_LR) - BASE, "r0") if rk == "int" else [0, 1]
+            if near:
+                s.w.near[H(key)] = (True, 0, 0xFFFFFFFF, near)
+            if near and rk == "int" and s.w.seed % 2 and e % 100 < 65:
+                s.w.rets[H(key)] = near[(e >> 8) % len(near)] & 0xFFFFFFFF
         if ret is None:
             if rk == "new":
                 ret = 0x08000000 + 0x4000 * s.allocs
@@ -874,6 +1084,10 @@ class Side:
                 ret = RETP[base]
             elif rk == "ptr":
                 ret = s.w.get(H(name) if H(s.w.seed, name) % 4 else H(key), "ptr")
+                if s.w.seed % 4 > 1 and ret and "char*" in RET.get(base.split("::")[-1], ()):
+                    # one text for both sides, if neither has read there
+                    if ret not in s.w.mat:
+                        s.w.write(ret, sometext(s.w.seed, ret, s.w.plan) + b"\0")
             elif rk == "float":
                 ret = s.w.get(H(key), "float")
             elif rk == "bool":
@@ -920,13 +1134,18 @@ class Side:
         s.u_low = STACK
         sp -= 4 * max(0, len(argv) - 4)
         sp &= ~7
-        for i, v in enumerate(argv):
-            if i < 4:
-                u.reg_write(RB["r%d" % i], v)
-            else:
-                u.mem_write(sp + 4 * (i - 4), struct.pack("<I", v))
-        u.reg_write(UC_ARM_REG_SP, sp)
-        u.reg_write(UC_ARM_REG_LR, END)
+
+        def start():
+            for i, v in enumerate(argv):
+                if i < 4:
+                    u.reg_write(RB["r%d" % i], v)
+                else:
+                    u.mem_write(sp + 4 * (i - 4), struct.pack("<I", v))
+            u.reg_write(UC_ARM_REG_SP, sp)
+            u.reg_write(UC_ARM_REG_LR, END)
+
+        start()
+        again = AGAIN
         pc = entry
         while 1:
             s.out = None
@@ -964,6 +1183,12 @@ class Side:
                     s.bad = s.bad or "error %s at %x" % (e, u.reg_read(UC_ARM_REG_PC))
             if s.bad:
                 break
+            if s.out == END and again:
+                again -= 1
+                s.log.append(("AGAIN", None, s.flush()))
+                start()
+                pc = entry
+                continue
             if s.out is None or s.out == END:
                 break
             a = s.out
@@ -982,6 +1207,7 @@ class Side:
             if nm:
                 s.call(nm)
             else:
+                s.given = set()
                 s.nc["v"] = s.nc.get("v", 0) + 1
                 # how many arguments it has is not known, so a register that holds something left over can be a false alarm
                 va = [u.reg_read(RB["r%d" % r]) for r in range(4)]
@@ -1009,6 +1235,11 @@ class Side:
             if s.bad:
                 break
             pc = lr
+            if pc == END and again:
+                again -= 1
+                s.log.append(("AGAIN", None, s.flush()))
+                start()
+                pc = entry
             if pc == END:
                 break
         s.log.append(("END", s.bad.split()[0] if s.bad else None, s.flush()))
@@ -1018,6 +1249,8 @@ class Side:
 CLIB = {
     "sprintf": (["char*", "char const*", "..."], "int"),
     "snprintf": (["char*", "unsigned int", "char const*", "..."], "int"),
+    "vsprintf": (["char*", "char const*", "int"], "int"),
+    "vsnprintf": (["char*", "unsigned int", "char const*", "int"], "int"),
     "strcpy": (["char*", "char const*"], "ptr"),
     "strcat": (["char*", "char const*"], "ptr"),
     "fopen": (["char const*", "char const*"], "ptr"),
@@ -1041,6 +1274,8 @@ CLIB = {
     "operator delete[]": (["int"], "void"),
 }
 THROUGH = set()
+BEHIND = 4
+AGAIN = 0
 STRINGS = False
 UNNAMED_AT = {n: a for a, n in UNNAMED.items()}
 TA = False
@@ -1055,6 +1290,8 @@ STUBADR = set()
 
 
 class RetailSide(Side):
+    original = True
+
     def __init__(s, w, l, a, z):
         super().__init__(w, l)
         s.setup()
@@ -1099,7 +1336,10 @@ class Image:
         for y in o.syms:
             if isinstance(y["st_shndx"], int) and y["st_shndx"] in s.sec:
                 a = s.sec[y["st_shndx"]] + y["st_value"]
-                if y["st_info"]["type"] == "STT_FUNC" and y["st_info"]["bind"] == "STB_LOCAL":
+                # a function that the original doesn't have is run, not compared as a call
+                if y["st_info"]["type"] == "STT_FUNC" and (
+                    y["st_info"]["bind"] == "STB_LOCAL" or y.name not in retail.funcs
+                ):
                     s.localtext.append((a, a + y["st_size"]))
         for i, rel in o.relocs.items():
             if i not in s.sec:
@@ -1135,7 +1375,7 @@ class Image:
         n = y.name
         loc = isinstance(y["st_shndx"], int) and y["st_shndx"] in s.sec
         if y["st_info"]["bind"] != "STB_LOCAL":
-            if n in retail.funcs or y["st_info"]["type"] == "STT_FUNC":
+            if n in retail.funcs or y["st_info"]["type"] == "STT_FUNC" and not loc:
                 return stub(n)
             if n in SYMV:
                 return SYMV[n] + BASE
@@ -1316,7 +1556,7 @@ def test(name, im, sec, start, size, runs, seed0, verbose, havoc):
             w.used = {}
             kid = True
             seed = r
-        elif corpus and ONE is None and r >= max(20, runs // 3) and rnd.random() < 0.8:
+        elif corpus and ONE is None and r >= max(20, runs // 5) and rnd.random() < 0.8:
             w = rnd.choice(corpus[-rnd.choice((5, 20, 1000)) :]).child(seed, plan)
             kid = True
         if not kid:
@@ -1328,23 +1568,34 @@ def test(name, im, sec, start, size, runs, seed0, verbose, havoc):
             argv.append(0x0C000000)
         if not kid and ismethod(d):
             argv.append(0x0D000000)
+        last = None  # the length of a text, for the argument behind it
         for p in ps if not kid else ():
             n = SIZES.get(p, 1)
             t = p.replace("const", "").strip()
             if n < 0:
                 argv += [0] * (len(argv) & 1)
                 n = -n
+            t2, last = last, None
             for k in range(n):
+                if t == "bool":
+                    w.argb.add(len(argv))
                 kd = (
                     "ptr"
                     if t.endswith(("*", "&"))
                     else "float" if t in ("float", "FVec2", "FVec3", "FVec4") else "bool1" if t == "bool" else "int"
                 )
+                if t2 is not None and kd == "int" and H(seed, "length") & 1:
+                    argv.append(t2)
+                    continue
                 argv.append(
                     H(seed, "arg", len(argv)) & 1
                     if kd == "bool1"
                     else w.value(0xA000 + len(argv) * 4, kd) or (0x0E000000 if kd == "ptr" else 0)
                 )
+            if seed % 4 > 1 and istext(p) and argv[-1] >= 0x0E000000 and argv[-1] not in w.mat:
+                b = sometext(seed, argv[-1], plan)
+                w.write(argv[-1], b + b"\0")
+                last = len(b)
         for path, vs in SETS if not kid else ():
             if path.startswith("arg"):
                 v = vs[H(seed, path) % len(vs)]
@@ -1466,6 +1717,9 @@ if __name__ == "__main__":
     ap.add_argument("--one", type=int)
     ap.add_argument("--replay")
     ap.add_argument("--cover")
+    ap.add_argument("--unmatched", action="store_true")
+    ap.add_argument("--behind", type=int, default=4)
+    ap.add_argument("--again", type=int, default=0)
     ap.add_argument("--strings", action="store_true")
     ap.add_argument("--watch", default="")
     ap.add_argument("--nth", type=int)
@@ -1479,6 +1733,8 @@ if __name__ == "__main__":
     ONE = o.one
     COVER = o.cover
     STRINGS = o.strings
+    BEHIND = o.behind
+    AGAIN = o.again
     WATCH = [int(x, 16) for x in o.watch.split(",") if x]
     REPLAY = __import__("pickle").load(open(o.replay, "rb")) if o.replay else None
     REPLAY = REPLAY[o.nth : o.nth + 1] if o.nth is not None else REPLAY
@@ -1486,6 +1742,7 @@ if __name__ == "__main__":
     SETS = [(x.split("=")[0], x.split("=")[1].split("|")) for x in o.set.split(",") if x]
     if o.through:
         THROUGH |= {n for n in retail.funcs if re.search(o.through, dm(n))}
+    only = set(__import__("json").load(open("build/report.json"))["nonmatching"]) if o.unmatched else None
     for p in o.objs or sorted(glob.glob("build/*.o")):
         ob = Obj(p)
         fs = [
@@ -1495,6 +1752,7 @@ if __name__ == "__main__":
             and f[0] not in seen
             and retail.funcs[f[0]][0] in game
             and re.search(o.regex, dm(f[0]))
+            and (only is None or dm(f[0]) in only)
         ]
         if not fs:
             continue
