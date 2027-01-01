@@ -306,13 +306,16 @@ class Plan:
             done = set()
             while todo and len(done) < 120:
                 x, regs, less = todo.pop(0)
+                known = {}  # registers that hold a number
                 while x in s.at and (x, regs) not in done and len(done) < 120:
                     done.add((x, regs))
                     i = s.at[x]
                     m, o = i.mnemonic, i.op_str.split(", ")
                     x += 4
                     k = re.match(r"#(-?0x[0-9a-f]+|-?\d+)$", o[-1])
-                    k = int(k[1], 0) if k else None
+                    k = int(k[1], 0) if k else known.get(o[-1]) if m.startswith("cmp") else None
+                    if m in ("mov", "movw"):
+                        known[o[0]] = k
                     if m.startswith(("cmp", "cmn")) and len(o) == 2 and k is not None:
                         if o[0] in regs:
                             k = -k if m.startswith("cmn") else k
