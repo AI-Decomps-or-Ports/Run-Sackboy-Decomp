@@ -14,7 +14,7 @@ usage: tools/play.py folder [--frames 600] [--touch script | --touch player [--s
        tools/play.py folder --script name    a run from tools/play-scripts.txt
        tools/play.py --reached file      which functions no run with this file has reached
   folder    holds main.25.com.playstation.runsackboyrun.obb and patch.42....obb
-  --touch   what the player does, by frame: "300:tap 640,360; 400:swipe 600,400 600,100; 500:down 10,10; 510:up; 520:back;
+  --touch   what the player does, by frame: "300:tap 640,360; 400:swipe 600,400 600,100; 450:drag 600,400 600,100; 500:down 10,10; 510:up; 520:back;
             530:pause; 560:resume; 600:quit" ("player" touches buttons and swipes by itself; --seed gives other games, --also adds steps of your own)
 Build first with scripts/link.sh."""
 import argparse
@@ -1454,6 +1454,12 @@ def read_steps(text):
             for i in range(1, 7):
                 add(frame + i, "touch", (2, x0 + (x1 - x0) * i // 6, y0 + (y1 - y0) * i // 6))
             add(frame + 8, "touch", (1, x1, y1))
+        elif words[0] == "drag":                             # slower than a swipe, and it stops before it lets go: it moves a list
+            (x0, y0), (x1, y1) = points
+            add(frame, "touch", (0, x0, y0))
+            for i in range(1, 25):
+                add(frame + i, "touch", (2, x0 + (x1 - x0) * i // 24, y0 + (y1 - y0) * i // 24))
+            add(frame + 36, "touch", (1, x1, y1))
         elif words[0] in ("down", "move"):
             add(frame, "touch", (0 if words[0] == "down" else 2, *points[0]))
         elif words[0] == "up":
