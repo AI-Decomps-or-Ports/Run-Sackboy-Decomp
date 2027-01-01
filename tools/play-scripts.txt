@@ -1,9 +1,9 @@
 # Runs for tools/play.py: a name, then the options. tools/play.py folder --script name (or --script all)
 # Useful places in AppMain::g_playerState, see include/PlayerState.h: 0x4 purchases, 0x1c bubbles, 0x3c progress (0x31c: the tutorial
-# is done and every page has explained itself), 0x3f4 and 0x3f8 chests, 0x434 hearts, 0x4c4 stickers, 0x50c special stickers.
+# is done and every page has explained itself; 0x8000 with a level at 0x5b4: the title has a menu, with the options), 0x3f4 and 0x3f8 chests, 0x434 hearts, 0x4c4 stickers, 0x50c special stickers.
 
 first-start      --frames 4000 --touch player --first 330 --seed 2
-tutorial         --frames 3000 --touch player --first 330 --seed 20
+tutorial         --frames 2000 --touch runner --first 330 --seed 20
 long-run         --frames 9000 --touch runner --first 330 --seed 3 --poke "5:AppMain::g_playerState+0x3c=0x31c/4; 5:AppMain::g_bGodMode=1"
 shop             --frames 6000 --touch player --first 330 --seed 3 --poke "5:AppMain::g_playerState+0x3c=0x31c/4; 5:AppMain::g_playerState+0x1c=300000/4; 5:AppMain::g_playerState+0x3f4=9/4; 5:AppMain::g_playerState+0x3f8=9/4"
 fast-run         --frames 10000 --touch runner --first 330 --seed 4 --poke "5:AppMain::g_playerState+0x3c=0x31c/4; 5:AppMain::g_bGodMode=1; 5:AppMain::g_bMaxSpeed=1"
@@ -25,6 +25,8 @@ large-screen     --frames 2500 --touch player --first 330 --seed 18 --size 2560x
 buys             --frames 5000 --touch player --first 330 --seed 21 --buys --adverts --android43 --poke "5:AppMain::g_playerState+0x3c=0x31c/4; 5:AppMain::g_playerState+0x1c=50000/4"
 restored         --frames 4000 --touch player --first 330 --seed 22 --buys --adverts --also "340:java RestoreDoubleBubble; 345:java RestoreMoreGoodies; 350:java RestoreFreeBoost; 355:java RestoreAutoShield; 360:java RestoreSantaCostume; 400:java Poll; 900:java JNIEnterBackgroundState" --poke "5:AppMain::g_playerState+0x3c=0x31c/4"
 vouchers         --frames 4000 --touch player --first 330 --seed 23 --signed-in --poke "5:AppMain::g_playerState+0x3c=0x314/4; 5:AppMain::g_playerState+0x4c4=0xffffffffffffffff/8; 5:AppMain::g_playerState+0x50c=0xffff/4; 5:AppMain::g_playerState+0x554=1"
-credits          --frames 3000 --touch runner --first 330 --seed 24 --poke "5:AppMain::g_playerState+0x3c=0x31c/4"
+credits          --frames 3000 --touch "450:tap 640,585; 530:tap 1035,125; 610:tap 1035,125; 690:tap 1082,68; 790:tap 917,220; 1020:tap 895,540; 1060:tap 639,540; 1100:tap 383,540; 1140:tap 639,540; 1180:tap 639,540; 1220:tap 828,201; 1260:tap 452,201" --poke "5:AppMain::g_playerState+0x3c=0x831c/4; 5:AppMain::g_playerState+0x5b4=3/4"
 half-speed       --frames 4000 --touch runner --first 330 --seed 25 --poke "5:AppMain::g_playerState+0x3c=0x31c/4; 5:AppMain::g_bGodMode=1; 5:AppMain::g_bHalfSpeed=1; 5:AppMain::g_bBoostUp=1"
 upgraded         --frames 6000 --touch runner --first 330 --seed 26 --poke "5:AppMain::g_playerState+0x3c=0x31e/4; 5:AppMain::g_playerState+0x4=0xc1f/4; 5:AppMain::g_playerState+0xdc0=0x05050505050505/7; 5:AppMain::g_playerState+0x434=30/4; 5:AppMain::g_playerState+0x1c=900000/4; 5:AppMain::g_playerState+0x440=0x040404/3; 5:AppMain::g_playerState+0x444=0x07070707070707070707070707/13"
+menus            --frames 3000 --touch player --first 330 --seed 31 --friends --poke "5:AppMain::g_playerState+0x3c=0x831c/4; 5:AppMain::g_playerState+0x5b4=3/4; 5:AppMain::g_playerState+0x1c=300000/4; 5:AppMain::g_playerState+0x51=9; 5:AppMain::g_playerState+0x43c=9/4"
+options          --frames 3000 --touch "450:tap 640,585; 530:tap 1035,125; 610:tap 1035,125; 690:tap 1082,68; 790:tap 917,220; 900:tap 895,540; 940:tap 639,540; 980:tap 383,540; 1020:tap 895,540; 1060:tap 639,540; 1100:tap 383,540; 1140:tap 639,540; 1180:tap 639,540; 1220:tap 828,201; 1260:tap 1235,45; 1370:tap 917,220; 1480:tap 452,201" --poke "5:AppMain::g_playerState+0x3c=0x831c/4; 5:AppMain::g_playerState+0x5b4=3/4"
