@@ -173,7 +173,7 @@ class Phone:
         self.gl_names, self.shaders, self.programs = 0, {}, {}
         self.random = random.Random(1)
         self.threads, self.running, self.error, self.switch = [], None, None, False
-        self.drawn = True
+        self.drawn, self.touched = True, {}
         self.seen, self.busy, self.own_events, self.player = {}, 0, {}, random.Random(options.seed)
         self.load()
 
@@ -963,7 +963,7 @@ class Phone:
                 x, y = x + slide[0], y + slide[1]
             x, y = x * scale, y * scale
             if flags & 0x30 == 0x30 and flags & 0x401 and 0 <= x < self.options.width and 0 <= y < self.options.height:
-                out.append((int(x), int(y)))
+                out.append((int(x), int(y), widget))
             widget = self.word(widget + 0x11C)
         return out
 
@@ -983,7 +983,9 @@ class Phone:
         chance = r.random()
         x, y = r.randrange(self.options.width), r.randrange(self.options.height)
         if buttons and chance < 0.7:
-            x, y = r.choice(buttons)
+            least = min(self.touched.get(b[2], 0) for b in buttons)   # what it has touched least so far: so it gets everywhere
+            x, y, widget = r.choice([b for b in buttons if self.touched.get(b[2], 0) == least])
+            self.touched[widget] = least + 1
             steps = "%d:tap %d,%d" % (frame, x, y)
         elif chance < 0.94:
             move = r.choice(((300, 0), (-300, 0), (0, 300), (0, -300), (0, -300)))
