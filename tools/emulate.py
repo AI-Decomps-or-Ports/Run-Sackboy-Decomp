@@ -20,6 +20,7 @@ be a false alarm.
 --unmatched: only functions that tools/verify.py found not to match (it must have run before).
 --strings runs the functions of std::string for real, --through REGEX others.
 --cover FILE adds up the code seen by several tests. --replay FILE.pkl runs the failures of the last test again, --nth one of them,
+--again 5: calls the function five times more on the same memory (for static variables that count something).
 --behind 1: how many words are compared behind an address of the stack that is stored (4 if left out).
 --watch 1234,5678 prints every write to these addresses."""
 
@@ -1130,13 +1131,18 @@ class Side:
         s.u_low = STACK
         sp -= 4 * max(0, len(argv) - 4)
         sp &= ~7
-        for i, v in enumerate(argv):
-            if i < 4:
-                u.reg_write(RB["r%d" % i], v)
-            else:
-                u.mem_write(sp + 4 * (i - 4), struct.pack("<I", v))
-        u.reg_write(UC_ARM_REG_SP, sp)
-        u.reg_write(UC_ARM_REG_LR, END)
+
+        def start():
+            for i, v in enumerate(argv):
+                if i < 4:
+                    u.reg_write(RB["r%d" % i], v)
+                else:
+                    u.mem_write(sp + 4 * (i - 4), struct.pack("<I", v))
+            u.reg_write(UC_ARM_REG_SP, sp)
+            u.reg_write(UC_ARM_REG_LR, END)
+
+        start()
+        again = AGAIN
         pc = entry
         while 1:
             s.out = None
@@ -1174,6 +1180,12 @@ class Side:
                     s.bad = s.bad or "error %s at %x" % (e, u.reg_read(UC_ARM_REG_PC))
             if s.bad:
                 break
+            if s.out == END and again:
+                again -= 1
+                s.log.append(("AGAIN", None, s.flush()))
+                start()
+                pc = entry
+                continue
             if s.out is None or s.out == END:
                 break
             a = s.out
@@ -1220,6 +1232,11 @@ class Side:
             if s.bad:
                 break
             pc = lr
+            if pc == END and again:
+                again -= 1
+                s.log.append(("AGAIN", None, s.flush()))
+                start()
+                pc = entry
             if pc == END:
                 break
         s.log.append(("END", s.bad.split()[0] if s.bad else None, s.flush()))
@@ -1255,6 +1272,7 @@ CLIB = {
 }
 THROUGH = set()
 BEHIND = 4
+AGAIN = 0
 STRINGS = False
 UNNAMED_AT = {n: a for a, n in UNNAMED.items()}
 TA = False
@@ -1698,6 +1716,7 @@ if __name__ == "__main__":
     ap.add_argument("--cover")
     ap.add_argument("--unmatched", action="store_true")
     ap.add_argument("--behind", type=int, default=4)
+    ap.add_argument("--again", type=int, default=0)
     ap.add_argument("--strings", action="store_true")
     ap.add_argument("--watch", default="")
     ap.add_argument("--nth", type=int)
@@ -1712,6 +1731,7 @@ if __name__ == "__main__":
     COVER = o.cover
     STRINGS = o.strings
     BEHIND = o.behind
+    AGAIN = o.again
     WATCH = [int(x, 16) for x in o.watch.split(",") if x]
     REPLAY = __import__("pickle").load(open(o.replay, "rb")) if o.replay else None
     REPLAY = REPLAY[o.nth : o.nth + 1] if o.nth is not None else REPLAY
