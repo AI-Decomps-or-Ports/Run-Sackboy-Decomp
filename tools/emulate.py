@@ -6,6 +6,7 @@ usage: tools/emulate.py REGEX [--runs N] [--seed S] [-v FAILURES] [options below
 Memory gets its values when it is first read: pointers, small numbers, floats, bools, depending on how the original reads it,
 often numbers that the function compares with, so that many branches are taken. In half of the runs (seed 2 and 3 of every 4)
 some words are four small bytes (levels, flags and counters next to each other) and some floats are as large as positions.
+In these runs the texts (char* arguments, what GetLoc returns, what sprintf writes) contain characters the function looks for.
 The arguments of sprintf and snprintf are found with their format. When the format is made up too (a text from GetLoc), the
 registers behind it and the stack words written for the call are compared: a register that holds something left over can then
 be a false alarm.
@@ -294,6 +295,27 @@ class Plan:
                     break
 
 
+def sometext(seed, key, plan):
+    """A text with the characters that the function looks for, numbers and letters."""
+    rnd = random.Random(H(seed, key, "text"))
+    pool = sorted({v for v in plan.ints if 9 <= v < 256}) or [32]
+    out = bytearray()
+    want = rnd.choice((0, 3, 8, 30, 80, 200))
+    while len(out) < want:
+        k = rnd.random()
+        if k < 0.35:
+            out.append(rnd.choice(pool))
+        elif k < 0.6:
+            out += b"%d" % rnd.choice((0, 5, 12, 40, 64, 256, 1000))
+        else:
+            out += bytes(rnd.choice(b"abcdefghijklmnopqrstuvwxyzABCXYZ") for _ in range(rnd.choice((1, 2, 5))))
+    return bytes(out)
+
+
+def istext(t):
+    return re.sub(r"\bconst\b", "", t).split() in (["char*"], ["char", "*"], ["unsigned", "char*"], ["unsigned", "char", "*"])
+
+
 class World:
     """Values of made-up memory for one run: shared by both sides."""
 
@@ -370,6 +392,12 @@ class World:
                 v = old ^ 0x80000000 if r < 0.3 else c.value(rnd.getrandbits(40), "float")
             D[k] = v
         return c
+
+    def write(s, at, b):
+        """Puts bytes into the made-up memory."""
+        b += bytes(-len(b) % 4)
+        for k in range(0, len(b), 4):
+            s.mat.setdefault(at + k, struct.unpack("<I", b[k : k + 4])[0])
 
     def value(s, addr, kind, salt=0):
         h = H(s.seed, addr, kind, salt)
@@ -919,14 +947,16 @@ class Side:
                     s.mat(v[0], 1, None)
                     u.mem_write(v[0], bytes([H(s.w.seed, key) & 1]))
                     s.mark(v[0], 1)
-                elif t2 == "char" and base in ("sprintf", "snprintf", "strcpy", "strcat", "Pak::strcpy"):
+                elif t2 == "char" and base in ("sprintf", "snprintf", "vsprintf", "vsnprintf", "strcpy", "strcat", "Pak::strcpy"):
                     b = b"text%d" % (n % 7)
                     if s.w.seed % 4 > 1:
                         # some code splits a text where it finds a space, a hyphen or an end of line
                         b = (b, b"a text%d" % (n % 7), b"two-text%d" % (n % 7), b"one\ntext %d" % (n % 7))[
                             H(s.w.seed, key, "text") % 4
                         ]
-                    b = (b[: max(0, A[1][0] - 1)] if base == "snprintf" else b) + b"\0"
+                        if H(s.w.seed, key, "other") % 3 == 0:
+                            b = sometext(s.w.seed, key, s.w.plan)[:100]
+                    b = (b[: max(0, A[1][0] - 1)] if base in ("snprintf", "vsnprintf") else b) + b"\0"
                     s.touch(v[0], len(b))
                     s.mat(v[0], len(b), None)
                     u.mem_write(v[0], b)
@@ -960,6 +990,10 @@ class Side:
                 ret = RETP[base]
             elif rk == "ptr":
                 ret = s.w.get(H(name) if H(s.w.seed, name) % 4 else H(key), "ptr")
+                if s.w.seed % 4 > 1 and ret and "char*" in RET.get(base.split("::")[-1], ()):
+                    # one text for both sides, if neither has read there
+                    if ret not in s.w.mat:
+                        s.w.write(ret, sometext(s.w.seed, ret, s.w.plan) + b"\0")
             elif rk == "float":
                 ret = s.w.get(H(key), "float")
             elif rk == "bool":
@@ -1105,6 +1139,8 @@ class Side:
 CLIB = {
     "sprintf": (["char*", "char const*", "..."], "int"),
     "snprintf": (["char*", "unsigned int", "char const*", "..."], "int"),
+    "vsprintf": (["char*", "char const*", "int"], "int"),
+    "vsnprintf": (["char*", "unsigned int", "char const*", "int"], "int"),
     "strcpy": (["char*", "char const*"], "ptr"),
     "strcat": (["char*", "char const*"], "ptr"),
     "fopen": (["char const*", "char const*"], "ptr"),
@@ -1419,12 +1455,14 @@ def test(name, im, sec, start, size, runs, seed0, verbose, havoc):
             argv.append(0x0C000000)
         if not kid and ismethod(d):
             argv.append(0x0D000000)
+        last = None  # the length of a text, for the argument behind it
         for p in ps if not kid else ():
             n = SIZES.get(p, 1)
             t = p.replace("const", "").strip()
             if n < 0:
                 argv += [0] * (len(argv) & 1)
                 n = -n
+            t2, last = last, None
             for k in range(n):
                 if t == "bool":
                     w.argb.add(len(argv))
@@ -1433,11 +1471,18 @@ def test(name, im, sec, start, size, runs, seed0, verbose, havoc):
                     if t.endswith(("*", "&"))
                     else "float" if t in ("float", "FVec2", "FVec3", "FVec4") else "bool1" if t == "bool" else "int"
                 )
+                if t2 is not None and kd == "int" and H(seed, "length") & 1:
+                    argv.append(t2)
+                    continue
                 argv.append(
                     H(seed, "arg", len(argv)) & 1
                     if kd == "bool1"
                     else w.value(0xA000 + len(argv) * 4, kd) or (0x0E000000 if kd == "ptr" else 0)
                 )
+            if seed % 4 > 1 and istext(p) and argv[-1] >= 0x0E000000 and argv[-1] not in w.mat:
+                b = sometext(seed, argv[-1], plan)
+                w.write(argv[-1], b + b"\0")
+                last = len(b)
         for path, vs in SETS if not kid else ():
             if path.startswith("arg"):
                 v = vs[H(seed, path) % len(vs)]
