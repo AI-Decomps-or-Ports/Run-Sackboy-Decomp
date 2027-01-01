@@ -992,7 +992,7 @@ class Side:
                 c = s.canon(x)
                 if x >> 16 == 0xDEAD:
                     c = "left over"
-                elif isinstance(c, (str, tuple, Own)) and c != "nan":
+                elif isinstance(c, (str, tuple)) and c != "nan":
                     c = ("str", s.cstr(x))
                 shown.append(c)
                 wi += 1
