@@ -173,6 +173,29 @@ def i2f(x):
     return struct.unpack("<f", struct.pack("<I", x & 0xFFFFFFFF))[0]
 
 
+_ignores = {}
+
+
+def ignores_this(name):
+    """True if the original function overwrites r0 before it reads it: a caller in the same file can then pass anything."""
+    if name not in _ignores:
+        _ignores[name] = False
+        if name in retail.funcs:
+            a, z = retail.funcs[name]
+            for i in _dis(Cs(CS_ARCH_ARM, CS_MODE_ARM), a, min(z, 80)):
+                o = i.op_str.split(", ", 1)
+                if i.mnemonic[0] == "b" and i.mnemonic[:3] != "bic":
+                    break
+                if re.search(r"\br0\b", i.op_str):
+                    _ignores[name] = (
+                        o[0] == "r0"
+                        and i.mnemonic in ("mov", "movw", "mvn", "add", "sub", "rsb", "ldr", "and", "orr", "lsl", "ldrb")
+                        and not re.search(r"\br0\b", o[1])
+                    )
+                    break
+    return _ignores[name]
+
+
 class Stop(Exception):
     pass
 
@@ -805,6 +828,9 @@ class Side:
         for nm, v in zip(names, A):
             if nm.startswith("SRET"):
                 shown.append("sret")
+                continue
+            if nm == "this" and names[0] == "this" and ignores_this(name):
+                shown.append("unused")
                 continue
             t = nm.replace("const", "").strip()
             ptr = t.endswith(("*", "&"))
