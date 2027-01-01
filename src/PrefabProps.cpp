@@ -72,7 +72,7 @@ void Prefab::ResetProps() {
         props[i].released = false;
         props[i].unknown89 = false;
         if (props[i].sound) {
-            if (props[i].sound->playId == props[i].soundId)
+            if (props[i].sound->effect == props[i].soundEffect)
                 props[i].sound->Stop();
             props[i].sound = 0;
         }
@@ -206,7 +206,7 @@ void Prefab::StopAudio() {
         return;
     for (u32 i = 0; i < propCount; i++) {
         if (props[i].sound) {
-            if (props[i].sound->playId == props[i].soundId)
+            if (props[i].sound->effect == props[i].soundEffect)
                 props[i].sound->Stop();
             props[i].sound = 0;
         }
@@ -390,7 +390,7 @@ void Prefab::HideDangers() {
             Prop* prop = &props[i];
             PopProp(prop, false, false);
             if (props[i].sound) {
-                if (props[i].sound->playId == props[i].soundId)
+                if (props[i].sound->effect == props[i].soundEffect)
                     props[i].sound->Stop();
                 props[i].sound = 0;
             }
@@ -579,7 +579,7 @@ void Prop::ResolveCollision() {
         prefab->CheckIndirectTriggers(this, false, true);
     }
     if (sound) {
-        if (sound->playId == soundId)
+        if (sound->effect == soundEffect)
             sound->Stop();
         sound = 0;
     }
@@ -591,7 +591,7 @@ static inline bool Either(bool a, bool b) { return a || b; }
 /** Stops the sound that a prop makes, unless the player for it already plays something else. */
 static inline void StopPropSound(Prop* prop) {
     if (prop->sound) {
-        if (prop->sound->playId == prop->soundId)
+        if (prop->sound->effect == prop->soundEffect)
             prop->sound->Stop();
         prop->sound = 0;
     }
@@ -606,7 +606,7 @@ static inline FVec2 Direction(const FVec2& vector) {
 static inline void StartPropSound(Prop* prop, int sound) {
     prop->sound = AudioFX::Play((AudioFX::ID)sound, 1.0f, 0.0f, true, false);
     if (prop->sound)
-        prop->soundId = prop->sound->playId;
+        prop->soundEffect = prop->sound->effect;
 }
 
 /** Moves the props and starts what Sackboy sets off, and finds out which of them he touches.
@@ -1194,7 +1194,7 @@ void Prefab::UpdateProps(float deltaTime, const FVec2& playerVelocity, float pla
     }
 }
 
-/** A place as seen from something that lies at origin and is turned the other way round by angle. */
+/** A place as seen from something at origin. angle is minus the rotation of that thing. */
 static inline FVec2 ToLocal(FVec2 p, FVec2 origin, float angle) {
     float s = sinf(angle);
     float c = cosf(angle);

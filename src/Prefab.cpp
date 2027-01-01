@@ -160,18 +160,19 @@ float Prefab::GetCollisionPos(const FVec2& from, const FVec2& to, Prop*& outProp
     float gliderTime = AppMain::GetPlayer()->data.pickupTime[0];
     FVec2 localFrom = from;
     localFrom.x -= x;
+    FVec2 start(localFrom.x, localFrom.y);
     FVec2 localTo = to;
     localTo.x -= x;
-    int side = 0;
     int nearest = -1;
+    int side = 0;
     float distance = 1000000000.0f;
     for (u32 i = 0; i < propCount; i++) {
-        if (props[i].visible && (gliderTime > 0.0f || !(props[i].flags & PROP_FLAG_ONLY_GLIDING)) &&
-            (props[i].flags & flags)) {
+        Prop& prop = props[i];
+        if (prop.visible && (!(prop.flags & PROP_FLAG_ONLY_GLIDING) || gliderTime > 0.0f) && (prop.flags & flags)) {
             FVec2 hit;
-            int hitSide = props[i].RayTest(localFrom, localTo, hit);
+            int hitSide = prop.RayTest(localFrom, localTo, hit);
             if (hitSide) {
-                FVec2 way = hit - localFrom;
+                FVec2 way = hit - start;
                 float squared = way.x * way.x + way.y * way.y;
                 if (squared < distance) {
                     distance = squared;
@@ -292,16 +293,15 @@ void PrefabMesh::Render(int from, int to, bool electricOn) {
     int end = to > rangeCount ? indexCount : rangeEnd[to - 1] * 3;
     int count = end - start * 3;
     if (count > 0) {
-        Shaders::ProgramName name;
+        Shaders::ProgramInfo* info;
         if (tile == 1 && electricOn == true)
-            name = Shaders::PREFAB_VERTEX_ELECTRIC;
+            info = Shaders::GetProgram(Shaders::PREFAB_VERTEX_ELECTRIC);
         else if (tile == 43)
-            name = Shaders::PREFAB_VERTEX_GOO;
-        else if (GetEnableShadowMap() == 1)
-            name = Shaders::PREFAB_SHADOW_SIMPLE;
+            info = Shaders::GetProgram(Shaders::PREFAB_VERTEX_GOO);
+        else if (GetEnableShadowMap())
+            info = Shaders::GetProgram(Shaders::PREFAB_SHADOW_SIMPLE);
         else
-            name = Shaders::PREFAB_VERTEX_SIMPLE;
-        Shaders::ProgramInfo* info = Shaders::GetProgram(name);
+            info = Shaders::GetProgram(Shaders::PREFAB_VERTEX_SIMPLE);
         info->program->Enable();
         glDisable(GL_BLEND);
         Shaders::SetProgramConstants(info);
@@ -320,12 +320,11 @@ void PrefabMesh::Render(int from, int to, bool electricOn) {
         int blendEnd = to > rangeCount ? blendIndexCount : blendRangeEnd[to - 1] * 3;
         int blendCount = blendEnd - blendStart * 3;
         if (blendCount > 0) {
-            Shaders::ProgramName name;
-            if (GetEnableShadowMap() == 1)
-                name = Shaders::PREFAB_SHADOW_SIMPLE;
+            Shaders::ProgramInfo* info;
+            if (GetEnableShadowMap())
+                info = Shaders::GetProgram(Shaders::PREFAB_SHADOW_SIMPLE);
             else
-                name = Shaders::PREFAB_VERTEX_SIMPLE;
-            Shaders::ProgramInfo* info = Shaders::GetProgram(name);
+                info = Shaders::GetProgram(Shaders::PREFAB_VERTEX_SIMPLE);
             info->program->Enable();
             glEnable(GL_BLEND);
             glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
@@ -569,7 +568,8 @@ void Prefab::Render(const FVec2& clipMin, const FVec2& clipMax) {
         from = 0;
     if (to > stepCount)
         to = stepCount;
-    AppMain::SetModelMatrix(Matrix44::Translation(FVec3(x, 0.0f, 0.0f)), 1.0f);
+    Matrix44 matrix = Matrix44::Translation(FVec3(x, 0.0f, 0.0f));
+    AppMain::SetModelMatrix(matrix, 1.0f);
     for (u32 i = 0; i < meshCount; i++) {
         if (meshes[i].tile == 1 || meshes[i].tile == 43) {
             AppMain::SetDefaultLights();
@@ -595,14 +595,14 @@ void Prop::InitGeometry(Prop* props, float prefabX, bool alternative, bool async
     if (flags & (PROP_FLAG_MAYBE_GLIDER | PROP_FLAG_MAYBE_MAGNET | PROP_FLAG_MAYBE_JETPACK | 1 << 28)) {
         float probability = AppMain::GetPickupProbBubble(position.x + prefabX);
         bool placed = false;
-        if (state->unknown38 == PICKUP_JETPACK && (flags & PROP_FLAG_MAYBE_JETPACK)) {
-            type = PROP_JETPACK_PICKUP;
+        if (state->unknown38 == PICKUP_GLIDER && (flags & PROP_FLAG_MAYBE_GLIDER)) {
+            type = PROP_GLIDER_PICKUP;
             placed = true;
         } else if (state->unknown38 == PICKUP_MAGNET && (flags & PROP_FLAG_MAYBE_MAGNET)) {
             type = PROP_MAGNET_PICKUP;
             placed = true;
-        } else if (state->unknown38 == PICKUP_GLIDER && (flags & PROP_FLAG_MAYBE_GLIDER)) {
-            type = PROP_GLIDER_PICKUP;
+        } else if (state->unknown38 == PICKUP_JETPACK && (flags & PROP_FLAG_MAYBE_JETPACK)) {
+            type = PROP_JETPACK_PICKUP;
             placed = true;
         } else if (VeryRandom::GetRange(0.0f, 0.99999f) < probability) {
             int choices[4];
@@ -634,9 +634,9 @@ void Prop::InitGeometry(Prop* props, float prefabX, bool alternative, bool async
         int sticker;
         if (state->HasStickerSet(0)) {
             // ORIGINAL BEHAVIOR: also looks at a sticker 64, which does not exist.
-            for (sticker = 1; sticker <= 64; sticker++)
-                if (!state->HasSticker(sticker))
-                    break;
+            sticker = 1;
+            while (state->HasSticker(sticker) && sticker < 64)
+                sticker++;
         } else {
             do
                 sticker = VeryRandom::Get() & 3;
@@ -648,8 +648,10 @@ void Prop::InitGeometry(Prop* props, float prefabX, bool alternative, bool async
             if (!AppMain::PropExistsInQueue(stickerType, false))
                 AppMain::SetInitialStickerPropIndex((u32)((char*)this - (char*)props) / sizeof(Prop));
             type = stickerType;
+            ownLight = true;
+            ripples = true;
             isSticker = true;
-            StartRipple();
+            rippleIndex = PosToRippleIndex(baseX, baseY);
         }
         Hide(props, true);
     } else if (flags & PROP_FLAG_MAYBE_GOODY) {
@@ -665,12 +667,12 @@ void Prop::InitGeometry(Prop* props, float prefabX, bool alternative, bool async
                 type = PROP_HEART;
                 baseScale = 1.0f;
             } else if (roll >= heart && roll < heart + game->config.freeBoostProbability &&
-                       !(state->freebieCollected | !hasFirstSet) && !(state->purchases & PURCHASE_FREE_BOOSTS)) {
-                if (AppMain::PropExistsInQueue(PROP_FREEBIE, false)) {
-                    Hide(props, false);
-                } else {
+                       !(state->freebieCollected || !hasFirstSet) && !(state->purchases & PURCHASE_FREE_BOOSTS)) {
+                if (AppMain::PropExistsInQueue(PROP_FREEBIE, false) == false) {
                     type = PROP_FREEBIE;
                     baseScale = 1.0f;
+                } else {
+                    Hide(props, false);
                 }
             } else {
                 int specialRoll = VeryRandom::Get() % 1000;
@@ -686,9 +688,9 @@ void Prop::InitGeometry(Prop* props, float prefabX, bool alternative, bool async
                     chances[2] = 75;
                     chances[3] = 50;
                 }
-                int set;
-                int complete = 0;
                 bool special = false;
+                int complete = 0;
+                int set;
                 for (set = 0; set < 4; set++) {
                     if (state->HasSpecialStickerSet(set)) {
                         complete++;
@@ -702,12 +704,12 @@ void Prop::InitGeometry(Prop* props, float prefabX, bool alternative, bool async
                     rolls++;
                     int sticker;
                     bool has;
-                    for (int tries = 1; tries <= 20; tries++) {
+                    int tries = 0;
+                    do {
                         sticker = (VeryRandom::Get() & 3) | set * 4;
                         has = state->HasSpecialSticker(sticker);
-                        if (!has)
-                            break;
-                    }
+                        tries++;
+                    } while (has && tries < 20);
                     if (has) {
                         type = PROP_BIG_BUBBLE_2;
                         baseScale *= 0.67f;
@@ -781,7 +783,7 @@ void Prop::InitGeometry(Prop* props, float prefabX, bool alternative, bool async
             type = PROP_JAMMED_MISSILE;
         }
     }
-    if (type == 9 && alternative == true)
+    if (alternative == true && type == 9)
         type = 461;
 
     flags |= PROP_FLAG_PICKUP;

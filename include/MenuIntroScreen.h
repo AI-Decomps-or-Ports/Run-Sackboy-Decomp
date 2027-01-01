@@ -10,8 +10,6 @@ Texture* LoadTexture(const char* path, bool unknown1, bool unknown2);
 
 namespace AppMain {
 extern float g_frameDeltaTime;
-extern FreeTypeFont* g_pTrueTypeFont[];
-extern int g_trueTypeFontSize[];
 
 /* In AppMainInline.h. */
 bool FacebookHasConnection();

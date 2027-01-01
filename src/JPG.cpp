@@ -5,7 +5,7 @@
 
 /* The parts of libjpeg (version 9) that are used here. */
 extern "C" {
-struct jpeg_error_mgr { char unknown[0x88]; };
+struct jpeg_error_mgr { char unknown[0x84]; };
 typedef unsigned char* JSAMPROW;
 typedef JSAMPROW* JSAMPARRAY;
 struct jpeg_decompress_struct;

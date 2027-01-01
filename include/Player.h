@@ -214,8 +214,8 @@ public:
         UNKNOWN(0x17d0, 0x17dc);
         float suckTime;              /* 0x17dc: seconds until he has him */
         int negativitronState;       /* 0x17e0, NegativitronState */
-        AudioSource* negativitronVoice;   /* 0x17e4: only ours while its playId is negativitronVoiceId */
-        u32 negativitronVoiceId;          /* 0x17e8 */
+        AudioSource* negativitronVoice;   /* 0x17e4: only ours while it plays this effect: */
+        const AudioEffect* negativitronVoiceEffect;  /* 0x17e8 */
         AudioSource* negativitronLoop;    /* 0x17ec */
         float unknown17f0;
         bool roaring;                /* 0x17f4 */

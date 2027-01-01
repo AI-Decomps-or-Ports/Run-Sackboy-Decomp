@@ -12,6 +12,7 @@
 #include "PlayerState.h"
 #include "SerialiseObject.h"
 #include "Texture.h"
+#include "VeryRandom.h"
 
 bool g_bPreInitPakOK = true;
 const char* GetLocIsoCode(int locale);
@@ -34,13 +35,6 @@ bool DocumentFileSave(const char* name, void* data, u32 size);
 bool DocumentFileDelete(const char* name);
 const char* GetUniqueDeviceID();
 int GetLocale();
-}
-namespace VeryRandom {
-u32 Get();
-inline u32 Get32() {
-    u32 low = Get();
-    return (low & 0xffff) | (Get() << 16);
-}
 }
 
 const char* GameConfig::kDefaultReportCode = "no_code";

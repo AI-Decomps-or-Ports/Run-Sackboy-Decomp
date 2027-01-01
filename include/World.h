@@ -3,10 +3,10 @@
 #include <vector>
 
 #include "AnimBlend.h"
+#include "Audio.h"
 #include "BoxIntersection.h"
 #include "types.h"
 
-class AudioSource;
 class GenericModel;
 class LeaderboardManager;
 class Parallax;
@@ -14,7 +14,7 @@ class Player;
 class Prop;
 class PrimitiveBuffer;
 class Texture;
-struct Game;
+class Game;
 struct Prefab;
 
 /** A theme of the run (Gardens, Avalonia, Canyons...) in Config/PrefabQueue. All names are offsets into its text. */
@@ -88,8 +88,9 @@ struct PrefabSequence {
 
     bool Load(const char* path);
     void Next() {
+        int next = current + 1;
         if (names.size() != 0) {
-            current++;
+            current = next;
             current %= (int)names.size();
         }
     }
@@ -296,8 +297,8 @@ struct World {
     Prop* creditsScoreboard;     /* 0x2610 */
     BubbleSequence bubbleSequence;  /* 0x2614 */
     NegativitronTutorial negativitronTutorial;  /* 0x2648 */
-    u32 startTextSoundId;        /* 0x267c */
-    AudioSource* startTextSound; /* 0x2680: only ours while its playId is startTextSoundId */
+    const AudioEffect* startTextEffect;  /* 0x267c: the sound that startTextSound plays for us */
+    AudioSource* startTextSound; /* 0x2680: only ours while it plays startTextEffect */
     void* boardSound;            /* 0x2684, probably */
     Credits credits;             /* 0x2688 */
     bool creditsLoaded;          /* 0x2694 */

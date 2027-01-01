@@ -23,6 +23,15 @@ What has been learned about how the original was written and compiled. Add to th
   fit the first function tried.
 - **Order matters.** Statements usually come out in source order. If two stores or loads are swapped, swap the lines.
   The order of `a + b` follows which one is loaded first.
+- **`eor r0, #1; cmp r0, #1; bne`** after the test of a counter: the source left with `if (paused) return;` before
+  `for (i = 0; i < count; i++)`. As a part of the loop's condition (`i < count && !paused`) it becomes `cmp r0, #0`.
+- **`cmp r0, #1; movne r0, #a; moveq r0, #b; bl F`**: both branches of an `if` hold their own call (`x = F(b)`, `x = F(a)`), and
+  the compiler joined them. A variable for the number, or `F(c ? b : a)`, gives `mov r1, #a; cmp r0, #0; movwne r1, #b`.
+- **A value loaded before a test of a flag, or loaded again after it**, although nothing seems to write in between: the flag is
+  `volatile` (`Prefab::pending`, which the loading thread changes). The compiler treats reading it like a write.
+- **An address worked out before an `if` that alone uses it** (`&current` in `PrefabSequence::Next`): the source read the
+  variable before the `if` (`int next = current + 1; if (...) current = next;`); the read moves into the `if`, the address stays.
+- **Items of an array as `Item& item = items[i]` or as `items[i]`** also decides which variables are spilled to the stack.
 - **`== true`**: `cmp r0, #1` on a `bool` means the source compared it with `true`. A plain `if (x)` gives `cmp r0, #0`.
 - **A value loaded again** after a store usually means the two may overlap for the compiler: a `union`, a `char*` or `u8*`,
   or a global that is really used twice in the source.
@@ -111,7 +120,7 @@ What has been learned about how the original was written and compiled. Add to th
 - **A named matrix and a temporary one are not the same:** big named variables get their own place on the stack for a limited
   time. Which one of two matrices has a name, and which is made first, decides the whole stack layout.
 - **`static` variables that nothing in a file reads** still take their place among the others if they come from a header whose
-  inline functions read them: see the menu colours at the top of `src/Player.cpp`.
+  inline functions read them: see `include/MenuColours.h`, which `Player.cpp` and `GameConfig.cpp` include.
 - **Copying a matrix row by row** (`a.Row(0) = b.Row(0); ...`) loads and stores in turns; `a = b` loads several rows first.
 - **A clamp with a second result** (`fade > 1` also sets `alpha = 255`): the value is worked out first and overwritten in the
   `if`. With an `else` the compiler moves everything that depends on it into the two branches.
@@ -222,6 +231,10 @@ What follows from this:
   function doesn't use are still passed (the compiler drops them for normal functions, not for inline ones).
 - **The colours are objects with a constructor** (`static Colour COLOUR_BLUE(51, 166, 253);`), not numbers: unused ones
   would be gone otherwise. A copy of such an object is a small memcpy, as in `SetWidgetColour`.
+- **`include/MenuColours.h`** has the list of all colours once. `Player.cpp` and `GameConfig.cpp` get separate objects from it, and
+  the start-up function of `GameConfig.cpp` then fills them at the same places as the original's. AppMain.cpp and the pages
+  share one block (`g_menuColours`, the hidden member of a template, so that the linker keeps only one). The colour of the
+  string is not a menu colour: it stands in `Tether.h`, and every file that includes that has a copy.
 - **AppMain.cpp shares its variables with the pages.** Here `MenuColours` stands for the block. In the original they are
   separate private variables. Tried in a scratch copy with all pages in one file (the colours as objects, the
   functions of AppMain.cpp in the original order by `tools/sort_functions.py`), the whole block comes out right, with one
@@ -229,9 +242,7 @@ What follows from this:
   functions stand (the original mentioned them there, probably in code that did nothing). What is still open and matched there:
   - `SetReflectParams`: only with separate variables, because the mark "already set" of its static `s_recipScreen` lies
     in the same block;
-  - `TouchTestRect` and `TouchGetDragDelta`: AppMain.cpp without loop unswitching, like the menu pages; nothing is lost;
-  - `Menu::Main::Main`: the compiler has to see the constructor of the real `Shoppit` in the same file (then it calls the
-    symbol ending in C2 instead of C1).
+  - `TouchTestRect` and `TouchGetDragDelta`: AppMain.cpp without loop unswitching, like the menu pages; nothing is lost.
 - **Menu.cpp is a file of its own** in the engine folder, so it doesn't need the menu pages' setting for loop unswitching.
 - **The keyword `inline` was used rarely.** The compiler inlines functions with the keyword up to a cost of 325, others up
   to 275, also when they are inside a class. With a limit of 275 for all, only seven functions stop matching:
@@ -241,3 +252,10 @@ What follows from this:
   matching: Program with Shaders, Prefab with PrefabProps, Player with Negativitron.
 - **A register that is not set again in one branch of a loop** is a variable declared outside the loop (the colour in
   `Game::RenderSpecialsSelection2D`). Such a thing is a difference in behaviour, not only in registers.
+
+## What the comparison with the emulator showed
+
+- **Look at the code that no run has reached.** In the menu pages two real mistakes were left in exactly those places after 400
+  equal runs (the order of the stars of a mission with three, a line that started at the wrong place).
+- **A `bool` that is neither 0 nor 1** gives false alarms: the original tests one bit (`tst #1`), ours the whole byte.
+- **Two calls that only one side makes** at the end of a run usually mean that both ran into a bad pointer, one a little later.

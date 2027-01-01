@@ -285,8 +285,8 @@ public:
     bool darkLight;          /* 0x8c: lit by the ambient light only */
     bool ripples;            /* 0x8d */
     bool isSticker;          /* 0x8e */
-    AudioSource* sound;      /* 0x90: only ours while its playId is soundId */
-    u32 soundId;             /* 0x94 */
+    AudioSource* sound;      /* 0x90: only ours while it plays soundEffect */
+    const AudioEffect* soundEffect;  /* 0x94 */
 
     Prop() {}
     ~Prop() {
@@ -381,7 +381,7 @@ struct PrefabHeader {
 
 /** A piece of level: ground, and the props on it. The run is made of them. */
 struct Prefab {
-    bool pending;            /* 0x0: still loading in the background */
+    volatile bool pending;   /* 0x0: still loading in the background */
     int request;             /* 0x4: AsyncFile request */
     Prefab* previousPending; /* 0x8 */
     Prefab* nextPending;     /* 0xc */

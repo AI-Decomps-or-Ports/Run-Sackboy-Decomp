@@ -99,8 +99,11 @@ int LoadAnimClip(AnimData& data, const char* path, AsyncFile::Priority priority)
     static bool hashesReady = false;
     if (!hashesReady) {
         hashesReady = true;
-        for (int i = 0; i < 101; i++)
+        int i = 0;
+        do {
             g_clipNameHashes[i] = StringCrc32(g_clipNames[i]);
+            i++;
+        } while (i < 101);
     }
     if (data.bones) {
         delete[] data.bones;

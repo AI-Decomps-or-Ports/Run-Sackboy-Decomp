@@ -6,7 +6,6 @@
 #include "Vectormath.h"
 
 class Texture;
-class AudioSource;
 namespace Menu { struct Poppit; }
 
 /** The original compiled the menu pages together with AppMain.cpp, so small AppMain functions are inlined in them. These
