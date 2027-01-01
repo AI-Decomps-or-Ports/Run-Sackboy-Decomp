@@ -7,6 +7,7 @@ Memory gets its values when it is first read: pointers, small numbers, floats, b
 often numbers that the function compares with, so that many branches are taken. In half of the runs (seed 2 and 3 of every 4)
 some words are four small bytes (levels, flags and counters next to each other) and some floats are as large as positions.
 In these runs the texts (char* arguments, what GetLoc returns, what sprintf writes) contain characters the function looks for.
+In every second run most words and results get a value that the code behind the load or the call compares them with.
 The arguments of sprintf and snprintf are found with their format. When the format is made up too (a text from GetLoc), the
 registers behind it and the stack words written for the call are compared: a register that holds something left over can then
 be a false alarm.
@@ -224,6 +225,8 @@ class Plan:
         md.detail = False
         md.skipdata = True
         L = list(md.disasm(retail.bytes(a, z), a))
+        s.at = {i.address: i for i in L}
+        s.near = {}
         for i in L:
             m = re.match(r"cm[pn]\w*$", i.mnemonic)
             k = re.search(r"#(-?0x[0-9a-f]+|-?\d+)$", i.op_str)
@@ -294,6 +297,57 @@ class Plan:
                 if re.match(r"%s\b" % r, o) and not j.mnemonic.startswith(("str", "cmp", "b", "v")):
                     break
 
+    def compared(s, place, reg):
+        """The numbers that the value in this register is compared with from here on."""
+        if (place, reg) not in s.near:
+            found = []
+            todo = [(place, frozenset([reg]), None)]
+            done = set()
+            while todo and len(done) < 120:
+                x, regs, less = todo.pop(0)
+                while x in s.at and (x, regs) not in done and len(done) < 120:
+                    done.add((x, regs))
+                    i = s.at[x]
+                    m, o = i.mnemonic, i.op_str.split(", ")
+                    x += 4
+                    k = re.match(r"#(-?0x[0-9a-f]+|-?\d+)$", o[-1])
+                    k = int(k[1], 0) if k else None
+                    if m.startswith(("cmp", "cmn")) and len(o) == 2 and k is not None:
+                        if o[0] in regs:
+                            k = -k if m.startswith("cmn") else k
+                            found += [k, k + 1, k - 1, k]
+                        elif less and o[0] == less[0]:  # a jump table
+                            found += range(less[1], less[1] + min(k, 60) + 2)
+                        continue
+                    if m.startswith("tst") and o[0] in regs and k is not None:
+                        found += [k, 0]
+                        continue
+                    if m[0] == "b" and m[:3] not in ("bic", "bfc", "bfi"):
+                        if m.startswith("bl") and m not in ("ble", "blt", "blo", "bls"):
+                            regs = regs - {"r0", "r1", "r2", "r3", "ip", "lr"}
+                        elif o[0][0] == "#":
+                            todo.append((int(o[0][1:], 16), regs, less))
+                            if m == "b":
+                                break
+                        else:
+                            break
+                        if not regs:
+                            break
+                        continue
+                    if m.startswith(("str", "vstr", "stm", "push", "pop", "vcmp", "vpush", "vst")):
+                        continue
+                    if m == "mov" and len(o) == 2 and o[1] in regs:
+                        regs = regs | {o[0]}
+                    elif m == "sub" and len(o) == 3 and o[1] in regs and k is not None:
+                        less = (o[0], k)
+                        regs = regs - {o[0]}
+                    elif o[0] in regs and len(m) < 5 and m[-2:] not in ("eq", "ne", "lt", "gt", "le", "ge", "hi", "lo"):
+                        regs = regs - {o[0]}
+                    if not regs and not less:
+                        break
+            s.near[place, reg] = found
+        return s.near[place, reg]
+
 
 def sometext(seed, key, plan):
     """A text with the characters that the function looks for, numbers and letters."""
@@ -324,6 +378,8 @@ class World:
         s.plan = plan
         s.mat = {}
         s.over = {}
+        s.rets = {}  # what calls gave back to the original
+        s.near = {}  # words and results, with the numbers they are compared with
         s.used = {}
         s.argv = None
         s.argb = set()  # which of them are bools
@@ -332,6 +388,8 @@ class World:
 
     def get(s, key, kind):
         v = s.over.get(key)
+        if v is None:
+            v = s.rets.get(key)
         if v is None:
             v = s.value(key, kind)
         if kind == "bool1":
@@ -348,8 +406,16 @@ class World:
         c.bools = set(s.bools)
         c.argv = list(s.argv)
         c.argb = s.argb
+        c.near = dict(s.near)
         rnd = random.Random(n)
         for _ in range(rnd.choice((1, 1, 1, 2, 2, 3, 5))):
+            if c.near and rnd.random() < 0.5:
+                k = rnd.choice(list(c.near))
+                D, shift, mask, near = c.near[k]
+                D = c.over if D else c.mat
+                if k in D:
+                    D[k] = (D[k] & ~(mask << shift) | (rnd.choice(near) & mask) << shift) & 0xFFFFFFFF
+                    continue
             where = rnd.random()
             D = c.over if where < 0.25 and c.over else c.mat
             if where > 0.95 and c.argv or not D:
@@ -535,6 +601,8 @@ class Own:
 
 
 class Side:
+    original = False
+
     def __init__(s, world, limit):
         s.w = world
         s.limit = limit
@@ -604,7 +672,22 @@ class Side:
                     k = s.kind(pc)
                 if size == 1:
                     s.w.bools.add(wd)
-                v = s.w.mat[wd] = s.w.value(wd, k)
+                v = s.w.value(wd, k)
+                if pc and s.original and size <= 4 and wd == addr & ~3:
+                    i = s.w.plan.at.get(pc - BASE)
+                    e = H(s.w.seed, wd, "near")
+                    if i and i.mnemonic.startswith("ldr"):
+                        near = s.w.plan.compared(i.address + 4, i.op_str.split(",")[0])
+                        if size == 1 and set(near) <= {-1, 0, 1, 2}:
+                            near = [0, 1] if near else near
+                        sh = 8 * (addr & 3)
+                        mask = (1 << 8 * size) - 1
+                        if near:
+                            s.w.near[wd] = (False, sh, mask, near)
+                        if near and s.w.seed % 2 and e % 100 < 65:
+                            n = near[(e >> 8) % len(near)] & mask
+                            v = (v & ~(mask << sh) | n << sh) & 0xFFFFFFFF
+                s.w.mat[wd] = v
             s.w.vals.add(v)
             p = wd & ~0xFFF
             if p not in s.pages and not BASE <= wd < ITOP:
@@ -982,6 +1065,13 @@ class Side:
                     s.cur[w] = nv
         if ret is None and SETS:
             ret = wanted(s.w, base + "()", n)
+        if ret is None and rk in ("int", "bool") and s.original:
+            e = H(s.w.seed, key, "near")
+            near = s.w.plan.compared(u.reg_read(UC_ARM_REG_LR) - BASE, "r0") if rk == "int" else [0, 1]
+            if near:
+                s.w.near[H(key)] = (True, 0, 0xFFFFFFFF, near)
+            if near and rk == "int" and s.w.seed % 2 and e % 100 < 65:
+                s.w.rets[H(key)] = near[(e >> 8) % len(near)] & 0xFFFFFFFF
         if ret is None:
             if rk == "new":
                 ret = 0x08000000 + 0x4000 * s.allocs
@@ -1179,6 +1269,8 @@ STUBADR = set()
 
 
 class RetailSide(Side):
+    original = True
+
     def __init__(s, w, l, a, z):
         super().__init__(w, l)
         s.setup()
@@ -1443,7 +1535,7 @@ def test(name, im, sec, start, size, runs, seed0, verbose, havoc):
             w.used = {}
             kid = True
             seed = r
-        elif corpus and ONE is None and r >= max(20, runs // 3) and rnd.random() < 0.8:
+        elif corpus and ONE is None and r >= max(20, runs // 5) and rnd.random() < 0.8:
             w = rnd.choice(corpus[-rnd.choice((5, 20, 1000)) :]).child(seed, plan)
             kid = True
         if not kid:
